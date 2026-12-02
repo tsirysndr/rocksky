@@ -35,6 +35,9 @@ export interface RemoteNowPlaying {
   durationMs?: number;
   /** Current position, ms. */
   elapsedMs?: number;
+  /** Optional player observation time (Unix milliseconds) and sample sequence. */
+  observedAtMs?: number;
+  sequence?: number;
   isPlaying?: boolean;
   /** Audio codec / container of the playing file (e.g. "mp3", "flac"),
    *  when the player knows it. Shown as a format badge by controller UIs. */

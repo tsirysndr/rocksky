@@ -20,6 +20,8 @@ defmodule RemoteWs.Ws.Handler do
 
   alias RemoteWs.{Auth, Devices, NowPlaying, Telemetry}
 
+  alias RemoteWs.Ws.{Latest, PlaybackWorker}
+
   @type state :: %{device_id: String.t() | nil, did: String.t() | nil}
 
   @spec handle(map(), state()) :: {[String.t()], state()}
@@ -83,6 +85,7 @@ defmodule RemoteWs.Ws.Handler do
         Jason.encode!(%{type: "device_unregistered", device_id: device_id})
       )
 
+      if worker = state[:worker], do: GenServer.call(elem(worker, 0), :finish, :infinity)
       NowPlaying.on_disconnect(did, device_id)
       :ok
     end)
@@ -92,12 +95,13 @@ defmodule RemoteWs.Ws.Handler do
 
   # ---- register (handler.ts lines 320-354) ----
 
-  defp register(%{"clientName" => client_name, "token" => token}, state)
+  defp register(%{"clientName" => client_name, "token" => token}, %{device_id: nil} = state)
        when is_binary(client_name) do
     case Auth.verify_token(token) do
       {:ok, %{did: did}} when is_binary(did) ->
         device_id = Ecto.UUID.generate()
-        Devices.register(did, device_id, client_name)
+        inbox = Latest.new()
+        Devices.register(did, device_id, client_name, inbox)
 
         # Announce to the user's OTHER devices.
         Devices.broadcast_except(
@@ -116,7 +120,25 @@ defmodule RemoteWs.Ws.Handler do
         # push). Only devices that have actually sent a track appear — controllers
         # (web/mobile) that never send a track are excluded.
         snapshot = Jason.encode!(devices_snapshot(did))
-        {[reply, snapshot], %{state | device_id: device_id, did: did}}
+
+        session =
+          Map.merge(state, %{
+            device_id: device_id,
+            did: did,
+            name: client_name,
+            inbox: inbox,
+            token_hash: :crypto.hash(:sha256, token),
+            verified_at: System.monotonic_time(:second),
+            epoch: 0,
+            track_epoch: 0,
+            queue_epoch: 0,
+            track: nil,
+            fields: %{},
+            status: nil,
+            worker: nil
+          })
+
+        {[reply, snapshot], session}
 
       _ ->
         {[], state}
@@ -127,8 +149,8 @@ defmodule RemoteWs.Ws.Handler do
 
   defp devices_snapshot(did) do
     devices =
-      for %{device_id: id, name: name} <- Devices.metas(did),
-          np = NowPlaying.device_np(did, id),
+      for %{device_id: id, name: name} = meta <- Devices.metas(did),
+          np = current_track(meta, did, id),
           not is_nil(np) do
         %{device_id: id, name: name, now_playing: np, queue: NowPlaying.device_queue(did, id)}
       end
@@ -186,43 +208,108 @@ defmodule RemoteWs.Ws.Handler do
 
   # ---- device message: track / status (handler.ts lines 64-283) ----
 
-  defp device_message(%{"data" => data, "token" => token}, state) when is_map(data) do
-    case Auth.verify_token(token) do
-      # Use the CONNECTION's registered device_id — the authoritative routing id
-      # assigned at register — NOT the `device_id` the client puts in the payload.
-      # A client's self-reported id can be wrong (e.g. an old CLI that clobbered
-      # its own id from a device_registered broadcast); that would tag its tracks
-      # with another device's id, so the miniplayer would send commands to the
-      # wrong place (they'd never reach the player) even though state still syncs.
-      {:ok, %{did: did}} when is_binary(did) and is_binary(state.device_id) ->
-        device_id = state.device_id
-        name = Devices.name_of(did, device_id) || "websocket"
+  defp device_message(%{"data" => data, "token" => token}, %{device_id: id} = state)
+       when is_map(data) and is_binary(token) and is_binary(id) do
+    now = System.monotonic_time(:second)
+    hash = :crypto.hash(:sha256, token)
 
-        data =
-          case data["type"] do
-            "track" ->
-              NowPlaying.handle_track(did, device_id, name, data)
+    cond do
+      hash == state.token_hash and now - state.verified_at < 5 ->
+        publish(data, state)
 
-            "queue" ->
-              NowPlaying.handle_queue(did, device_id, data)
+      true ->
+        case Auth.verify_token(token) do
+          {:ok, %{did: did}} when did == state.did ->
+            publish(data, %{state | verified_at: now, token_hash: hash})
 
-            "command_error" ->
-              data
-
-            _ ->
-              NowPlaying.handle_status(did, device_id, data)
-              data
-          end
-
-        Devices.broadcast(did, Jason.encode!(broadcast_envelope(data, device_id, name)))
-        {[], state}
-
-      _ ->
-        {[], state}
+          _ ->
+            {[], state}
+        end
     end
   end
 
   defp device_message(_msg, state), do: {[], state}
+
+  defp publish(%{"type" => "command_error"} = data, s) do
+    Devices.broadcast(s.did, encode(data, s))
+    {[], s}
+  end
+
+  defp publish(data, s) do
+    type = data["type"] || "status"
+    worker = s.worker || PlaybackWorker.start(self(), s.did, s.device_id, s.name)
+    {pid, table} = worker
+    s = %{s | worker: worker}
+
+    s =
+      case type do
+        "track" ->
+          identity = Map.take(data, ~w(title artist album is_playing))
+
+          if s.track == nil or identity != Map.take(s.track, ~w(title artist album is_playing)) do
+            %{s | epoch: s.epoch + 1, track_epoch: s.epoch + 1, fields: %{}, track: data}
+          else
+            %{s | track: data}
+          end
+
+        "queue" ->
+          %{s | epoch: s.epoch + 1, queue_epoch: s.epoch + 1}
+
+        _ when s.status != data ->
+          %{s | epoch: s.epoch + 1, status: data}
+
+        _ ->
+          s
+      end
+
+    live = if type == "track", do: Map.merge(data, s.fields), else: data
+
+    s =
+      if type == "status" and not is_nil(s.track) and data["status"] in [0, 1, 2] do
+        track = Map.put(s.track, "is_playing", data["status"] == 1)
+        :ets.insert(s.inbox, {:current_track, Map.merge(track, s.fields)})
+        %{s | track: track}
+      else
+        s
+      end
+
+    broadcast_live(live, type, s)
+    Latest.put(pid, table, {s.epoch, type}, data)
+    {[], s}
+  end
+
+  defp encode(data, s), do: Jason.encode!(broadcast_envelope(data, s.device_id, s.name))
+
+  defp broadcast_live(data, type, s) do
+    Devices.broadcast_latest(s.did, {s.device_id, s.epoch, type}, encode(data, s))
+    if type == "track", do: :ets.insert(s.inbox, {:current_track, data})
+  end
+
+  def enriched({:track_fields, epoch, fields}, s) when epoch >= s.track_epoch do
+    if fields != s.fields do
+      broadcast_live(Map.merge(s.track, fields), "track", s)
+    end
+
+    %{s | fields: fields}
+  end
+
+  def enriched({:queue_fields, epoch, data}, %{queue_epoch: epoch} = s) do
+    broadcast_live(data, "queue", s)
+    s
+  end
+
+  def enriched(_, s), do: s
+
+  defp current_track(%{inbox: inbox}, did, id) when not is_nil(inbox) do
+    case :ets.lookup(inbox, :current_track) do
+      [{_, track}] -> track
+      [] -> NowPlaying.device_np(did, id)
+    end
+  rescue
+    ArgumentError -> nil
+  end
+
+  defp current_track(_, did, id), do: NowPlaying.device_np(did, id)
 
   # device_name omitted when nil (JSON.stringify drops undefined).
   defp broadcast_envelope(data, device_id, nil),

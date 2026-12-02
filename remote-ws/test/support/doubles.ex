@@ -13,6 +13,9 @@ defmodule RemoteWs.Test.RedisMemory do
   def get(key), do: Agent.get(__MODULE__, &Map.get(&1, key))
 
   @impl true
+  def mget(keys), do: Agent.get(__MODULE__, fn cache -> Enum.map(keys, &cache[&1]) end)
+
+  @impl true
   def set_ex(key, _seconds, value), do: Agent.update(__MODULE__, &Map.put(&1, key, value))
 
   @impl true

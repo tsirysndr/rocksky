@@ -123,6 +123,7 @@ impl Default for Snapshot {
 }
 
 pub struct Engine {
+    pub playback_changed: Arc<tokio::sync::Notify>,
     tx: Mutex<Sender<EngineCmd>>,
     snapshot: Arc<Mutex<Snapshot>>,
 }
@@ -134,6 +135,8 @@ impl Engine {
         let (ready_tx, ready_rx) = channel::<Result<(), String>>();
         let snapshot: Arc<Mutex<Snapshot>> = Arc::new(Mutex::new(Snapshot::default()));
         let shared = snapshot.clone();
+        let playback_changed = Arc::new(tokio::sync::Notify::new());
+        let changed = playback_changed.clone();
 
         std::thread::Builder::new()
             .name("rockbox-engine".into())
@@ -166,7 +169,7 @@ impl Engine {
                             if seek && result.is_ok() {
                                 smoother.seek_revision = smoother.seek_revision.wrapping_add(1);
                             }
-                            *shared.lock().unwrap() = snapshot_of(&player, &mut smoother);
+                            // The common refresh below publishes the synchronized state.
                             let _ = reply.send(result);
                         }
                         Ok(EngineCmd::GetSnapshot(reply)) => {
@@ -185,7 +188,27 @@ impl Engine {
                         Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                         Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
                     }
-                    *shared.lock().unwrap() = snapshot_of(&player, &mut smoother);
+                    let next = snapshot_of(&player, &mut smoother);
+                    let mut prev = shared.lock().unwrap();
+                    let different = next.seek_revision != prev.seek_revision
+                        || next.status.index != prev.status.index
+                        || next.status.state != prev.status.state
+                        || next.queue.get(next.status.index.unwrap_or(usize::MAX))
+                            != prev.queue.get(prev.status.index.unwrap_or(usize::MAX))
+                        || next
+                            .status
+                            .metadata
+                            .as_ref()
+                            .map(|m| (&m.title, &m.artist, &m.album))
+                            != prev
+                                .status
+                                .metadata
+                                .as_ref()
+                                .map(|m| (&m.title, &m.artist, &m.album));
+                    *prev = next;
+                    if different {
+                        changed.notify_one();
+                    }
                 }
             })
             .map_err(|e| e.to_string())?;
@@ -195,6 +218,7 @@ impl Engine {
             .map_err(|_| "engine thread died during startup".to_string())??;
 
         Ok(Engine {
+            playback_changed,
             tx: Mutex::new(tx),
             snapshot,
         })

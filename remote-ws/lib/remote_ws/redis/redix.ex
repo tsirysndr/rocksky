@@ -34,6 +34,21 @@ defmodule RemoteWs.Redis.Redix do
   end
 
   @impl true
+  def mget(keys) do
+    misses = List.duplicate(nil, length(keys))
+
+    safe(
+      fn ->
+        case Redix.command(@conn, ["MGET" | keys]) do
+          {:ok, values} -> values
+          _ -> misses
+        end
+      end,
+      misses
+    )
+  end
+
+  @impl true
   def set_ex(key, seconds, value) do
     safe(fn -> Redix.command(@conn, ["SET", key, value, "EX", to_string(seconds)]) end, nil)
     :ok

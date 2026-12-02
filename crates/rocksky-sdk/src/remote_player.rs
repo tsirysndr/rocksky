@@ -30,7 +30,9 @@
 //!
 //! Gated behind the `remote-player` feature.
 
-use std::time::Duration;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex as StdMutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use futures::{SinkExt, StreamExt};
 use serde::Deserialize;
@@ -193,9 +195,10 @@ pub enum RemoteCommand {
 
 // Outbound state pushes carried from the handle to the background task, which
 // frames them with the (post-register) device_id + token before sending.
+#[derive(Clone)]
 enum OutMsg {
     CommandError(String),
-    Track(RemoteNowPlaying),
+    Track(RemoteNowPlaying, u64, u64),
     Status(i32),
     Queue(Vec<RemoteQueueItem>, u32),
 }
@@ -204,7 +207,7 @@ enum OutMsg {
 /// task on the current tokio runtime until this handle is dropped (or
 /// [`disconnect`](RemotePlayer::disconnect) is called).
 pub struct RemotePlayer {
-    out_tx: mpsc::UnboundedSender<OutMsg>,
+    out: Arc<Outbox>,
     cmd_rx: Mutex<mpsc::UnboundedReceiver<RemoteCommand>>,
     stop_tx: watch::Sender<bool>,
     device_id: std::sync::Arc<std::sync::Mutex<Option<String>>>,
@@ -214,21 +217,21 @@ impl RemotePlayer {
     /// Connect, register, and maintain the session (heartbeat + auto-reconnect)
     /// in a background task. Must be called from within a tokio runtime.
     pub fn connect(config: RemotePlayerConfig) -> Self {
-        let (out_tx, out_rx) = mpsc::unbounded_channel();
+        let out = Arc::new(Outbox::default());
         let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
         let (stop_tx, stop_rx) = watch::channel(false);
         let device_id = std::sync::Arc::new(std::sync::Mutex::new(None));
 
         tokio::spawn(background(
             config,
-            out_rx,
+            out.clone(),
             cmd_tx,
             stop_rx,
             device_id.clone(),
         ));
 
         Self {
-            out_tx,
+            out,
             cmd_rx: Mutex::new(cmd_rx),
             stop_tx,
             device_id,
@@ -252,21 +255,25 @@ impl RemotePlayer {
     /// Advertise the current track. Call on change and periodically (~every 1–4s)
     /// with a fresh `elapsed_ms` so controllers show smooth progress.
     pub fn set_now_playing(&self, np: RemoteNowPlaying) {
-        let _ = self.out_tx.send(OutMsg::Track(np));
+        let observed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        self.out
+            .push(OutMsg::Track(np, 0, observed.as_millis() as u64));
     }
 
     /// Advertise transport state.
     pub fn set_status(&self, status: RemoteStatus) {
-        let _ = self.out_tx.send(OutMsg::Status(status.code()));
+        self.out.push(OutMsg::Status(status.code()));
     }
 
     /// Advertise the playback queue + current index.
     pub fn command_error(&self, message: String) {
-        let _ = self.out_tx.send(OutMsg::CommandError(message));
+        self.out.push(OutMsg::CommandError(message));
     }
 
     pub fn set_queue(&self, items: Vec<RemoteQueueItem>, index: u32) {
-        let _ = self.out_tx.send(OutMsg::Queue(items, index));
+        self.out.push(OutMsg::Queue(items, index));
     }
 
     /// Stop the connection and end [`next_command`](Self::next_command).
@@ -285,14 +292,11 @@ impl Drop for RemotePlayer {
 
 async fn background(
     config: RemotePlayerConfig,
-    mut out_rx: mpsc::UnboundedReceiver<OutMsg>,
+    out: Arc<Outbox>,
     cmd_tx: mpsc::UnboundedSender<RemoteCommand>,
     mut stop_rx: watch::Receiver<bool>,
     shared_device_id: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 ) {
-    // Last state, re-advertised after every (re)connect so controllers resync.
-    let mut last = LastState::default();
-
     loop {
         if *stop_rx.borrow() {
             return;
@@ -300,8 +304,11 @@ async fn background(
 
         tokio::select! {
             _ = stop_rx.changed() => return,
-            _ = session(&config, &mut out_rx, &cmd_tx, &mut last, &shared_device_id) => {}
+            _ = session(&config, &out, &cmd_tx, &shared_device_id) => {}
         }
+
+        out.set_connected(false);
+        *shared_device_id.lock().unwrap() = None;
 
         // Reconnect backoff (cancellable).
         tokio::select! {
@@ -312,19 +319,100 @@ async fn background(
 }
 
 #[derive(Default)]
-struct LastState {
-    track: Option<RemoteNowPlaying>,
-    status: Option<i32>,
-    queue: Option<(Vec<RemoteQueueItem>, u32)>,
+struct Outbox {
+    state: StdMutex<Pending>,
+    ready: tokio::sync::Notify,
 }
 
-/// One connect → register → read/write session. Returns when the socket drops
-/// (so the caller reconnects). Outbound sends during a gap queue in `out_rx`.
+#[derive(Default)]
+struct Pending {
+    connected: bool,
+    sequence: u64,
+    epoch: u64,
+    track: Option<Arc<OutMsg>>,
+    status: Option<Arc<OutMsg>>,
+    queue: Option<Arc<OutMsg>>,
+    frames: VecDeque<(u64, Arc<OutMsg>)>,
+}
+
+impl Outbox {
+    fn push(&self, mut msg: OutMsg) {
+        let mut s = self.state.lock().unwrap();
+        s.sequence += 1;
+        let transition = match &mut msg {
+            OutMsg::Track(t, seq, _) => {
+                *seq = s.sequence;
+                !matches!(s.track.as_deref(), Some(OutMsg::Track(prev, _, _))
+                    if (prev.title.as_str(), prev.artist.as_str(), prev.album.as_str(), prev.is_playing)
+                    == (t.title.as_str(), t.artist.as_str(), t.album.as_str(), t.is_playing))
+            }
+            OutMsg::Status(code) => {
+                !matches!(s.status.as_deref(), Some(OutMsg::Status(prev)) if prev == code)
+            }
+            _ => true,
+        };
+        if transition {
+            s.epoch += 1;
+        }
+        let epoch = s.epoch;
+        let msg = Arc::new(msg);
+        match msg.as_ref() {
+            OutMsg::Track(..) => s.track = Some(msg.clone()),
+            OutMsg::Status(_) => s.status = Some(msg.clone()),
+            OutMsg::Queue(..) => s.queue = Some(msg.clone()),
+            OutMsg::CommandError(_) => {}
+        }
+        if s.connected || matches!(*msg, OutMsg::CommandError(_)) {
+            if !transition {
+                if let Some((_, slot)) = s
+                    .frames
+                    .iter_mut()
+                    .rev()
+                    .take_while(|(e, _)| *e == epoch)
+                    .find(|(_, old)| {
+                        std::mem::discriminant(old.as_ref()) == std::mem::discriminant(msg.as_ref())
+                    })
+                {
+                    *slot = msg;
+                    return;
+                }
+            }
+            s.frames.push_back((epoch, msg));
+            self.ready.notify_one();
+        }
+    }
+
+    fn set_connected(&self, connected: bool) {
+        let mut s = self.state.lock().unwrap();
+        s.connected = connected;
+        s.frames
+            .retain(|(_, m)| matches!(m.as_ref(), OutMsg::CommandError(_)));
+        if connected {
+            let epoch = s.epoch;
+            for msg in [s.track.clone(), s.status.clone(), s.queue.clone()]
+                .into_iter()
+                .flatten()
+            {
+                s.frames.push_back((epoch, msg));
+            }
+            self.ready.notify_one();
+        }
+    }
+
+    async fn next(&self) -> Arc<OutMsg> {
+        loop {
+            if let Some((_, msg)) = self.state.lock().unwrap().frames.pop_front() {
+                return msg;
+            }
+            self.ready.notified().await;
+        }
+    }
+}
+
 async fn session(
     config: &RemotePlayerConfig,
-    out_rx: &mut mpsc::UnboundedReceiver<OutMsg>,
+    out: &Outbox,
     cmd_tx: &mpsc::UnboundedSender<RemoteCommand>,
-    last: &mut LastState,
     shared_device_id: &std::sync::Mutex<Option<String>>,
 ) {
     let (ws, _) = match connect_async(&config.url).await {
@@ -354,9 +442,7 @@ async fn session(
     loop {
         tokio::select! {
             // Outbound state push from the host.
-            msg = out_rx.recv() => {
-                let Some(msg) = msg else { return; }; // handle dropped
-                remember(last, &msg);
+            msg = out.next(), if !device_id.is_empty() => {
                 if send_out(&mut write, config, &device_id, &msg).await.is_err() {
                     return;
                 }
@@ -370,16 +456,7 @@ async fn session(
                             Frame::Registered(id) => {
                                 device_id = id;
                                 *shared_device_id.lock().unwrap() = Some(device_id.clone());
-                                // Re-advertise last state on (re)register.
-                                if let Some(t) = &last.track {
-                                    let _ = send_out(&mut write, config, &device_id, &OutMsg::Track(t.clone())).await;
-                                }
-                                if let Some(s) = last.status {
-                                    let _ = send_out(&mut write, config, &device_id, &OutMsg::Status(s)).await;
-                                }
-                                if let Some((q, i)) = &last.queue {
-                                    let _ = send_out(&mut write, config, &device_id, &OutMsg::Queue(q.clone(), *i)).await;
-                                }
+                                out.set_connected(true);
                             }
                             Frame::Other => {}
                         }
@@ -403,15 +480,6 @@ async fn session(
     }
 }
 
-fn remember(last: &mut LastState, msg: &OutMsg) {
-    match msg {
-        OutMsg::CommandError(_) => {}
-        OutMsg::Track(t) => last.track = Some(t.clone()),
-        OutMsg::Status(s) => last.status = Some(*s),
-        OutMsg::Queue(q, i) => last.queue = Some((q.clone(), *i)),
-    }
-}
-
 async fn send_out<S>(
     write: &mut S,
     config: &RemotePlayerConfig,
@@ -425,7 +493,7 @@ where
         OutMsg::CommandError(message) => {
             json!({ "type": "command_error", "action": "enqueue", "message": message })
         }
-        OutMsg::Track(t) => {
+        OutMsg::Track(t, sequence, observed_at_ms) => {
             let mut data = json!({
                 "type": "track",
                 "title": t.title,
@@ -434,6 +502,8 @@ where
                 "album_artist": if t.album_artist.is_empty() { &t.artist } else { &t.album_artist },
                 "length": t.duration_ms,
                 "elapsed": t.elapsed_ms,
+                "sequence": sequence,
+                "observed_at_ms": observed_at_ms,
                 "duration_ms": t.duration_ms,
                 "album_art": t.album_art,
                 "is_playing": t.is_playing,
@@ -650,6 +720,40 @@ struct Inbound {
 mod audio_url_tests {
     use super::*;
     #[tokio::test]
+    async fn reconnect_discards_old_positions_but_keeps_latest_state() {
+        let out = Outbox::default();
+        let track = |title: &str, elapsed_ms| {
+            OutMsg::Track(
+                RemoteNowPlaying {
+                    title: title.into(),
+                    elapsed_ms,
+                    ..Default::default()
+                },
+                0,
+                9000 + elapsed_ms,
+            )
+        };
+        out.push(track("Old", 100));
+        out.push(track("Current", 1));
+        out.set_connected(true);
+        for elapsed in 2..=100 {
+            out.push(track("Current", elapsed));
+        }
+        assert_eq!(out.state.lock().unwrap().frames.len(), 1);
+        assert!(
+            matches!(out.next().await.as_ref(), OutMsg::Track(t, _, 9100) if t.title == "Current" && t.elapsed_ms == 100)
+        );
+        out.push(track("Next", 0));
+        out.push(track("After", 0));
+        assert_eq!(out.state.lock().unwrap().frames.len(), 2);
+        out.set_connected(false);
+        out.push(track("Latest", 10));
+        out.set_connected(true);
+        assert!(matches!(out.next().await.as_ref(), OutMsg::Track(t, _, _) if t.title == "Latest"));
+        assert!(out.state.lock().unwrap().frames.is_empty());
+    }
+
+    #[tokio::test]
     async fn waveform_is_sent_with_current_track_and_cleared_on_next_track() {
         let (mut tx, mut rx) = futures::channel::mpsc::unbounded();
         let config = RemotePlayerConfig::new("test", "Player");
@@ -667,7 +771,7 @@ mod audio_url_tests {
                 ..Default::default()
             },
         ] {
-            send_out(&mut tx, &config, "device", &OutMsg::Track(track))
+            send_out(&mut tx, &config, "device", &OutMsg::Track(track, 1, 1234))
                 .await
                 .unwrap();
         }

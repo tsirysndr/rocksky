@@ -377,6 +377,8 @@ function trackFromJson(d: Json): RemoteNowPlaying {
     albumArt: d.album_art,
     durationMs: d.duration_ms ?? d.length,
     elapsedMs: d.elapsed,
+    observedAtMs: d.observed_at_ms,
+    sequence: d.sequence,
     isPlaying: d.is_playing,
     codec: d.codec,
     sampleRate: d.sample_rate,

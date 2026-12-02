@@ -173,7 +173,10 @@ pub async fn command_loop(shared: Arc<Shared>, mut resolver: Resolver) {
 pub async fn status_loop(shared: Arc<Shared>) {
     loop {
         push_state(&shared);
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        tokio::select! {
+            _ = shared.engine.playback_changed.notified() => {},
+            _ = tokio::time::sleep(Duration::from_secs(2)) => {},
+        }
     }
 }
 

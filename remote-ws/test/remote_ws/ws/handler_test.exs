@@ -5,6 +5,16 @@ defmodule RemoteWs.Ws.HandlerTest do
   defp new_did, do: "did:plc:#{System.unique_integer([:positive])}"
   defp state, do: %{device_id: nil, did: nil}
 
+  defp register_player(token) do
+    {_, session} =
+      Handler.handle(
+        %{"type" => "register", "clientName" => "Rocksky CLI", "token" => token},
+        state()
+      )
+
+    session
+  end
+
   test "register replies 'registered' and announces to other devices" do
     did = new_did()
     token = Token.sign(%{"did" => did})
@@ -38,13 +48,14 @@ defmodule RemoteWs.Ws.HandlerTest do
   test "target URL rejection reaches controllers without changing playback status" do
     did = new_did()
     token = Token.sign(%{"did" => did})
+    st = register_player(token)
     controller = FakeDevice.start(did, "controller", "Controller", self())
     RedisMemory.put("primary_device:#{did}", "target")
     RedisMemory.put("nowplaying:#{did}:status", "1")
     data = %{"type" => "command_error", "action" => "enqueue", "message" => "Host/IP unreachable"}
-    Handler.handle(%{"type" => "message", "token" => token, "data" => data}, %{device_id: "target", did: did})
+    Handler.handle(%{"type" => "message", "token" => token, "data" => data}, st)
     assert_receive {:pushed, ^controller, frame}
-    assert Jason.decode!(frame)["device_id"] == "target"
+    assert Jason.decode!(frame)["device_id"] == st.device_id
     assert Jason.decode!(frame)["data"] == data
     assert RedisMemory.get("nowplaying:#{did}:status") == "1"
   end
@@ -130,11 +141,11 @@ defmodule RemoteWs.Ws.HandlerTest do
       duration: 1000
     })
 
-    cli = FakeDevice.start(did, "cli", "Rocksky CLI", self())
-    st = %{device_id: "cli", did: did}
+    st = register_player(token)
+    cli = FakeDevice.start(did, "listener", "Controller", self())
     # Pre-mark cli primary so this test only observes the message broadcast (not
     # the primary_changed that auto-adoption would also push).
-    RedisMemory.put("primary_device:#{did}", "cli")
+    RedisMemory.put("primary_device:#{did}", st.device_id)
 
     data = %{
       "type" => "track",
@@ -144,16 +155,22 @@ defmodule RemoteWs.Ws.HandlerTest do
       "is_playing" => true
     }
 
-    Handler.handle(
-      %{"type" => "message", "data" => data, "device_id" => "cli", "token" => token},
-      st
-    )
+    {[], st} =
+      Handler.handle(
+        %{"type" => "message", "data" => data, "device_id" => "cli", "token" => token},
+        st
+      )
 
     assert_receive {:pushed, ^cli, frame}
     env = Jason.decode!(frame)
     assert env["type"] == "message"
-    assert env["device_id"] == "cli"
+    assert env["device_id"] == st.device_id
     assert env["device_name"] == "Rocksky CLI"
+    assert env["data"]["title"] == "t"
+    assert_receive {:track_fields, _, _} = fields
+    Handler.enriched(fields, st)
+    assert_receive {:pushed, ^cli, enriched}
+    env = Jason.decode!(enriched)
     assert env["data"]["album_art"] == "art"
     assert env["data"]["is_playing"] == true
     assert env["data"]["liked"] == false
@@ -162,9 +179,9 @@ defmodule RemoteWs.Ws.HandlerTest do
   test "a track message is tagged with the CONNECTION's device_id, not the payload's" do
     did = new_did()
     token = Token.sign(%{"did" => did})
-    cli = FakeDevice.start(did, "real-cli", "Rocksky CLI", self())
-    st = %{device_id: "real-cli", did: did}
-    RedisMemory.put("primary_device:#{did}", "real-cli")
+    st = register_player(token)
+    cli = FakeDevice.start(did, "listener", "Controller", self())
+    RedisMemory.put("primary_device:#{did}", st.device_id)
 
     # The payload lies about its device_id — the server must ignore it and use the
     # connection's registered id, so commands from the miniplayer route correctly.
@@ -176,14 +193,14 @@ defmodule RemoteWs.Ws.HandlerTest do
     )
 
     assert_receive {:pushed, ^cli, frame}
-    assert Jason.decode!(frame)["device_id"] == "real-cli"
+    assert Jason.decode!(frame)["device_id"] == st.device_id
   end
 
   test "a queue message is cached per-device and broadcast, without touching the profile" do
     did = new_did()
     token = Token.sign(%{"did" => did})
-    cli = FakeDevice.start(did, "cli", "Rocksky CLI", self())
-    st = %{device_id: "cli", did: did}
+    st = register_player(token)
+    cli = FakeDevice.start(did, "listener", "Controller", self())
 
     # Item "a" is in the DB (gets canonical album art); item "z" is not.
     sha_a = sha_of("a", "x", "al")
@@ -205,22 +222,55 @@ defmodule RemoteWs.Ws.HandlerTest do
       ]
     }
 
-    Handler.handle(
-      %{"type" => "message", "data" => data, "token" => token},
-      st
-    )
+    {[], st} =
+      Handler.handle(
+        %{"type" => "message", "data" => data, "token" => token},
+        st
+      )
 
     assert_receive {:pushed, ^cli, frame}
     env = Jason.decode!(frame)
     assert env["type"] == "message"
-    assert env["device_id"] == "cli"
+    assert env["device_id"] == st.device_id
     assert env["data"]["type"] == "queue"
     assert env["data"]["index"] == 1
+    assert_receive {:queue_fields, _, _} = fields
+    Handler.enriched(fields, st)
+    assert_receive {:pushed, ^cli, frame}
+    env = Jason.decode!(frame)
     # Album art enriched from the DB for the known track.
     assert Enum.at(env["data"]["queue"], 0)["album_art"] == "https://cdn/a.jpg"
     # Cached for the snapshot; profile now-playing untouched.
-    assert RemoteWs.NowPlaying.device_queue(did, "cli")["index"] == 1
+    assert RemoteWs.NowPlaying.device_queue(did, st.device_id)["index"] == 1
     refute RedisMemory.exists("nowplaying:#{did}")
+  end
+
+  test "legacy progress coalesces while the receiver is busy and stale enrichment is ignored" do
+    token = Token.sign(%{"did" => new_did()})
+    st = register_player(token)
+
+    send_track = fn st, title, pos ->
+      {[], st} =
+        Handler.handle(
+          %{
+            "type" => "message",
+            "token" => token,
+            "data" => %{"type" => "track", "title" => title, "elapsed" => pos}
+          },
+          st
+        )
+
+      st
+    end
+
+    st = Enum.reduce(1..100, st, fn pos, st -> send_track.(st, "First", pos) end)
+    assert_receive {:latest, table, key}
+    assert Jason.decode!(RemoteWs.Ws.Latest.take(table, key))["data"]["elapsed"] == 100
+    refute_receive {:latest, _, _}, 0
+    first = st.epoch
+    st = send_track.(st, "Next", 0)
+    assert Handler.enriched({:track_fields, first, %{"album_art" => "old"}}, st) == st
+    Handler.on_disconnect(st)
   end
 
   test "an invalid token is ignored (no reply, no broadcast)" do

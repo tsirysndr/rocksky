@@ -92,7 +92,10 @@ defmodule RemoteWs.NowPlaying do
   per-device — never touches the profile. Returns `data` (broadcast unchanged).
   """
   def handle_queue(did, device_id, data) do
-    data = enrich_queue(data)
+    cache_queue(did, device_id, enrich_queue(data))
+  end
+
+  def cache_queue(did, device_id, data) do
     Redis.set_ex("queue:#{did}:#{device_id}", @queue_ttl, Jason.encode!(data))
     data
   end
@@ -235,11 +238,17 @@ defmodule RemoteWs.NowPlaying do
     sha256 =
       sha256_hex(String.downcase("#{data["title"]} - #{data["artist"]} - #{data["album"]}"))
 
-    cached_track = Redis.get("track:#{sha256}")
-    cached_likes = Redis.get("likes:#{did}:#{sha256}")
+    [cached_track, cached_likes, missing] =
+      Redis.mget(["track:#{sha256}", "likes:#{did}:#{sha256}", "ws_track_missing:#{sha256}"])
+
     {data, liked} = resolve_liked(data, did, sha256, cached_likes)
     duration_ms = data["duration_ms"] || data["duration"] || 0
-    {data, duration_ms} = resolve_metadata(data, did, sha256, liked, duration_ms, cached_track)
+
+    {data, duration_ms} =
+      if is_nil(cached_track) and not is_nil(missing),
+        do: {data, duration_ms},
+        else: resolve_metadata(data, did, sha256, liked, duration_ms, cached_track)
+
     {data, sha256, duration_ms, liked}
   end
 
@@ -250,7 +259,7 @@ defmodule RemoteWs.NowPlaying do
 
   defp resolve_liked(data, did, sha256, _cached_likes) do
     liked = Store.liked?(did, sha256)
-    Redis.set_ex("likes:#{did}:#{sha256}", 2, Jason.encode!(%{liked: liked}))
+    Redis.set_ex("likes:#{did}:#{sha256}", 10, Jason.encode!(%{liked: liked}))
     {Map.put(data, "liked", liked), liked}
   end
 
@@ -271,6 +280,7 @@ defmodule RemoteWs.NowPlaying do
   defp resolve_metadata(data, _did, sha256, liked, duration_ms, _cached_track_nil) do
     case Store.get_track_by_sha256(sha256) do
       nil ->
+        Redis.set_ex("ws_track_missing:#{sha256}", 30, "1")
         {data, duration_ms}
 
       track ->
@@ -283,7 +293,7 @@ defmodule RemoteWs.NowPlaying do
 
         Redis.set_ex(
           "track:#{sha256}",
-          10,
+          60,
           Jason.encode!(%{
             albumArt: track.album_art,
             uri: track.uri,

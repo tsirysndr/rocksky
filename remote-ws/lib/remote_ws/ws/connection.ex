@@ -43,6 +43,14 @@ defmodule RemoteWs.Ws.Connection do
     {:push, {:text, frame}, state}
   end
 
+  def handle_info({:latest, table, key}, state) do
+    {:push, {:text, RemoteWs.Ws.Latest.take(table, key)}, state}
+  end
+
+  def handle_info({kind, _, _} = result, state) when kind in [:track_fields, :queue_fields] do
+    {:ok, Handler.enriched(result, state)}
+  end
+
   def handle_info(_other, state), do: {:ok, state}
 
   @impl true

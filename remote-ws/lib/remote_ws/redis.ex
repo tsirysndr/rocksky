@@ -5,6 +5,7 @@ defmodule RemoteWs.Redis do
   `:remote_ws, :redis`.
   """
 
+  @callback mget([String.t()]) :: [String.t() | nil]
   @callback get(String.t()) :: String.t() | nil
   @callback set_ex(String.t(), non_neg_integer(), String.t()) :: :ok
   @callback del(String.t()) :: :ok
@@ -12,6 +13,7 @@ defmodule RemoteWs.Redis do
 
   defp impl, do: Application.get_env(:remote_ws, :redis, RemoteWs.Redis.Redix)
 
+  def mget(keys), do: impl().mget(keys)
   def get(key), do: impl().get(key)
   def set_ex(key, seconds, value), do: impl().set_ex(key, seconds, value)
   def del(key), do: impl().del(key)

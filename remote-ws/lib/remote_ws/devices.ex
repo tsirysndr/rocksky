@@ -12,8 +12,10 @@ defmodule RemoteWs.Devices do
   @registry RemoteWs.Devices.Registry
 
   @doc "Register the CALLING process as a device for `did`. Call from the connection process."
-  def register(did, device_id, name) do
-    {:ok, _} = Registry.register(@registry, did, %{device_id: device_id, name: name})
+  def register(did, device_id, name, inbox \\ nil) do
+    {:ok, _} =
+      Registry.register(@registry, did, %{device_id: device_id, name: name, inbox: inbox})
+
     :ok
   end
 
@@ -41,6 +43,16 @@ defmodule RemoteWs.Devices do
   def broadcast(did, frame) do
     for {pid, _} <- list(did), do: send(pid, {:push, frame})
     :ok
+  end
+
+  def broadcast_latest(did, key, frame) do
+    for {pid, meta} <- list(did) do
+      if meta.inbox do
+        RemoteWs.Ws.Latest.put(pid, meta.inbox, key, frame)
+      else
+        send(pid, {:push, frame})
+      end
+    end
   end
 
   @doc "Send a frame to every device EXCEPT the one with `except_device_id`."
