@@ -1,0 +1,75 @@
+.login-suggestions-anchor {
+  position: relative;
+}
+.login-suggestions {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 8px);
+  z-index: 10;
+  color: var(--foreground, #f8edf6);
+  border: 1px solid var(--border, #39234f);
+  border-radius: 12px;
+  background: var(--surface, #221538);
+  overflow: hidden;
+}
+.login-suggestions ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.login-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.login-suggestions li:hover,
+.login-suggestions li[aria-selected="true"] {
+  background: var(--border, #39234f);
+}
+.login-suggestions img,
+.login-suggestion-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  object-fit: cover;
+}
+.login-suggestion-avatar {
+  display: grid;
+  place-items: center;
+  background: var(--border, #39234f);
+  color: var(--soft, #b8a7c8);
+}
+.login-suggestion-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13px;
+}
+.login-suggestion-text strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.login-suggestion-text > span {
+  color: var(--soft, #b8a7c8);
+  overflow-wrap: anywhere;
+}
+.login-suggestion-status {
+  color: var(--soft, #b8a7c8);
+  font-size: 12px;
+}
+.login-suggestion-status:not(:empty) {
+  padding: 10px 14px;
+}
+.login-suggestion-status button {
+  text-align: left;
+  cursor: pointer;
+}

@@ -1,4 +1,6 @@
 import React from "react";
+import LoginHandleInput from "../../../apps/shared/browser/LoginHandleInput";
+import { handleError } from "../../../apps/shared/handle-lookup";
 import { Input } from "baseui/input";
 import { LabelMedium } from "baseui/typography";
 import { IconEye, IconEyeOff, IconLock } from "@tabler/icons-react";
@@ -39,41 +41,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
             {passwordLogin ? "OAuth Login" : "Password Login"}
           </LabelMedium>
         </div>
-        <Input
-          name="handle"
-          startEnhancer={
-            <div className="text-[var(--color-text-muted)] bg-[var(--color-input-background)]">
-              @
-            </div>
-          }
-          placeholder="<username>.bsky.social"
-          value={handle}
-          onChange={(e) => setHandle(e.target.value)}
-          overrides={{
-            Root: {
-              style: {
-                backgroundColor: "var(--color-input-background)",
-                borderColor: "var(--color-input-background)",
-              },
-            },
-            StartEnhancer: {
-              style: {
-                backgroundColor: "var(--color-input-background)",
-              },
-            },
-            InputContainer: {
-              style: {
-                backgroundColor: "var(--color-input-background)",
-              },
-            },
-            Input: {
-              style: {
-                color: "var(--color-text)",
-                caretColor: "var(--color-text)",
-              },
-            },
-          }}
-        />
+        <LoginHandleInput value={handle} onChange={setHandle} />
         {passwordLogin && (
           <Input
             name="password"
@@ -131,6 +99,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
         )}
       </div>
       <Button
+        aria-disabled={!!handleError(handle)}
         onClick={() => onLogin()}
         overrides={{
           BaseButton: {

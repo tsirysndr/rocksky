@@ -1,3 +1,4 @@
+import LoginHandleSuggestions from "../../shared/browser/LoginHandleSuggestions";
 import { useQuery } from "@tanstack/react-query";
 import {
   searchHandleSuggestions,
@@ -305,147 +306,102 @@ export default function LoginScreen() {
               <label className="login-label" htmlFor="atmosphere-handle">
                 Your Atmosphere handle
               </label>
-              <div
-                className={`login-handle-field ${error ? "login-field-error" : ""}`}
-              >
-                <span aria-hidden="true">@</span>
-                <input
-                  ref={input}
-                  id="atmosphere-handle"
-                  name="handle"
-                  type="text"
-                  value={handle}
-                  onChange={(event) => {
-                    setHandle(event.target.value);
-                    setSuggestionsOpen(true);
-                    setActiveSuggestion(-1);
-                    setError(undefined);
-                  }}
-                  onFocus={() => {
-                    setSuggestionsOpen(true);
-                    setActiveSuggestion(-1);
-                  }}
-                  onBlur={() => {
-                    setHandle(normalizeHandle(handle));
-                    setSuggestionsOpen(false);
-                  }}
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-expanded={showSuggestions}
-                  aria-controls={
-                    showSuggestions ? "login-handle-suggestions" : undefined
-                  }
-                  aria-activedescendant={
-                    showSuggestions && actors[activeSuggestion]
-                      ? `login-handle-option-${activeSuggestion}`
-                      : undefined
-                  }
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                      setSuggestionsOpen(false);
-                      setActiveSuggestion(-1);
-                    } else if (
-                      event.key === "ArrowDown" ||
-                      event.key === "ArrowUp"
-                    ) {
-                      event.preventDefault();
+              <div className="login-suggestions-anchor">
+                <div
+                  className={`login-handle-field ${error ? "login-field-error" : ""}`}
+                >
+                  <span aria-hidden="true">@</span>
+                  <input
+                    ref={input}
+                    id="atmosphere-handle"
+                    name="handle"
+                    type="text"
+                    value={handle}
+                    onChange={(event) => {
+                      setHandle(event.target.value);
                       setSuggestionsOpen(true);
-                      if (actors.length) {
-                        const next =
-                          (activeSuggestion +
-                            (event.key === "ArrowDown"
-                              ? 1
-                              : activeSuggestion < 0
-                                ? 0
-                                : -1) +
-                            actors.length) %
-                          actors.length;
-                        setActiveSuggestion(next);
-                        document
-                          .getElementById(`login-handle-option-${next}`)
-                          ?.scrollIntoView({ block: "nearest" });
-                      }
-                    } else if (
-                      event.key === "Enter" &&
-                      showSuggestions &&
-                      actors[activeSuggestion]
-                    ) {
-                      event.preventDefault();
-                      chooseHandle(actors[activeSuggestion]);
+                      setActiveSuggestion(-1);
+                      setError(undefined);
+                    }}
+                    onFocus={() => {
+                      setSuggestionsOpen(true);
+                      setActiveSuggestion(-1);
+                    }}
+                    onBlur={() => {
+                      setHandle(normalizeHandle(handle));
+                      setSuggestionsOpen(false);
+                    }}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={showSuggestions}
+                    aria-controls={
+                      showSuggestions ? "login-handle-suggestions" : undefined
                     }
-                  }}
-                  placeholder="you.bsky.social"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  maxLength={254}
-                  required
-                  disabled={pending !== null}
-                  aria-invalid={!!error}
-                  aria-describedby={
-                    error ? "login-hint login-error" : "login-hint"
-                  }
-                />
-              </div>
-              {showSuggestions && (
-                <div className="login-suggestions">
-                  <ul
-                    id="login-handle-suggestions"
-                    role="listbox"
-                    aria-label="Suggested accounts"
-                  >
-                    {actors.map((actor, index) => (
-                      <li
-                        key={actor.did}
-                        id={`login-handle-option-${index}`}
-                        role="option"
-                        aria-selected={activeSuggestion === index}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => chooseHandle(actor)}
-                      >
-                        {actor.avatar ? (
-                          <img
-                            src={actor.avatar}
-                            alt=""
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <span
-                            className="login-suggestion-avatar"
-                            aria-hidden="true"
-                          >
-                            @
-                          </span>
-                        )}
-                        <span className="login-suggestion-text">
-                          {actor.displayName && (
-                            <strong>{actor.displayName}</strong>
-                          )}
-                          <span>@{actor.handle}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div role="status" className="login-suggestion-status">
-                    {!suggestionsSettled || suggestions.isFetching ? (
-                      "Finding accounts…"
-                    ) : suggestions.isError ? (
-                      <button
-                        type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => void suggestions.refetch()}
-                      >
-                        Suggestions unavailable. Retry or enter your full
-                        handle.
-                      </button>
-                    ) : actors.length === 0 ? (
-                      "No suggestions found. You can still enter your full handle."
-                    ) : null}
-                  </div>
+                    aria-activedescendant={
+                      showSuggestions && actors[activeSuggestion]
+                        ? `login-handle-suggestions-option-${activeSuggestion}`
+                        : undefined
+                    }
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        setSuggestionsOpen(false);
+                        setActiveSuggestion(-1);
+                      } else if (
+                        event.key === "ArrowDown" ||
+                        event.key === "ArrowUp"
+                      ) {
+                        event.preventDefault();
+                        setSuggestionsOpen(true);
+                        if (actors.length) {
+                          const next =
+                            (activeSuggestion +
+                              (event.key === "ArrowDown"
+                                ? 1
+                                : activeSuggestion < 0
+                                  ? 0
+                                  : -1) +
+                              actors.length) %
+                            actors.length;
+                          setActiveSuggestion(next);
+                          document
+                            .getElementById(`login-handle-suggestions-option-${next}`)
+                            ?.scrollIntoView({ block: "nearest" });
+                        }
+                      } else if (
+                        event.key === "Enter" &&
+                        showSuggestions &&
+                        actors[activeSuggestion]
+                      ) {
+                        event.preventDefault();
+                        chooseHandle(actors[activeSuggestion]);
+                      }
+                    }}
+                    placeholder="you.bsky.social"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    maxLength={254}
+                    required
+                    disabled={pending !== null}
+                    aria-invalid={!!error}
+                    aria-describedby={
+                      error ? "login-hint login-error" : "login-hint"
+                    }
+                  />
                 </div>
-              )}
+                {showSuggestions && (
+                  <LoginHandleSuggestions
+                    id="login-handle-suggestions"
+                    actors={actors}
+                    activeSuggestion={activeSuggestion}
+                    chooseHandle={chooseHandle}
+                    loading={!suggestionsSettled || suggestions.isFetching}
+                    failed={suggestions.isError}
+                    retry={() => void suggestions.refetch()}
+                  />
+                )}
+              </div>
               <p id="login-hint" className="login-hint">
                 Your Bluesky handle or a custom domain works here.
               </p>
