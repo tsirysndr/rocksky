@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { IconShare3 } from "@tabler/icons-react";
-import SignInModal from "../SignInModal/SignInModal";
+import { redirectToSignIn } from "../../../../shared/browser-session";
 
 interface Props {
   text: string;
@@ -9,12 +8,11 @@ interface Props {
 }
 
 export default function ShareOnBluesky({ text, className = "", variant = "full" }: Props) {
-  const [signInOpen, setSignInOpen] = useState(false);
 
   const onClick = (e: React.MouseEvent) => {
     if (!localStorage.getItem("did")) {
       e.preventDefault();
-      setSignInOpen(true);
+      redirectToSignIn();
     }
   };
 
@@ -47,7 +45,6 @@ export default function ShareOnBluesky({ text, className = "", variant = "full" 
           Share on Bluesky
         </a>
       )}
-      <SignInModal isOpen={signInOpen} onClose={() => setSignInOpen(false)} />
     </>
   );
 }

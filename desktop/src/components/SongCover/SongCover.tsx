@@ -3,7 +3,7 @@ import styled from "@emotion/styled";
 import { IconMusic } from "@tabler/icons-react";
 import InteractionBar from "./InteractionBar";
 import useLike from "../../hooks/useLike";
-import SignInModal from "../SignInModal";
+import { redirectToSignIn } from "../../../../apps/shared/browser-session";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAtomValue } from "jotai";
@@ -70,7 +70,6 @@ export type SongCoverProps = {
 function SongCover(props: SongCoverProps) {
   const queryClient = useQueryClient();
   const feedUri = useAtomValue(feedGeneratorUriAtom);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const [liked, setLiked] = useState(props.liked);
   const { like, unlike } = useLike();
   const [likesCount, setLikesCount] = useState(props.likesCount);
@@ -78,7 +77,7 @@ function SongCover(props: SongCoverProps) {
   const handleLike = async () => {
     if (!uri) return;
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (liked) {
@@ -126,11 +125,6 @@ function SongCover(props: SongCoverProps) {
         </SongTitle>
         <Artist>{artist}</Artist>
       </div>
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
-        like
-      />
     </CoverWrapper>
   );
 }

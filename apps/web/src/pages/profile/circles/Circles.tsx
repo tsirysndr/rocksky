@@ -16,9 +16,9 @@ import {
   useFollowsQuery,
   useUnfollowAccountMutation,
 } from "../../../hooks/useGraph";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import ContentLoader from "react-content-loader";
-import SignInModal from "../../../components/SignInModal";
+import { redirectToSignIn } from "../../../../../shared/browser-session";
 import { useProfileActiveTab } from "../../../atoms/tab";
 import scrollToTop from "../../../lib/scrollToTop";
 
@@ -51,7 +51,6 @@ function CircleRowSkeleton({ rows = 5 }: { rows?: number }) {
 function Circles() {
   const [, setActiveKey] = useProfileActiveTab();
   const [follows, setFollows] = useAtom(followsAtom);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const { did } = useParams({ strict: false });
   const profile = useProfileByDidQuery(did!);
   const { data, isPending, isFetching } = useActorNeighboursQuery(did!);
@@ -70,7 +69,7 @@ function Circles() {
 
   const onFollow = (followerDid: string) => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     setFollows((prev) => new Set(prev).add(followerDid));
@@ -79,7 +78,7 @@ function Circles() {
 
   const onUnfollow = (followerDid: string) => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     setFollows((prev) => {
@@ -261,11 +260,6 @@ function Circles() {
           ))}
         </div>
       )}
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
-        follow
-      />
     </>
   );
 }

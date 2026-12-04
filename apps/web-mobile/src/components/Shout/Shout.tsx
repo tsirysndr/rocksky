@@ -18,7 +18,7 @@ import { userAtom } from "../../atoms/user";
 import useShout from "../../hooks/useShout";
 import MediaPicker from "./MediaPicker";
 import MentionTextarea from "./MentionTextarea";
-import SignInModal from "../SignInModal";
+import { redirectToSignIn } from "../../../../shared/browser-session";
 import ShoutList from "./ShoutList";
 
 const ShoutSchema = z.object({
@@ -36,7 +36,6 @@ function Shout(props: ShoutProps) {
   };
   const shouts = useAtomValue(shoutsAtom);
   const setShouts = useSetAtom(shoutsAtom);
-  const [isOpen, setIsOpen] = useState(false);
   const profile = useAtomValue(profileAtom);
   const user = useAtomValue(userAtom);
   const { shout, getShouts } = useShout();
@@ -264,7 +263,7 @@ function Shout(props: ShoutProps) {
           Want to share your thoughts?{" "}
           <span
             style={{ color: "rgb(255, 40, 118)", cursor: "pointer" }}
-            onClick={() => setIsOpen(true)}
+            onClick={() => redirectToSignIn()}
           >
             Sign in
           </span>{" "}
@@ -272,7 +271,6 @@ function Shout(props: ShoutProps) {
         </LabelMedium>
       )}
       <ShoutList />
-      <SignInModal isOpen={isOpen} onClose={() => setIsOpen(false)} />
     </div>
   );
 }

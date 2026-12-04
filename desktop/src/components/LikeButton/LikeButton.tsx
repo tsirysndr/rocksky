@@ -5,7 +5,7 @@ import useLike from "../../hooks/useLike";
 import HeartFilled from "../Icons/Heart";
 import HeartOutline from "../Icons/HeartOutline";
 import { GhostButton } from "../PillButton";
-import SignInModal from "../SignInModal";
+import { redirectToSignIn } from "../../../../apps/shared/browser-session";
 
 const IconOnly = styled.button`
   display: inline-flex;
@@ -54,7 +54,6 @@ function LikeButton({ uri, trackId, liked, withLabel }: Props) {
     lastLiked.current = liked;
     if (!pending && !!liked !== isLiked) setIsLiked(!!liked);
   }
-  const [signInOpen, setSignInOpen] = useState(false);
   const { like, unlike } = useLike();
 
   if (!uri && !trackId) return null;
@@ -65,7 +64,7 @@ function LikeButton({ uri, trackId, liked, withLabel }: Props) {
     e.stopPropagation();
     e.preventDefault();
     if (!localStorage.getItem("token")) {
-      setSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (pending) return;
@@ -106,11 +105,6 @@ function LikeButton({ uri, trackId, liked, withLabel }: Props) {
         )}
         {withLabel && (isLiked ? "Liked" : "Like")}
       </Control>
-      <SignInModal
-        isOpen={signInOpen}
-        onClose={() => setSignInOpen(false)}
-        like
-      />
     </>
   );
 }

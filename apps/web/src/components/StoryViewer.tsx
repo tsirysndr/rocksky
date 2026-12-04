@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import SharedStoryViewer from "../../../shared/browser/StoryViewer";
@@ -10,7 +9,7 @@ import { getSongByUri, getAlbum } from "../api/library";
 import useLike from "../hooks/useLike";
 import { shout } from "../api/shouts";
 import { resolveMentionFacets } from "../lib/richtext";
-import SignInModal from "./SignInModal";
+import { redirectToSignIn } from "../../../shared/browser-session";
 import MediaPicker from "./Shout/MediaPicker";
 
 export default function StoryViewer({
@@ -22,7 +21,6 @@ export default function StoryViewer({
   startIndex: number;
   onClose: () => void;
 }) {
-  const [signIn, setSignIn] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { like, unlike, likeTrackById, unlikeTrackById } = useLike();
@@ -33,8 +31,7 @@ export default function StoryViewer({
         stories={stories}
         startIndex={startIndex}
         onClose={onClose}
-        hidden={signIn}
-        onSignIn={() => setSignIn(true)}
+        onSignIn={() => redirectToSignIn()}
         onNavigate={(path) => {
           void navigate({ to: path });
         }}
@@ -70,7 +67,6 @@ export default function StoryViewer({
           await shout(uri, message, gif, facets.length ? facets : undefined);
         }}
       />
-      <SignInModal isOpen={signIn} onClose={() => setSignIn(false)} />
     </>
   );
 }

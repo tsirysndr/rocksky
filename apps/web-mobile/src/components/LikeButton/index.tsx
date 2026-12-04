@@ -1,7 +1,7 @@
 import { IconHeart, IconHeartFilled } from "@tabler/icons-react";
 import { useRef, useState } from "react";
 import useLike from "../../hooks/useLike";
-import SignInModal from "../SignInModal";
+import { redirectToSignIn } from "../../../../shared/browser-session";
 
 type Props = {
   /** The song's AT-URI. Without one there is nothing to love. */
@@ -24,7 +24,6 @@ export default function LikeButton({ uri, liked, withLabel }: Props) {
     lastLiked.current = liked;
     if (!pending && !!liked !== isLiked) setIsLiked(!!liked);
   }
-  const [signInOpen, setSignInOpen] = useState(false);
 
   if (!uri) return null;
 
@@ -32,7 +31,7 @@ export default function LikeButton({ uri, liked, withLabel }: Props) {
     e.stopPropagation();
     e.preventDefault();
     if (!localStorage.getItem("token")) {
-      setSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (pending) return;
@@ -83,7 +82,6 @@ export default function LikeButton({ uri, liked, withLabel }: Props) {
         )}
         {withLabel && (isLiked ? "Liked" : "Like")}
       </button>
-      <SignInModal isOpen={signInOpen} onClose={() => setSignInOpen(false)} />
     </>
   );
 }

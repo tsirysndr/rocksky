@@ -18,7 +18,7 @@ import useLike from "../../../../hooks/useLike";
 import useShout from "../../../../hooks/useShout";
 import RichText from "../../RichText";
 import HeartOutline from "../../../Icons/HeartOutline";
-import SignInModal from "../../../SignInModal";
+import { redirectToSignIn } from "../../../../../../apps/shared/browser-session";
 import DeleteShoutModal from "./DeleteShoutModal";
 import ReplyModal from "./ReplyModal";
 import scrollToTop from "../../../../lib/scrollToTop";
@@ -114,7 +114,6 @@ interface ShoutProps {
 function Shout(props: ShoutProps) {
   const { shout, refetch } = props;
   const [isOpen, setIsOpen] = useState(false);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const { like, unlike } = useLike();
   const [liked, setLiked] = useState(shout.liked);
@@ -124,7 +123,7 @@ function Shout(props: ShoutProps) {
 
   const onReply = () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     setIsOpen(true);
@@ -132,7 +131,7 @@ function Shout(props: ShoutProps) {
 
   const onLike = async () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
 
@@ -156,7 +155,7 @@ function Shout(props: ShoutProps) {
 
   const onReport = async () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
 
@@ -380,10 +379,6 @@ function Shout(props: ShoutProps) {
           setIsOpen(false);
         }}
         shout={shout}
-      />
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
       />
       <DeleteShoutModal
         isOpen={isDeleteOpen}

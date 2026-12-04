@@ -5,11 +5,11 @@ import {
   IconServer,
   IconX,
 } from "@tabler/icons-react";
-import { useCallback, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { uploadTrack } from "../../api/uploads";
 import Main from "../../layouts/Main";
-import SignInModal from "../../components/SignInModal/SignInModal";
+import { redirectToSignIn } from "../../../../shared/browser-session";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -39,7 +39,6 @@ function formatBytes(bytes: number) {
 // ---------------------------------------------------------------------------
 
 export default function UploadPage() {
-  const navigate = useNavigate();
   const isAuthenticated = !!localStorage.getItem("token");
 
   const [queue, setQueue] = useState<QueueItem[]>([]);
@@ -92,13 +91,11 @@ export default function UploadPage() {
   const doneCount = queue.filter((i) => i.status.state === "done").length;
   const errorCount = queue.filter((i) => i.status.state === "error").length;
 
-  if (!isAuthenticated) {
-    return (
-      <Main>
-        <SignInModal isOpen onClose={() => navigate("/library")} />
-      </Main>
-    );
-  }
+  useEffect(() => {
+    if (!isAuthenticated) redirectToSignIn({ replace: true });
+  }, [isAuthenticated]);
+
+  if (!isAuthenticated) return null;
 
   return (
     <Main>

@@ -1,8 +1,7 @@
 import { useAtomValue } from "jotai";
-import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { nowPlayingAtom } from "../atoms/nowpaying";
-import SignInModal from "./SignInModal";
+import { redirectToSignIn } from "../../../shared/browser-session";
 
 interface FloatingShoutBarProps {
   uri: string;
@@ -13,14 +12,13 @@ interface FloatingShoutBarProps {
 export default function FloatingShoutBar({ uri, type, title }: FloatingShoutBarProps) {
   const navigate = useNavigate();
   const nowPlaying = useAtomValue(nowPlayingAtom);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const bottomClass = nowPlaying
     ? "bottom-[calc(var(--nav-height)+var(--player-height)+8px+env(safe-area-inset-bottom))]"
     : "bottom-[calc(var(--nav-height)+8px+env(safe-area-inset-bottom))]";
 
   const handleClick = () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     navigate("/shout-editor", { state: { uri, type, title } });
@@ -41,7 +39,6 @@ export default function FloatingShoutBar({ uri, type, title }: FloatingShoutBarP
           </span>
         </div>
       </div>
-      <SignInModal isOpen={isSignInOpen} onClose={() => setIsSignInOpen(false)} />
     </>
   );
 }

@@ -1,9 +1,8 @@
 import styled from "@emotion/styled";
 import { IconPlus } from "@tabler/icons-react";
 import { useSetAtom } from "jotai";
-import { useState } from "react";
 import { addToPlaylistSongAtom } from "../../atoms/addToPlaylist";
-import SignInModal from "../SignInModal";
+import { redirectToSignIn } from "../../../../apps/shared/browser-session";
 
 const Button = styled.button`
   display: inline-flex;
@@ -32,7 +31,6 @@ type Props = {
 
 function AddToPlaylistButton({ uri, title }: Props) {
   const setSong = useSetAtom(addToPlaylistSongAtom);
-  const [signInOpen, setSignInOpen] = useState(false);
 
   if (!uri) return null;
 
@@ -40,7 +38,7 @@ function AddToPlaylistButton({ uri, title }: Props) {
     e.stopPropagation();
     e.preventDefault();
     if (!localStorage.getItem("token")) {
-      setSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     setSong({ uri, title: title ?? "" });
@@ -56,7 +54,6 @@ function AddToPlaylistButton({ uri, title }: Props) {
       >
         <IconPlus size={18} />
       </Button>
-      <SignInModal isOpen={signInOpen} onClose={() => setSignInOpen(false)} />
     </>
   );
 }

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import {
   clearSessionToken,
+  redirectToSignIn,
   storeSessionToken,
   syncHomepageSession,
 } from "../../shared/browser-session";
@@ -27,6 +28,7 @@ function browser(
   );
   let currentCookie = cookie;
   let target = "";
+  let reloads = 0;
   const url = new URL(href);
   Object.defineProperties(globalThis, {
     document: {
@@ -46,9 +48,17 @@ function browser(
       configurable: true,
       value: {
         href,
+        pathname: url.pathname,
+        search: url.search,
         protocol: url.protocol,
+        assign(value: string) {
+          target = new URL(value, url).href;
+        },
+        reload() {
+          reloads++;
+        },
         replace(value: string) {
-          target = value;
+          target = new URL(value, url).href;
         },
       },
     },
@@ -67,8 +77,24 @@ function browser(
       },
     },
   });
-  return { values, cookie: () => currentCookie, target: () => target };
+  return { values, cookie: () => currentCookie, target: () => target, reloads: () => reloads };
 }
+test("sign-in actions stay on the current origin from the app root and deep links", () => {
+  for (const href of ["http://localhost:5174/", "https://preview.example/@alice", "https://m.rocksky.app/feed"]) {
+    const state = browser(null, "rocksky_session_hint=1", href);
+    redirectToSignIn();
+    expect(state.target()).toBe(new URL("/#sign-in", href).href);
+    expect(state.reloads()).toBe(new URL(href).pathname === "/" ? 1 : 0);
+  }
+});
+test("explicit sign-in reaches the landing even with an existing session hint", () => {
+  const state = browser("token", "rocksky_session_hint=1", "https://preview.example/#sign-in");
+  expect(syncHomepageSession("app")).toBe(true);
+  expect(state.cookie()).toBe("");
+  expect(state.reloads()).toBe(1);
+  expect(syncHomepageSession("landing")).toBe(false);
+  expect(state.values.get("token")).toBe("token");
+});
 test("existing sessions migrate from landing to the app without exposing the token", () => {
   const state = browser("private-token");
   expect(syncHomepageSession("landing")).toBe(true);

@@ -13,8 +13,8 @@ import { useProfileActiveTab } from "../../../atoms/tab";
 import { followsAtom } from "../../../atoms/follows";
 import { Button } from "baseui/button";
 import { IconCheck, IconPlus } from "@tabler/icons-react";
-import SignInModal from "../../../components/SignInModal";
-import { useState, useEffect, useRef } from "react";
+import { redirectToSignIn } from "../../../../../shared/browser-session";
+import { useEffect, useRef } from "react";
 import ContentLoader from "react-content-loader";
 import numeral from "numeral";
 import scrollToTop from "../../../lib/scrollToTop";
@@ -47,7 +47,6 @@ function PersonRowSkeleton({ rows = 6 }: { rows?: number }) {
 function Followers() {
   const [, setActiveKey] = useProfileActiveTab();
   const [follows, setFollows] = useAtom(followsAtom);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const { did } = useParams({ strict: false });
   const profile = useProfileByDidQuery(did!);
   const {
@@ -106,7 +105,7 @@ function Followers() {
 
   const onFollow = (followerDid: string) => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     setFollows((prev) => new Set(prev).add(followerDid));
@@ -115,7 +114,7 @@ function Followers() {
 
   const onUnfollow = (followerDid: string) => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     setFollows((prev) => {
@@ -269,11 +268,6 @@ function Followers() {
           )}
         </div>
       )}
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
-        follow
-      />
     </>
   );
 }

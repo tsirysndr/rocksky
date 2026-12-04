@@ -5,13 +5,12 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { profileAtom } from "../../atoms/profile";
-import SignInModal from "../../components/SignInModal";
+import { redirectToSignIn } from "../../../../shared/browser-session";
 
 function Navbar() {
   const setProfile = useSetAtom(profileAtom);
   const profile = useAtomValue(profileAtom);
   const jwt = localStorage.getItem("token");
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const onLogout = () => {
@@ -72,7 +71,7 @@ function Navbar() {
           </button>
         ) : (
           <button
-            onClick={() => setIsSignInOpen(true)}
+            onClick={() => redirectToSignIn()}
             className="text-sm font-semibold px-4 py-1.5 rounded-full border-none cursor-pointer"
             style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
           >
@@ -218,10 +217,6 @@ function Navbar() {
         </div>
       )}
 
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
-      />
     </>
   );
 }

@@ -7,7 +7,7 @@ import { type GifEmbed, isVideoUrl } from "../../../../api/klipy";
 import { profileAtom } from "../../../../atoms/profile";
 import Heart from "../../../Icons/Heart";
 import HeartOutline from "../../../Icons/HeartOutline";
-import SignInModal from "../../../SignInModal";
+import { redirectToSignIn } from "../../../../../../shared/browser-session";
 import useLike from "../../../../hooks/useLike";
 import useShout from "../../../../hooks/useShout";
 import { type Mention } from "../../../../lib/richtext";
@@ -37,7 +37,6 @@ interface ShoutProps {
 
 function Shout({ shout, refetch }: ShoutProps) {
   const [isReplyOpen, setIsReplyOpen] = useState(false);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { like, unlike } = useLike();
@@ -48,7 +47,7 @@ function Shout({ shout, refetch }: ShoutProps) {
 
   const requireAuth = (cb: () => void) => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     cb();
@@ -220,7 +219,6 @@ function Shout({ shout, refetch }: ShoutProps) {
       </div>
 
       <ReplyModal isOpen={isReplyOpen} close={() => setIsReplyOpen(false)} shout={shout} />
-      <SignInModal isOpen={isSignInOpen} onClose={() => setIsSignInOpen(false)} />
       <DeleteShoutModal
         isOpen={isDeleteOpen}
         onClose={() => setIsDeleteOpen(false)}

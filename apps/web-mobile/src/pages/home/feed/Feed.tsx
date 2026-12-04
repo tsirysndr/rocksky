@@ -19,7 +19,7 @@ import Stories from "../../../components/Stories";
 import Heart from "../../../components/Icons/Heart";
 import HeartOutline from "../../../components/Icons/HeartOutline";
 import useLike from "../../../hooks/useLike";
-import SignInModal from "../../../components/SignInModal";
+import { redirectToSignIn } from "../../../../../shared/browser-session";
 
 dayjs.extend(relativeTime);
 
@@ -35,7 +35,6 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
   const tags = (song.tags as string[]) || [];
   const [liked, setLiked] = useState(!!song.liked);
   const [likesCount, setLikesCount] = useState((song.likesCount as number) || 0);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const { like, unlike } = useLike();
 
   const href = songUri
@@ -52,7 +51,7 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
     e.preventDefault();
     e.stopPropagation();
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (!songUri || pending) return;
@@ -157,7 +156,6 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
           · <span style={{ fontFamily: "var(--font-mono)" }}>{dayjs(date).fromNow()}</span>
         </span>
       </div>
-      <SignInModal isOpen={isSignInOpen} onClose={() => setIsSignInOpen(false)} />
     </div>
   );
 }

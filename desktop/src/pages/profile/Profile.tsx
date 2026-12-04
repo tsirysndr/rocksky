@@ -25,7 +25,7 @@ import Playlists from "./playlists";
 import { Button } from "baseui/button";
 import { IconPlus, IconCheck } from "@tabler/icons-react";
 import { followsAtom } from "../../atoms/follows";
-import SignInModal from "../../components/SignInModal";
+import { redirectToSignIn } from "../../../../apps/shared/browser-session";
 import {
   useFollowAccountMutation,
   useFollowersQuery,
@@ -64,7 +64,6 @@ export type ProfileProps = {
 
 function Profile(props: ProfileProps) {
   const [follows, setFollows] = useAtom(followsAtom);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [profiles, setProfiles] = useAtom(profilesAtom);
   const { did } = useParams({ strict: false });
@@ -122,7 +121,7 @@ function Profile(props: ProfileProps) {
 
   const onFollow = () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
 
@@ -134,7 +133,7 @@ function Profile(props: ProfileProps) {
 
   const onUnfollow = () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (!profile.data) return;
@@ -522,11 +521,6 @@ function Profile(props: ProfileProps) {
           </>
         )}
       </div>
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
-        follow
-      />
       <OnboardingModal
         isOpen={isOnboardingOpen}
         onClose={() => setIsOnboardingOpen(false)}

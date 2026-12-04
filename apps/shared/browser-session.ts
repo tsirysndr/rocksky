@@ -1,5 +1,16 @@
 import { hasSessionHint, isAppHandoff, SESSION_HINT } from "./homepage-routing";
 
+const SIGN_IN_PATH = "/#sign-in";
+
+export function redirectToSignIn({ replace = false } = {}): void {
+  // At the app root a fragment change alone would keep the app shell loaded.
+  const sameDocument = location.pathname === "/" && !location.search;
+  writeHint(false);
+  if (replace) location.replace(SIGN_IN_PATH);
+  else location.assign(SIGN_IN_PATH);
+  if (sameDocument) location.reload();
+}
+
 function validToken(token: unknown): token is string {
   return (
     typeof token === "string" &&
@@ -30,8 +41,21 @@ export function syncHomepageSession(surface: "app" | "landing"): boolean {
   try {
     const hadHint = hasSessionHint(document.cookie);
     const signedIn = validToken(localStorage.getItem("token"));
-    writeHint(signedIn);
     const url = new URL(location.href);
+    if (url.pathname + url.search + url.hash === SIGN_IN_PATH) {
+      // Fragments are invisible to the homepage proxy. Retry with the guest
+      // shell when a session hint selected the app for an explicit sign-in.
+      if (surface === "app" && hadHint) {
+        writeHint(false);
+        if (!hasSessionHint(document.cookie)) {
+          location.reload();
+          return true;
+        }
+      }
+      if (surface === "landing") writeHint(signedIn);
+      return false;
+    }
+    writeHint(signedIn);
     if (url.hostname !== "rocksky.app" || url.pathname !== "/") return false;
     if (surface === "landing" && signedIn) {
       // Existing localStorage sessions predate the cookie. The explicit shell

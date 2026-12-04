@@ -11,7 +11,7 @@ import { shoutsAtom } from "../../atoms/shouts";
 import MediaPicker from "../../components/Shout/MediaPicker";
 import MentionTextarea from "../../components/Shout/MentionTextarea";
 import ShoutList from "../../components/Shout/ShoutList/ShoutList";
-import SignInModal from "../../components/SignInModal";
+import { redirectToSignIn } from "../../../../shared/browser-session";
 import useShout from "../../hooks/useShout";
 
 export default function ShoutEditor() {
@@ -30,7 +30,6 @@ export default function ShoutEditor() {
   const [message, setMessage] = useState("");
   const [gif, setGif] = useState<MediaResult | null>(null);
   const [loading, setLoading] = useState(false);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
 
   const processShouts = (data: any[]) => {
     const mapShouts = (parentId: string | null): any[] =>
@@ -121,7 +120,7 @@ export default function ShoutEditor() {
               Sign in to leave a shout
             </p>
             <button
-              onClick={() => setIsSignInOpen(true)}
+              onClick={() => redirectToSignIn()}
               className="cursor-pointer rounded-[20px] border-none bg-[var(--color-primary)] px-6 py-2 text-sm font-semibold text-white"
             >
               Sign In
@@ -250,7 +249,6 @@ export default function ShoutEditor() {
         {uri && <ShoutList uri={uri} />}
       </div>
 
-      <SignInModal isOpen={isSignInOpen} onClose={() => setIsSignInOpen(false)} />
     </div>
   );
 }

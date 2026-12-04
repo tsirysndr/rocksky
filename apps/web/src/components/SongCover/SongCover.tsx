@@ -3,7 +3,7 @@ import styled from "@emotion/styled";
 import { IconMusic } from "@tabler/icons-react";
 import InteractionBar from "./InteractionBar";
 import useLike from "../../hooks/useLike";
-import SignInModal from "../SignInModal";
+import { redirectToSignIn } from "../../../../shared/browser-session";
 import { useEffect, useState } from "react";
 
 const Cover = styled.img<{ size?: number }>`
@@ -65,7 +65,6 @@ export type SongCoverProps = {
 };
 
 function SongCover(props: SongCoverProps) {
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const [liked, setLiked] = useState(props.liked);
   const { like, unlike } = useLike();
   const [likesCount, setLikesCount] = useState(props.likesCount);
@@ -78,7 +77,7 @@ function SongCover(props: SongCoverProps) {
   const handleLike = async () => {
     if (!uri) return;
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (pending) return;
@@ -121,11 +120,6 @@ function SongCover(props: SongCoverProps) {
         </SongTitle>
         <Artist>{artist}</Artist>
       </div>
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
-        like
-      />
     </CoverWrapper>
   );
 }

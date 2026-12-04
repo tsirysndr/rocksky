@@ -7,16 +7,12 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   signIn: vi.fn(),
   error: vi.fn(),
-  stateIndex: 0,
   token: null as string | null,
   pending: false,
 }));
 vi.mock("react", async (original) => ({
   ...(await original<typeof import("react")>()),
-  useState: () => [
-    false,
-    mocks.stateIndex++ === 0 ? mocks.signIn : mocks.error,
-  ],
+  useState: () => [false, mocks.error],
 }));
 vi.mock("../hooks/useEventRsvp", () => ({
   useEventRsvp: () => ({ mutate: mocks.mutate, isPending: mocks.pending }),
@@ -25,7 +21,7 @@ vi.mock("../api/events", () => ({
   rsvpRequiresSignIn: (error: { status: number }) =>
     error.status === 401 || error.status === 403,
 }));
-vi.mock("./SignInModal", () => ({ default: () => null }));
+vi.mock("../../../shared/browser-session", () => ({ redirectToSignIn: mocks.signIn }));
 
 const event: ArtistEvent = {
   uri: "at://event",
@@ -44,7 +40,6 @@ function controls(viewerRsvp?: ArtistEvent["viewerRsvp"]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.stateIndex = 0;
   mocks.token = null;
   mocks.pending = false;
   vi.stubGlobal("localStorage", { getItem: () => mocks.token });
@@ -53,7 +48,7 @@ beforeEach(() => {
 describe("event RSVP actions", () => {
   it("opens sign-in for either choice without sending an anonymous write", () => {
     for (const button of controls()) button.props.onClick();
-    expect(mocks.signIn).toHaveBeenCalledWith(true);
+    expect(mocks.signIn).toHaveBeenCalledWith();
     expect(mocks.mutate).not.toHaveBeenCalled();
   });
   it("saves Going or Interested for authenticated users", () => {
@@ -84,7 +79,7 @@ describe("event RSVP actions", () => {
     mocks.token = "old-session";
     controls()[0].props.onClick();
     mocks.mutate.mock.calls[0][1].onError({ status: 403 });
-    expect(mocks.signIn).toHaveBeenCalledWith(true);
+    expect(mocks.signIn).toHaveBeenCalledWith();
   });
   it("reports failed writes and disables both controls while saving", () => {
     mocks.token = "signed-in";

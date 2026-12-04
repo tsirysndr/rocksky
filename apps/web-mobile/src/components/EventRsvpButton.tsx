@@ -2,24 +2,23 @@ import { useState } from "react";
 import { rsvpRequiresSignIn } from "../api/events";
 import { useEventRsvp } from "../hooks/useEventRsvp";
 import type { ArtistEvent, RsvpStatus } from "../types/event";
-import SignInModal from "./SignInModal";
+import { redirectToSignIn } from "../../../shared/browser-session";
 
 export default function EventRsvpButton({ event }: { event: ArtistEvent }) {
   const mutation = useEventRsvp(event.uri);
-  const [signInOpen, setSignInOpen] = useState(false);
   const [error, setError] = useState(false);
   const selected = localStorage.getItem("token") ? event.viewerRsvp : undefined;
   const choose = (status: RsvpStatus) => {
     setError(false);
     if (!localStorage.getItem("token")) {
-      setSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     mutation.mutate(
       selected === status ? "community.lexicon.calendar.rsvp#notgoing" : status,
       {
         onError: (error) => {
-          if (rsvpRequiresSignIn(error)) setSignInOpen(true);
+          if (rsvpRequiresSignIn(error)) redirectToSignIn();
           else setError(true);
         },
       },
@@ -49,7 +48,6 @@ export default function EventRsvpButton({ event }: { event: ArtistEvent }) {
         );
       })}
       {error && <span role="alert">Couldn’t save RSVP. Try again.</span>}
-      <SignInModal isOpen={signInOpen} onClose={() => setSignInOpen(false)} />
     </div>
   );
 }

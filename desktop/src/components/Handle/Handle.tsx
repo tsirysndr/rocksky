@@ -16,7 +16,7 @@ import NowPlaying from "./NowPlaying";
 import { followsAtom } from "../../atoms/follows";
 import { IconCheck, IconPlus } from "@tabler/icons-react";
 import { Button } from "baseui/button";
-import SignInModal from "../SignInModal";
+import { redirectToSignIn } from "../../../../apps/shared/browser-session";
 import {
   useFollowAccountMutation,
   useFollowersQuery,
@@ -32,7 +32,6 @@ export type HandleProps = {
 
 function Handle(props: HandleProps) {
   const [follows, setFollows] = useAtom(followsAtom);
-  const [isSignInOpen, setIsSignInOpen] = useState(false);
   const { link, did } = props;
   const [profiles, setProfiles] = useAtom(profilesAtom);
   const profile = useProfileByDidQuery(did);
@@ -70,7 +69,7 @@ function Handle(props: HandleProps) {
 
   const onFollow = () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (!profile.data?.did) {
@@ -82,7 +81,7 @@ function Handle(props: HandleProps) {
 
   const onUnfollow = () => {
     if (!localStorage.getItem("token")) {
-      setIsSignInOpen(true);
+      redirectToSignIn();
       return;
     }
     if (!profile.data?.did) {
@@ -302,11 +301,6 @@ function Handle(props: HandleProps) {
           </LabelMedium>
         </Link>
       </StatefulPopover>
-      <SignInModal
-        isOpen={isSignInOpen}
-        onClose={() => setIsSignInOpen(false)}
-        follow
-      />
     </>
   );
 }
