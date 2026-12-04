@@ -70,7 +70,7 @@ eas build --platform android --profile production
 
 ## Notes
 
-- Sign-in uses the ATProto OAuth flow in an in-app WebView (`rocksky.pages.dev/loading?handle=…`); the resulting `did` is exchanged for a JWT via `GET /token` with the `session-did` header, stored in AsyncStorage. JWTs last 7 days.
+- Sign-in uses the ATProto OAuth flow in an in-app WebView (`GET /login?handle=… on the configured API`); the resulting `did` is exchanged for a JWT via `GET /token` with the `session-did` header, stored in AsyncStorage. JWTs last 7 days.
 - All data comes from `https://api.rocksky.app` (XRPC under `/xrpc/app.rocksky.*` plus a few REST endpoints). Notifications poll the unread count instead of using the web's SSE stream.
 - Charts always send a `startDate`/`endDate` window: the server's all-time aggregate times out and returns empty lists.
 - Uploaded-music playback (web-mobile's "My Library", rockbox-wasm) is not ported; it needs a native audio engine.

@@ -1,3 +1,4 @@
+import { authUrl as signInUrl } from "../../../../shared/sign-in-url";
 import Feather from "@expo/vector-icons/Feather";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
@@ -107,16 +108,14 @@ export default function SignIn({ onSuccess, onCancel }: Props) {
 
   const onSignIn = () => {
     if (!canSignIn) return;
-    const trimmed = normalized;
-    const url = `https://rocksky.pages.dev/loading?handle=${encodeURIComponent(trimmed)}`;
     setSuggestionsOpen(false);
-    setAuthUrl(url);
+    setAuthUrl(signInUrl(`${API_URL}/login`, normalized));
     setShowWebView(true);
     setError("");
   };
 
   const onCreateAccount = () => {
-    setAuthUrl("https://rocksky.pages.dev/loading?prompt=create");
+    setAuthUrl(signInUrl(`${API_URL}/login`));
     setShowWebView(true);
     setError("");
   };

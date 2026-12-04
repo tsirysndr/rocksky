@@ -3,6 +3,23 @@ const APPVIEW = "https://public.api.bsky.app";
 export const normalizeHandle = (value: string) =>
   value.trim().replace(/^@/, "").toLowerCase();
 
+export function handleError(value: string): string | undefined {
+  const handle = normalizeHandle(value);
+  if (!handle) return "Enter your Atmosphere handle to continue.";
+  const labels = handle.split(".");
+  if (
+    handle.length > 253 ||
+    labels.length < 2 ||
+    !labels.every((label) =>
+      /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label),
+    ) ||
+    !/^[a-z]/.test(labels[labels.length - 1])
+  ) {
+    return "Use your full handle, like you.bsky.social or your own domain.";
+  }
+  return undefined;
+}
+
 export function isValidHandle(handle: string): boolean {
   const reserved = new Set([
     "alt",

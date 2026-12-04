@@ -1,3 +1,5 @@
+import { authUrl } from "../../../apps/shared/sign-in-url";
+import { handleError, normalizeHandle } from "../../../apps/shared/handle-lookup";
 import { storeSessionToken } from "../../../apps/shared/browser-session";
 import styled from "@emotion/styled";
 import ScrollToTop from "../../../apps/shared/browser/ScrollToTop";
@@ -75,7 +77,7 @@ function Main(props: MainProps) {
   const displayDrawer = useAtomValue(displayDrawerAtom);
   const paneHidden = useAtomValue(rightPaneHiddenAtom);
   const withRightPane = (props.withRightPane ?? true) && !paneHidden;
-  const [handle, setHandle] = useState("");
+  const [handleInput, setHandle] = useState("");
   const [password, setPassword] = useState("");
   const jwt = localStorage.getItem("token");
   const profile = useAtomValue(profileAtom);
@@ -204,11 +206,12 @@ function Main(props: MainProps) {
   useProfile(token || localStorage.getItem("token"));
 
   const onLogin = async (prompt?: string) => {
-    if (!handle.trim() && !prompt) {
+    const handle = normalizeHandle(handleInput);
+    if (!prompt && handleError(handleInput)) {
       return;
     }
 
-    if (passwordLogin) {
+    if (passwordLogin && !prompt) {
       if (!password.trim()) {
         return;
       }
@@ -249,29 +252,15 @@ function Main(props: MainProps) {
       return;
     }
 
+    const gateway = new URL(`${API_URL.replace(/\/$/, "")}/login`, window.location.href);
+    const destination = authUrl(gateway.href, prompt ? undefined : handle);
     if (isTauri()) {
-      // Inside the Tauri webview the OAuth redirect could never come back to
-      // this page. Run the flow in the system browser with the CLI-style
-      // handoff instead: the login page POSTs the token to localhost:6996,
-      // which the Rust side re-emits as the `rocksky://token` event.
-      await openUrl(
-        prompt
-          ? `${API_URL}/login?handle=${handle}&prompt=${prompt}&cli=true`
-          : `${API_URL}/login?handle=${handle}&cli=true`,
-      );
+      const url = new URL(destination);
+      url.searchParams.set("cli", "true");
+      await openUrl(url.href);
       return;
     }
-
-    if (SELF_HOSTED || API_URL.includes("localhost")) {
-      window.location.href = prompt
-        ? `${API_URL}/login?handle=${handle}&prompt=${prompt}`
-        : `${API_URL}/login?handle=${handle}`;
-      return;
-    }
-
-    window.location.href = prompt
-      ? `https://rocksky.pages.dev/loading?prompt=${prompt}`
-      : `https://rocksky.pages.dev/loading?handle=${handle}`;
+    window.location.assign(destination);
   };
 
   const onCreateAccount = async () => {
@@ -312,7 +301,7 @@ function Main(props: MainProps) {
               {!jwt && (
                 <div className="mt-[40px] max-w-[770px]">
                   <LoginForm
-                    handle={handle}
+                    handle={handleInput}
                     setHandle={setHandle}
                     password={password}
                     setPassword={setPassword}
@@ -361,7 +350,7 @@ function Main(props: MainProps) {
             {!jwt && (
               <div className="mt-[40px]">
                 <LoginForm
-                  handle={handle}
+                  handle={handleInput}
                   setHandle={setHandle}
                   password={password}
                   setPassword={setPassword}
