@@ -1,6 +1,8 @@
 import { syncHomepageSession } from "../../shared/browser-session";
 import { monitorBrowserSession } from "../../shared/browser-session-monitor";
 import { API_URL } from "./consts";
+import { handleError } from "../../shared/handle-lookup";
+import { authUrl } from "../../shared/sign-in-url";
 import {
   MutationCache,
   QueryCache,
@@ -49,7 +51,16 @@ const queryClient = new QueryClient({
   mutationCache: new MutationCache({ onError }),
 });
 
-if (!syncHomepageSession("app"))
+if (location.pathname === "/loading") {
+  // Older clients can still open a sign-in link using this path.
+  const query = new URLSearchParams(location.search);
+  const handle = query.get("handle");
+  const gateway = new URL(`${API_URL.replace(/\/$/, "")}/login`, location.href);
+  if (query.get("prompt") === "create") location.replace(authUrl(gateway.href));
+  else if (handle && !handleError(handle))
+    location.replace(authUrl(gateway.href, handle));
+  else location.replace("/#sign-in");
+} else if (!syncHomepageSession("app"))
   createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>
       <StyletronProvider value={engine}>

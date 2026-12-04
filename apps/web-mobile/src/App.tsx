@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import MiniPlayer from "./components/MiniPlayer";
 import AccessTokensPage from "./pages/access-tokens";
 import AlbumPage from "./pages/album";
@@ -10,6 +10,7 @@ import Charts from "./pages/charts";
 import Analytics from "./pages/analytics";
 import ExplorerPage from "./pages/explorer";
 import HomePage from "./pages/home";
+import SignIn from "./pages/SignIn";
 import LibraryPage from "./pages/library";
 import LibraryAlbumPage from "./pages/library/album";
 import LibraryArtistPage from "./pages/library/artist";
@@ -26,11 +27,16 @@ import TosPage from "./pages/tos";
 import ShoutEditor from "./pages/shout-editor";
 import WrappedPage from "./pages/wrapped";
 
+function HomeRoute() {
+  const { hash } = useLocation();
+  return hash === "#sign-in" ? <SignIn /> : <HomePage />;
+}
+
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={<HomeRoute />} />
         <Route path="/charts" element={<Charts />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/explore" element={<ExplorerPage />} />
