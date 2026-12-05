@@ -22,7 +22,7 @@ import Artist from "../../components/Icons/Artist";
 import Disc from "../../components/Icons/Disc";
 import Playlist from "../../components/Icons/Playlist";
 import Track from "../../components/Icons/Track";
-import { useSearchMutation } from "../../hooks/useSearch";
+import { useCatalogSearch } from "../../hooks/useSearch";
 import {
   isAlbumHit,
   isArtistHit,
@@ -378,29 +378,13 @@ function Palette({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<SearchScope>(initialScope);
   const [active, setActive] = useState(0);
-  const { mutate, data, reset } = useSearchMutation();
+  const { data } = useCatalogSearch(query);
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const debounced = useMemo(
-    () => _.debounce((q: string) => mutate(q), 180),
-    [mutate],
-  );
-
   useEffect(() => {
     inputRef.current?.focus();
-    return () => debounced.cancel();
-  }, [debounced]);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      debounced.cancel();
-      reset();
-      return;
-    }
-    debounced(q);
-  }, [query, debounced, reset]);
+  }, []);
 
   // Group navigable hits by section, and keep a parallel flat list for
   // arrow-key navigation (index into `flat` === visual order).

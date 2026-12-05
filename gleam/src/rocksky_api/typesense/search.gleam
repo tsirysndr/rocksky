@@ -144,6 +144,8 @@ pub fn federated_search(
         #("per_page", json.int(per_collection_limit)),
         #("page", json.int(1)),
         #("prioritize_exact_match", json.bool(True)),
+        // Only hit documents are returned to the client.
+        #("highlight_fields", json.string("none")),
       ])
     })
   let started = js.now_ms()
@@ -151,7 +153,7 @@ pub fn federated_search(
     typesense.multi_search(
       client,
       json.object([#("searches", json.array(searches, fn(x) { x }))]),
-      json.object([]),
+      json.object([#("use_cache", json.bool(True))]),
     )
     |> task.attempt_result,
   )

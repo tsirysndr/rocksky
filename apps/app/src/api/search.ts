@@ -23,7 +23,7 @@ export const search = async (query: string): Promise<{ hits: SearchHit[] }> => {
   const response = await axios.get<{ hits: SearchHit[] }>(
     `${API_URL}/xrpc/app.rocksky.feed.search`,
     {
-      params: { query, size: 100 },
+      params: { query, size: 20 },
     },
   );
   return response.data;

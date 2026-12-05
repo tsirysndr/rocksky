@@ -4,5 +4,5 @@ import { rocksky } from "../lib/rocksky";
 // contract for existing consumers.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const search = async (query: string): Promise<any> => {
-  return rocksky().get("app.rocksky.feed.search", { query, size: 100 });
+  return rocksky().get("app.rocksky.feed.search", { query, size: 20 });
 };

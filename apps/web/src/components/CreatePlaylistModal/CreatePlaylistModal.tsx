@@ -4,7 +4,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Search as SearchIcon } from "@styled-icons/evaicons-solid";
 import { IconCheck, IconPlus } from "@tabler/icons-react";
 import { useAtom, useSetAtom } from "jotai";
-import _ from "lodash";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
@@ -20,7 +19,7 @@ import {
   useCreatePlaylistMutation,
   useUpdatePlaylistMutation,
 } from "../../hooks/usePlaylists";
-import { useSearchMutation } from "../../hooks/useSearch";
+import { useCatalogSearch } from "../../hooks/useSearch";
 import { isTrackHit, type TrackHit } from "../../types/search";
 import Track from "../Icons/Track";
 import {
@@ -212,31 +211,15 @@ function SongsStep({ playlist }: { playlist: { uri: string; name: string } }) {
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [pending, setPending] = useState<string | null>(null);
   const [addError, setAddError] = useState<string | null>(null);
-  const { mutate, data, reset } = useSearchMutation();
+  const { data } = useCatalogSearch(query);
   const addSongs = useAddSongsToPlaylistMutation();
   const setPendingTracks = useSetAtom(pendingPlaylistTracksAtom);
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  const debounced = useMemo(
-    () => _.debounce((q: string) => mutate(q), 180),
-    [mutate],
-  );
-
   useEffect(() => {
     inputRef.current?.focus();
-    return () => debounced.cancel();
-  }, [debounced]);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      debounced.cancel();
-      reset();
-      return;
-    }
-    debounced(q);
-  }, [query, debounced, reset]);
+  }, []);
 
   // Only songs with an AT-URI can be referenced by a playlist entry.
   const tracks = useMemo(
