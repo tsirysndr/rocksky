@@ -77,6 +77,34 @@ const storeFrom = (store, expiresAtOf) => ({
   },
 });
 
+// The library defaults these caches to 60s, so nearly every login refetched the
+// PDS's two metadata documents (~1s each through the proxy). The documents are
+// served with max-age=300 and change only on PDS upgrades.
+const METADATA_TTL_MS = 10 * 60e3;
+
+const ttlStore = (ttl, max = 1000) => {
+  const entries = new Map();
+  return {
+    get(key) {
+      const hit = entries.get(key);
+      if (!hit) return undefined;
+      if (hit.expires <= Date.now()) {
+        entries.delete(key);
+        return undefined;
+      }
+      return hit.value;
+    },
+    set(key, value) {
+      entries.delete(key);
+      entries.set(key, { value, expires: Date.now() + ttl });
+      if (entries.size > max) entries.delete(entries.keys().next().value);
+    },
+    del(key) {
+      entries.delete(key);
+    },
+  };
+};
+
 export const createClient = async (c) => {
   try {
     const redis = new Redis(c.redis_url);
@@ -110,6 +138,8 @@ export const createClient = async (c) => {
       keyset,
       stateStore: storeFrom(c.state_store),
       sessionStore: storeFrom(c.session_store, (val) => val?.tokenSet?.expires_at),
+      authorizationServerMetadataCache: ttlStore(METADATA_TTL_MS),
+      protectedResourceMetadataCache: ttlStore(METADATA_TTL_MS),
       requestLock,
       fetch: pdsProxyFetch,
     });

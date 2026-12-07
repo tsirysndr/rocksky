@@ -1,5 +1,9 @@
 import { JoseKey } from "@atproto/jwk-jose";
-import type { RuntimeLock } from "@atproto/oauth-client-node";
+import type {
+  AuthorizationServerMetadataCache,
+  ProtectedResourceMetadataCache,
+  RuntimeLock,
+} from "@atproto/oauth-client-node";
 import Redis from "ioredis";
 import Redlock from "redlock";
 import type { Database } from "../db";
@@ -29,6 +33,39 @@ export const SCOPES = [
   "repo:app.rocksky.equalizer",
   "repo:community.lexicon.calendar.rsvp",
 ];
+
+// The library defaults these caches to 60s, so nearly every login refetched the
+// PDS's two metadata documents (~1s each through the proxy). The documents are
+// served with max-age=300 and change only on PDS upgrades.
+const METADATA_TTL_MS = 10 * 60e3;
+
+type CachedValue<S extends { get(key: string): unknown }> = NonNullable<
+  Awaited<ReturnType<S["get"]>>
+>;
+
+const ttlStore = <V>(ttl: number, max = 1000) => {
+  const entries = new Map<string, { value: V; expires: number }>();
+  return {
+    get(key) {
+      const hit = entries.get(key);
+      if (!hit) return undefined;
+      if (hit.expires <= Date.now()) {
+        entries.delete(key);
+        return undefined;
+      }
+      return hit.value;
+    },
+    set(key, value) {
+      entries.delete(key);
+      entries.set(key, { value, expires: Date.now() + ttl });
+      if (entries.size > max)
+        entries.delete(entries.keys().next().value as string);
+    },
+    del(key) {
+      entries.delete(key);
+    },
+  };
+};
 
 export const createClient = async (db: Database) => {
   const publicUrl = env.PUBLIC_URL;
@@ -81,6 +118,10 @@ export const createClient = async (db: Database) => {
       : undefined,
     stateStore: new StateStore(db),
     sessionStore: new SessionStore(db),
+    authorizationServerMetadataCache:
+      ttlStore<CachedValue<AuthorizationServerMetadataCache>>(METADATA_TTL_MS),
+    protectedResourceMetadataCache:
+      ttlStore<CachedValue<ProtectedResourceMetadataCache>>(METADATA_TTL_MS),
     requestLock,
     // Metadata resolution, PAR/token calls and every DPoP-signed XRPC request
     // made through a restored session go through this. It only changes the host
