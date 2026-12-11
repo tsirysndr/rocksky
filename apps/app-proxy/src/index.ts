@@ -14,7 +14,7 @@ import { appLinkResponse, type AppLinkEnvironment } from "./app-links";
  */
 
 import { fetchOgData, HeadMeta, isHtmlResponse, StripMeta } from './html-rewriter';
-import { proxyHomepage } from './homepage';
+import { isMobileRequest, proxyHomepage } from './homepage';
 import { proxyLandingAsset } from './landing-assets';
 
 const metadata = {
@@ -186,12 +186,7 @@ const proxy = {
 		const homepage = await proxyHomepage(request);
 		if (homepage) return homepage;
 
-		// check header if from mobile device, android or ios
-		const userAgent = request.headers.get('user-agent');
-		const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
-		const isMobile = mobileRegex.test(userAgent!);
-
-		if (isMobile) {
+		if (isMobileRequest(request)) {
 			const mobileUrl = new URL(request.url);
 			mobileUrl.host = 'm.rocksky.app';
 			mobileUrl.hostname = 'm.rocksky.app';

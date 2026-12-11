@@ -1,4 +1,7 @@
-import { syncHomepageSession } from "../../shared/browser-session";
+import {
+  switchToMobileShell,
+  syncHomepageSession,
+} from "../../shared/browser-session";
 import { monitorBrowserSession } from "../../shared/browser-session-monitor";
 import { API_URL } from "./consts";
 import {
@@ -63,7 +66,7 @@ declare module "@tanstack/react-router" {
   }
 }
 
-if (!syncHomepageSession("app"))
+if (!switchToMobileShell() && !syncHomepageSession("app"))
   createRoot(document.getElementById("root")!).render(
     //<StrictMode>
     <QueryClientProvider client={queryClient}>

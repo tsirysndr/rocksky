@@ -1,4 +1,10 @@
-import { hasSessionHint, isAppHandoff, SESSION_HINT } from "./homepage-routing";
+import {
+  hasMobileHint,
+  hasSessionHint,
+  isAppHandoff,
+  MOBILE_HINT,
+  SESSION_HINT,
+} from "./homepage-routing";
 
 const SIGN_IN_PATH = "/#sign-in";
 
@@ -76,4 +82,26 @@ export function syncHomepageSession(surface: "app" | "landing"): boolean {
     // Restricted storage must not prevent the public page from rendering.
   }
   return false;
+}
+
+/**
+ * Some Android browsers request desktop sites by default, so the proxy cannot
+ * see the device. Returns true when a reload into the mobile shell is pending.
+ */
+export function switchToMobileShell(): boolean {
+  try {
+    if (location.hostname !== "rocksky.app" || hasMobileHint(document.cookie))
+      return false;
+    const phone =
+      matchMedia("(pointer: coarse)").matches &&
+      Math.min(screen.width, screen.height) < 600;
+    if (!phone) return false;
+    document.cookie = `${MOBILE_HINT}=1; Path=/; SameSite=Lax; Max-Age=31536000; Secure`;
+    // Without cookies the proxy would serve this shell again on every reload.
+    if (!hasMobileHint(document.cookie)) return false;
+    location.reload();
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -7,6 +7,13 @@ pub fn mobile(request: web.Request) -> Bool {
     web.header(request, "User-Agent"),
     "Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini",
   )
+  || has_cookie(request, "rocksky_mobile=1")
+}
+
+fn has_cookie(request: web.Request, pair: String) -> Bool {
+  web.header(request, "Cookie")
+  |> string.split(";")
+  |> list.any(fn(part) { string.trim(part) == pair })
 }
 
 pub fn app_host(request: web.Request) -> String {
@@ -31,10 +38,7 @@ pub fn homepage(request: web.Request) -> Bool {
 pub fn homepage_origin(request: web.Request) -> String {
   let url = web.url(request)
   let path = web.pathname(url)
-  let session =
-    web.header(request, "Cookie")
-    |> string.split(";")
-    |> list.any(fn(part) { string.trim(part) == "rocksky_session_hint=1" })
+  let session = has_cookie(request, "rocksky_session_hint=1")
   let handoff =
     web.query_has(url, "did")
     || web.query_has(url, "cli")

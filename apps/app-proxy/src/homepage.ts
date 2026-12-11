@@ -1,4 +1,4 @@
-import { ATPASSPORT_CALLBACK_PATH, hasSessionHint, isAppHandoff } from '../../shared/homepage-routing';
+import { ATPASSPORT_CALLBACK_PATH, hasMobileHint, hasSessionHint, isAppHandoff } from '../../shared/homepage-routing';
 
 export async function proxyHomepage(request: Request): Promise<Response | null> {
 	const url = new URL(request.url);
@@ -9,7 +9,7 @@ export async function proxyHomepage(request: Request): Promise<Response | null> 
 	const appIndex = url.pathname === '/index.html';
 	if ((!atpassport && !appIndex && url.pathname !== '/') || !['GET', 'HEAD'].includes(request.method)) return null;
 	const app = appIndex || (!atpassport && (hasSessionHint(request.headers.get('Cookie') ?? '') || isAppHandoff(url)));
-	const mobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(request.headers.get('User-Agent') ?? '');
+	const mobile = isMobileRequest(request);
 	const upstream = new URL(app ? (mobile ? 'https://m.rocksky.app' : 'https://rocksky.pages.dev') : 'https://rocksky-landing.pages.dev');
 	// The browser retains the original URL for OAuth query parsing. Static HTML
 	// origins do not need cookies, credentials, query values, or cache validators.
@@ -33,4 +33,11 @@ export async function proxyHomepage(request: Request): Promise<Response | null> 
 			headers: { 'Cache-Control': 'no-store' },
 		});
 	}
+}
+
+export function isMobileRequest(request: Request): boolean {
+	return (
+		/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(request.headers.get('User-Agent') ?? '') ||
+		hasMobileHint(request.headers.get('Cookie') ?? '')
+	);
 }
