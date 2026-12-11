@@ -120,13 +120,21 @@ export default function SignIn({ onSuccess, onCancel }: Props) {
     setError("");
   };
 
-  const handleNavigationChange = async (navState: { url: string }) => {
-    const url = navState.url;
-    const match = url.match(/[?&]did=([^&]+)/);
-    if (!match) return;
-    const did = decodeURIComponent(match[1]);
-    if (!did || did === "null") return;
+  // /token is single-use and the callback page would claim it too, so the
+  // callback must be caught before the WebView loads it. Android reports
+  // navigation state late on some devices, after the page already has.
+  const claimedDid = useRef<string | null>(null);
 
+  const callbackDid = (url: string) => {
+    const match = url.match(/[?&]did=([^&#]+)/);
+    if (!match) return null;
+    const did = decodeURIComponent(match[1]);
+    return did && did !== "null" ? did : null;
+  };
+
+  const completeSignIn = async (did: string) => {
+    if (claimedDid.current === did) return;
+    claimedDid.current = did;
     setShowWebView(false);
     setLoading(true);
     try {
@@ -134,18 +142,27 @@ export default function SignIn({ onSuccess, onCancel }: Props) {
         method: "GET",
         headers: { "session-did": did },
       });
-      const data = await res.json();
-      if (data.token) {
+      const data = res.ok ? await res.json() : null;
+      if (data?.token) {
         await storage.setSession(data.token, did);
         onSuccess();
       } else {
+        claimedDid.current = null;
         setError("Login failed. Please try again.");
       }
     } catch {
+      claimedDid.current = null;
       setError("Network error. Please try again.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const interceptCallback = (url: string) => {
+    const did = callbackDid(url);
+    if (!did) return true;
+    void completeSignIn(did);
+    return false;
   };
 
   if (loading) {
@@ -197,7 +214,9 @@ export default function SignIn({ onSuccess, onCancel }: Props) {
         </View>
         <WebView
           source={{ uri: authUrl }}
-          onNavigationStateChange={handleNavigationChange}
+          onShouldStartLoadWithRequest={({ url }) => interceptCallback(url)}
+          onLoadStart={({ nativeEvent }) => interceptCallback(nativeEvent.url)}
+          onNavigationStateChange={({ url }) => interceptCallback(url)}
           style={{ flex: 1 }}
         />
       </View>
