@@ -360,10 +360,10 @@ export default function Scrobbling() {
       <View style={styles.card}>
         <Text style={styles.title}>Apps to scrobble</Text>
         <Text style={styles.note}>
-          New media players are enabled automatically and appear here when
-          detected. Switch any app off to stop collecting its listens. Rocksky’s
-          own player, YouTube, and atradio.fm are excluded. YouTube Music is
-          supported.
+          Only Spotify, Deezer, YouTube Music, Tidal, Apple Music and the
+          recognition apps are on by default. Other media players appear here
+          when detected; switch one on to scrobble it. Rocksky’s own player,
+          YouTube, and atradio.fm are excluded.
         </Text>
         {apps.map((app) => (
           <View key={app.packageName} style={styles.appRow}>
@@ -374,12 +374,12 @@ export default function Scrobbling() {
             <ThemedSwitch
               accessibilityLabel={`Scrobble ${app.label}`}
               disabled={busy || !!status.excluded?.includes(app.packageName)}
-              value={!status.blocked.includes(app.packageName)}
+              value={status.allowed.includes(app.packageName)}
               onValueChange={(enabled) =>
                 void configure({
-                  blocked: enabled
-                    ? status.blocked.filter((pkg) => pkg !== app.packageName)
-                    : [...status.blocked, app.packageName],
+                  allowed: enabled
+                    ? [...status.allowed, app.packageName]
+                    : status.allowed.filter((pkg) => pkg !== app.packageName),
                 })
               }
             />

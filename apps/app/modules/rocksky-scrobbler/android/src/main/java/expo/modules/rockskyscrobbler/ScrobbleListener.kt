@@ -37,7 +37,7 @@ class ScrobbleListener : NotificationListenerService() {
   private val manager by lazy { getSystemService(MediaSessionManager::class.java) }
   private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { attach(it.orEmpty()) }
   private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-    if (key in setOf("enabled", "credentials", "blocked", "recognize", "mode", "seconds", "percent", "minimum")) {
+    if (key in setOf("enabled", "credentials", "allowed", "recognize", "mode", "seconds", "percent", "minimum")) {
       handler.post { refresh() }
     }
   }
@@ -173,7 +173,7 @@ class ScrobbleListener : NotificationListenerService() {
     }
     var anyPlaying = false
     current = null
-    selected.filter { it.packageName !in settings.blocked }.forEach { c ->
+    selected.filter { it.packageName in settings.allowed }.forEach { c ->
       val meta = metadata(c) ?: return@forEach
       val state = c.playbackState ?: return@forEach
       val source = c.packageName
@@ -207,7 +207,7 @@ class ScrobbleListener : NotificationListenerService() {
     }
     tracks.keys.filter { it !in sources }.forEach { source ->
       tracks.remove(source)?.let {
-        if (source !in settings.blocked) finish(it, now, settings, did)
+        if (source in settings.allowed) finish(it, now, settings, did)
         ScrobbleStore.db(this).delete("playback", "id=?", arrayOf(source))
       }
     }
@@ -270,7 +270,7 @@ class ScrobbleListener : NotificationListenerService() {
     if (sbn == null) return
     val settings = ScrobbleStore.settings(this)
     val did = account ?: return
-    if (!settings.enabled || !settings.recognize || sbn.packageName in settings.blocked) return
+    if (!settings.enabled || !settings.recognize || sbn.packageName !in settings.allowed) return
     val recognition = RecognitionParser.parse(sbn) ?: return
     rememberApp(sbn.packageName)
     // Avoid ambient recognitions duplicating the same song from a media player.
@@ -281,7 +281,7 @@ class ScrobbleListener : NotificationListenerService() {
     val task = Runnable {
       pendingRecognition.remove(sbn.key)
       val config = ScrobbleStore.settings(this)
-      if (!config.enabled || !config.recognize || account != did || sbn.packageName in config.blocked) return@Runnable
+      if (!config.enabled || !config.recognize || account != did || sbn.packageName !in config.allowed) return@Runnable
       val now = System.currentTimeMillis()
       val identity = JSONArray(listOf(did, sbn.packageName, recognition.getString("title"), recognition.getString("artist"))).toString()
       val db = ScrobbleStore.db(this)

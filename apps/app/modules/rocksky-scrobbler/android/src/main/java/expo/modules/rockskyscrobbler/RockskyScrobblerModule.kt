@@ -41,7 +41,7 @@ class RockskyScrobblerModule : Module() {
       mapOf(
         "enabled" to s.enabled, "mode" to s.mode, "seconds" to s.seconds,
         "percent" to s.percent, "minimum" to s.minimum, "recognize" to s.recognize,
-        "blocked" to s.blocked.toList(), "notificationAccess" to allowed,
+        "allowed" to s.allowed.toList(), "notificationAccess" to allowed,
         "excluded" to ScrobbleSources.excluded.toList(),
         "connected" to ScrobbleListener.connected, "signedIn" to (auth != null),
         "queued" to queued, "failed" to failed, "lastUpload" to p.getLong("lastUpload", 0),

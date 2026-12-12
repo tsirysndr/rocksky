@@ -7,7 +7,7 @@ export type ScrobbleSettings = {
   percent: number;
   minimum: number;
   recognize: boolean;
-  blocked: string[];
+  allowed: string[];
 };
 export type ScrobbleStatus = ScrobbleSettings & {
   excluded?: string[];

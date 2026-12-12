@@ -21,7 +21,7 @@ data class ScrobbleSettings(
   val percent: Int = 50,
   val minimum: Int = 30,
   val recognize: Boolean = true,
-  val blocked: Set<String> = ScrobbleSources.excluded,
+  val allowed: Set<String> = ScrobbleSources.defaults,
 )
 
 object ScrobbleStore {
@@ -32,7 +32,15 @@ object ScrobbleStore {
   fun settings(c: Context): ScrobbleSettings = prefs(c).let {
     ScrobbleSettings(it.getBoolean("enabled", true), it.getString("mode", "listened")!!,
       it.getInt("seconds", 240), it.getInt("percent", 50), it.getInt("minimum", 30),
-      it.getBoolean("recognize", true), it.getStringSet("blocked", emptySet())!!.toSet() + ScrobbleSources.excluded)
+      it.getBoolean("recognize", true), allowed(c) - ScrobbleSources.excluded)
+  }
+  private fun allowed(c: Context): Set<String> {
+    val p = prefs(c)
+    p.getStringSet("allowed", null)?.let { return it.toSet() }
+    val seen = JSONObject(p.getString("apps", "{}")!!).keys().asSequence().toSet()
+    val allowed = ScrobbleSources.migrate(seen, p.getStringSet("blocked", null)?.toSet())
+    p.edit().putStringSet("allowed", allowed).remove("blocked").apply()
+    return allowed
   }
   fun configure(c: Context, json: String) {
     val j = JSONObject(json)
@@ -42,11 +50,11 @@ object ScrobbleStore {
     val percent = j.getInt("percent")
     val minimum = j.getInt("minimum")
     require(seconds in 1..3600 && percent in 1..100 && minimum in 0..600) { "Invalid timing values" }
-    val a = j.getJSONArray("blocked")
+    val a = j.getJSONArray("allowed")
     check(prefs(c).edit().putBoolean("enabled", j.getBoolean("enabled"))
       .putString("mode", mode).putInt("seconds", seconds).putInt("percent", percent)
       .putInt("minimum", minimum).putBoolean("recognize", j.getBoolean("recognize"))
-      .putStringSet("blocked", (0 until a.length()).map { a.getString(it) }.toSet()).commit())
+      .putStringSet("allowed", (0 until a.length()).map { a.getString(it) }.toSet()).commit())
   }
 
   private fun key(): SecretKey {

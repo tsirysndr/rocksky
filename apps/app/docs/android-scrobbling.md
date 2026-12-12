@@ -1,7 +1,10 @@
 # Android scrobbling
 
-Account → Scrobbling controls the native Android listener. Scrobbling and newly
-detected players are enabled by default. The user must sign in and grant Android
+Account → Scrobbling controls the native Android listener. Scrobbling is enabled
+by default, but only for Spotify, Deezer, YouTube Music, Tidal, Apple Music and
+the recognition apps; other detected players stay off until switched on.
+Installs from before this allowlist keep every player they had already
+scrobbled. The user must sign in and grant Android
 notification access; the normal notification permission only controls Rocksky's
 ongoing service notification. Each supported/detected source has its own switch.
 
