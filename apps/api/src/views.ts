@@ -6,11 +6,13 @@
 // server alive but no longer accepting connections.
 import "./otel";
 import dns from "node:dns";
+import { installOutboundAgent } from "./lib/outbound";
 import { consola } from "consola";
 import { pool } from "drizzle";
 import cron from "node-cron";
 
 dns.setDefaultResultOrder("ipv4first");
+installOutboundAgent();
 
 process.on("unhandledRejection", (err) => {
   consola.error("Unhandled rejection:", err);

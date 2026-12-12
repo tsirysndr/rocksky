@@ -101,6 +101,7 @@
     "build:feeds": "spago build -p rocksky-feeds",
     "start:feeds": "node feeds/index.js",
     "test:feeds": "bun run build:feeds && node bin/test-feeds.js",
+    "test:outbound": "node bin/test-outbound.js",
     "bundle:feeds": "bun run build:feeds && esbuild feeds/index.js --bundle --format=esm --platform=node --packages=external --outfile=feeds/dist/index.js"
   },
   "dependencies": {
@@ -161,6 +162,7 @@
     "redlock": "^5.0.0-beta.2",
     "sharp": "^0.33.5",
     "typesense": "^3.0.6",
+    "undici": "^7.18.2",
     "unstorage": "^1.14.4",
     "uuid": "^11.1.0",
     "ws": "^8.18.1",

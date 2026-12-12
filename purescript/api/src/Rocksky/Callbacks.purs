@@ -14,6 +14,7 @@ import Hono as Hono
 import Hono.NodeServer as NodeServer
 import Node.Process (lookupEnv)
 import Rocksky.Context (createContext)
+import Rocksky.Lib.Outbound (installOutboundAgent)
 import Rocksky.Lib.Process (setDnsIpv4First)
 import Rocksky.Otel as Otel
 import Rocksky.Submissions.App as Submissions
@@ -22,6 +23,7 @@ main :: Effect Unit
 main = do
   Otel.start
   setDnsIpv4First
+  installOutboundAgent
   port <- fromMaybe 8099 <<< (_ >>= Int.fromString) <$> lookupEnv "SUBMISSIONS_CALLBACK_PORT"
   launchAff_ do
     ctx <- createContext

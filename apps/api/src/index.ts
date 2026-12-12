@@ -1,6 +1,7 @@
 import "./otel";
 import { createSubmittedNowPlaying } from "lib/submittedNowPlaying";
 import dns from "node:dns";
+import { installOutboundAgent } from "./lib/outbound";
 import { serve } from "@hono/node-server";
 import { trace } from "@opentelemetry/api";
 import chalk from "chalk";
@@ -56,6 +57,7 @@ import { sessionApp } from "./session/app";
 import webscrobbler from "./webscrobbler/app";
 
 dns.setDefaultResultOrder("ipv4first");
+installOutboundAgent();
 
 subscribe(ctx);
 

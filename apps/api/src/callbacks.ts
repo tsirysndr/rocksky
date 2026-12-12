@@ -3,12 +3,14 @@
 // no NATS subscribers: those stay with the REST service.
 import "./otel";
 import dns from "node:dns";
+import { installOutboundAgent } from "./lib/outbound";
 import { serve } from "@hono/node-server";
 import { consola } from "consola";
 import { Hono } from "hono";
 import submissionsApp from "./submissions/app";
 
 dns.setDefaultResultOrder("ipv4first");
+installOutboundAgent();
 
 const port = Number(process.env.SUBMISSIONS_CALLBACK_PORT) || 8099;
 

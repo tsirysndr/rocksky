@@ -20,6 +20,7 @@ import Node.Process (lookupEnv)
 import Rocksky.Lib.Foreign (toForeign)
 import Rocksky.Context (createContext)
 import Rocksky.Lexicon (createServer)
+import Rocksky.Lib.Outbound (installOutboundAgent)
 import Rocksky.Lib.Process (installCrashHandlers, setDnsIpv4First)
 import Rocksky.Lib.XrpcTelemetry (xrpcTelemetry)
 import Rocksky.Otel as Otel
@@ -29,6 +30,7 @@ main :: Effect Unit
 main = do
   Otel.start
   setDnsIpv4First
+  installOutboundAgent
   installCrashHandlers
   launchAff_ do
     ctx <- createContext

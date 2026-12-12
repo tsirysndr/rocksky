@@ -15,6 +15,7 @@ import Hono.Cors as Cors
 import Hono.NodeServer as NodeServer
 import OpenTelemetry.Api as OtelApi
 import Rocksky.Context (Context, createContext)
+import Rocksky.Lib.Outbound (installOutboundAgent)
 import Rocksky.Lib.Process (setDnsIpv4First)
 import Rocksky.Metrics as Metrics
 import Rocksky.Otel as Otel
@@ -80,6 +81,7 @@ main = do
   Otel.start
   Profiling.start
   setDnsIpv4First
+  installOutboundAgent
   launchAff_ do
     ctx <- createContext
     liftEffect do

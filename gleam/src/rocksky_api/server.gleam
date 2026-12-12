@@ -22,6 +22,7 @@ pub const version = "0.0.1"
 pub fn main() {
   otel.start("rocksky-xrpc", version)
   process.set_dns_ipv4_first()
+  process.install_outbound_agent()
   process.on("unhandledRejection", fn(e) {
     log.error_with("Unhandled rejection:", e)
   })

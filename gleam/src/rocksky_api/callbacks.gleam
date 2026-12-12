@@ -19,6 +19,7 @@ import rocksky_api/telemetry/metrics
 pub fn main() {
   otel.start("rocksky-api-callbacks", "0.0.1")
   process.set_dns_ipv4_first()
+  process.install_outbound_agent()
   let env = env.load()
   let port =
     envoy.get("SUBMISSIONS_CALLBACK_PORT")

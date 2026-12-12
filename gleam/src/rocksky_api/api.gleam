@@ -74,6 +74,7 @@ pub const version = "0.0.1"
 pub fn main() {
   otel.start("rocksky-api", version)
   process.set_dns_ipv4_first()
+  process.install_outbound_agent()
   let env = env.load()
   let metrics = metrics.new()
   use started <- promise.await(context.create(env, metrics))

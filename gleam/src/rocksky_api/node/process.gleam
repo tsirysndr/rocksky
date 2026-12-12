@@ -26,6 +26,10 @@ pub fn kill_self(signal: String) -> Nil
 @external(javascript, "./process_ffi.mjs", "setDnsIpv4First")
 pub fn set_dns_ipv4_first() -> Nil
 
+/// Pools outbound HTTPS connections and caches DNS for every `fetch`.
+@external(javascript, "./outbound_ffi.mjs", "installOutboundAgent")
+pub fn install_outbound_agent() -> Nil
+
 /// Keeps the event loop alive forever (servers and subscribers).
 @external(javascript, "./process_ffi.mjs", "keepAlive")
 pub fn keep_alive() -> Nil

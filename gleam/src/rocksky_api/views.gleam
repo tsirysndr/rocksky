@@ -26,6 +26,7 @@ const materialized_views = [
 pub fn main() {
   otel.start("rocksky-views", version)
   process.set_dns_ipv4_first()
+  process.install_outbound_agent()
   process.on("unhandledRejection", fn(e) {
     log.error_with("Unhandled rejection:", e)
   })
