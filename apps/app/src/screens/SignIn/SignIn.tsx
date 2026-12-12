@@ -9,6 +9,7 @@ import {
   Linking,
   Platform,
   ScrollView,
+  StyleSheet,
   TextInput,
   TouchableOpacity,
   View,
@@ -34,6 +35,27 @@ type Props = {
   onSuccess: () => void;
   onCancel: () => void;
 };
+
+// Authorization pages such as bsky.social's are client-rendered: their HTML
+// finishes loading (onLoadEnd) while <div id="root"> is still empty. Post
+// once something is actually on screen so the overlay hides at the right time.
+const PAGE_RENDERED_WATCH = `(function () {
+  if (window.__rockskyRenderedWatch) return;
+  window.__rockskyRenderedWatch = true;
+  var rendered = function () {
+    var body = document.body;
+    return !!body && (!!body.querySelector("input, button, form, img") ||
+      (body.innerText || "").trim().length > 0);
+  };
+  var notify = function () {
+    window.ReactNativeWebView && window.ReactNativeWebView.postMessage("rocksky:rendered");
+  };
+  if (rendered()) return notify();
+  var observer = new MutationObserver(function () {
+    if (rendered()) { observer.disconnect(); notify(); }
+  });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})(); true;`;
 
 export default function SignIn({ onSuccess, onCancel }: Props) {
   const insets = useSafeAreaInsets();
@@ -64,6 +86,14 @@ export default function SignIn({ onSuccess, onCancel }: Props) {
   const [handle, setHandle] = useState("");
   const [showWebView, setShowWebView] = useState(false);
   const [authUrl, setAuthUrl] = useState("");
+  const [pageRendered, setPageRendered] = useState(false);
+  const revealPage = () => setPageRendered(true);
+  useEffect(() => {
+    if (!showWebView) return;
+    setPageRendered(false);
+    const cap = setTimeout(() => setPageRendered(true), 10000);
+    return () => clearTimeout(cap);
+  }, [showWebView]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const normalized = normalizeHandle(handle);
@@ -212,13 +242,36 @@ export default function SignIn({ onSuccess, onCancel }: Props) {
           </Text>
           <View style={{ width: 60 }} />
         </View>
-        <WebView
-          source={{ uri: authUrl }}
-          onShouldStartLoadWithRequest={({ url }) => interceptCallback(url)}
-          onLoadStart={({ nativeEvent }) => interceptCallback(nativeEvent.url)}
-          onNavigationStateChange={({ url }) => interceptCallback(url)}
-          style={{ flex: 1 }}
-        />
+        <View style={{ flex: 1 }}>
+          <WebView
+            source={{ uri: authUrl }}
+            onShouldStartLoadWithRequest={({ url }) => interceptCallback(url)}
+            onLoadStart={({ nativeEvent }) => interceptCallback(nativeEvent.url)}
+            onNavigationStateChange={({ url }) => interceptCallback(url)}
+            injectedJavaScript={PAGE_RENDERED_WATCH}
+            onMessage={({ nativeEvent }) => {
+              if (nativeEvent.data === "rocksky:rendered") revealPage();
+            }}
+            // Fallback for authorization pages that never post, e.g. a PDS
+            // whose login page is plain server-rendered HTML.
+            onLoadEnd={() => setTimeout(revealPage, 2500)}
+            onError={revealPage}
+            style={{ flex: 1, backgroundColor: colors.background }}
+          />
+          {!pageRendered && (
+            <View
+              pointerEvents="none"
+              style={{
+                ...StyleSheet.absoluteFillObject,
+                backgroundColor: colors.background,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <ActivityIndicator size="large" color={colors.primary} />
+            </View>
+          )}
+        </View>
       </View>
     );
   }
