@@ -265,12 +265,36 @@ fn albums_by_artist_names(terms: &[String]) -> String {
 
 /// Predicates over `track_names t`.
 pub fn tracks(q: &SearchQuery) -> Built {
-    tracks_with_artist_ids(q, None)
+    tracks_with_ids(q, None, None)
 }
 
-// Resolve explicit artist names before building the large track semijoin.
-// Literal IDs let the sorted artist-credit relation prune its row groups.
-pub(crate) fn tracks_with_artist_ids(q: &SearchQuery, artist_ids: Option<&[i64]>) -> Built {
+/// Row ids as an inlined `IN` list. Literals (never bound parameters) are what
+/// let the engine prune a sorted relation's row groups.
+pub(crate) fn literal_ids(ids: &[i64]) -> String {
+    ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
+}
+
+/// Semijoin from track rows to literal album ids. `tracks` is laid out album by
+/// album, so a short literal list prunes it where a nested name subquery
+/// hash-joined all 256M rows: that one statement was most of riff's CPU.
+fn tracks_by_album_ids(ids: &[i64]) -> String {
+    match ids {
+        [] => "FALSE".to_string(),
+        _ => format!(
+            "t.row_id IN (SELECT tr.row_id FROM tracks tr WHERE tr.album_rowid IN ({}))",
+            literal_ids(ids)
+        ),
+    }
+}
+
+// Resolve explicit artist and album names before building the large track
+// semijoins. Literal IDs let the sorted relations prune their row groups.
+// `album_ids` holds one list per `q.album` term, preserving the per-term AND.
+pub(crate) fn tracks_with_ids(
+    q: &SearchQuery,
+    artist_ids: Option<&[i64]>,
+    album_ids: Option<&[Vec<i64>]>,
+) -> Built {
     let mut sql = Vec::new();
 
     for term in &q.track {
@@ -292,14 +316,19 @@ pub(crate) fn tracks_with_artist_ids(q: &SearchQuery, artist_ids: Option<&[i64]>
             Some([]) => "FALSE".to_string(),
             Some(ids) => format!(
                 "t.row_id IN (SELECT track_rowid FROM track_artists_by_artist WHERE artist_rowid IN ({}))",
-                ids.iter().map(i64::to_string).collect::<Vec<_>>().join(",")
+                literal_ids(ids)
             ),
             None => tracks_by_artist_names(&q.artist),
         });
     }
 
-    for term in &q.album {
-        sql.push(tracks_by_album_names(std::slice::from_ref(term)));
+    match album_ids {
+        Some(per_term) => sql.extend(per_term.iter().map(|ids| tracks_by_album_ids(ids))),
+        None => {
+            for term in &q.album {
+                sql.push(tracks_by_album_names(std::slice::from_ref(term)));
+            }
+        }
     }
 
     if let Some(isrc) = &q.isrc {
@@ -355,6 +384,12 @@ pub fn artists(q: &SearchQuery) -> Built {
 
 /// Predicates over `album_names al`.
 pub fn albums(q: &SearchQuery) -> Built {
+    albums_with_artist_ids(q, None)
+}
+
+/// Like [`tracks_with_ids`]: literal artist ids prune the artist-album relation
+/// instead of a nested name subquery scanning it.
+pub(crate) fn albums_with_artist_ids(q: &SearchQuery, artist_ids: Option<&[i64]>) -> Built {
     let mut sql = Vec::new();
 
     for term in &q.album {
@@ -370,7 +405,14 @@ pub fn albums(q: &SearchQuery) -> Built {
     }
 
     if !q.artist.is_empty() {
-        sql.push(albums_by_artist_names(&q.artist));
+        sql.push(match artist_ids {
+            Some([]) => "FALSE".to_string(),
+            Some(ids) => format!(
+                "al.row_id IN (SELECT aa.album_rowid FROM artist_albums_expanded aa WHERE aa.artist_rowid IN ({}))",
+                literal_ids(ids)
+            ),
+            None => albums_by_artist_names(&q.artist),
+        });
     }
 
     if let Some(upc) = &q.upc {
@@ -459,6 +501,42 @@ mod tests {
 
     /// Wildcards carry no meaning under equality — a literal "%" can only match
     /// a track actually named "%".
+    #[test]
+    fn resolved_album_ids_replace_the_nested_name_subquery() {
+        let q = parse(r#"track:"eat the rich" artist:aerosmith album:"get a grip""#);
+        let nested = tracks_with_ids(&q, Some(&[493653]), None).where_sql;
+        assert!(nested.contains("FROM album_names WHERE name_key IN ('get a grip')"));
+
+        let literal = tracks_with_ids(&q, Some(&[493653]), Some(&[vec![7, 11]])).where_sql;
+        assert!(literal.contains("tr.album_rowid IN (7,11)"));
+        assert!(!literal.contains("album_names"));
+        assert!(literal.contains("artist_rowid IN (493653)"));
+
+        let none = tracks_with_ids(&q, Some(&[493653]), Some(&[vec![]])).where_sql;
+        assert!(none.contains("FALSE"));
+    }
+
+    #[test]
+    fn album_terms_keep_one_predicate_each() {
+        let q = parse(r#"album:live album:"greatest hits""#);
+        let sql = tracks_with_ids(&q, None, Some(&[vec![1], vec![2, 3]])).where_sql;
+        assert!(sql.contains("tr.album_rowid IN (1)"));
+        assert!(sql.contains("tr.album_rowid IN (2,3)"));
+    }
+
+    #[test]
+    fn resolved_artist_ids_prune_the_album_search() {
+        let q = parse(r#"album:"wasted summers" artist:juju"#);
+        let nested = albums_with_artist_ids(&q, None).where_sql;
+        assert!(nested.contains("FROM artist_names WHERE name_key IN ('juju')"));
+        let literal = albums_with_artist_ids(&q, Some(&[42])).where_sql;
+        assert!(literal.contains("aa.artist_rowid IN (42)"));
+        assert!(!literal.contains("artist_names"));
+        assert!(albums_with_artist_ids(&q, Some(&[]))
+            .where_sql
+            .contains("FALSE"));
+    }
+
     #[test]
     fn name_keys_keep_wildcards_literal() {
         assert_eq!(name_key("100%"), "'100%'");
