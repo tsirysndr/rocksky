@@ -15,7 +15,8 @@ pub fn error(c: Request, err: Error) -> Response {
     error.PdsSessionExpired ->
       hono.json(c, agent.pds_session_expired_json(), 401)
     error.ScrobbleBotFlagged(m) -> hono.text(c, m, 403)
-    error.ScrobbleBlocked(_, m) -> hono.text(c, m, 429)
+    error.ScrobbleBlocked(_, m) | error.RateLimited(m) ->
+      hono.text(c, m, 429)
     error.Forbidden(m) -> hono.text(c, m, 403)
     error.NotFound(m) -> hono.text(c, m, 404)
     error.InvalidRequest(m) -> hono.text(c, m, 400)

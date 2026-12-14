@@ -1,4 +1,4 @@
-import { AuthRequiredError, createServer as create, InvalidRequestError } from "@atproto/xrpc-server";
+import { AuthRequiredError, createServer as create, InvalidRequestError, RateLimitExceededError } from "@atproto/xrpc-server";
 
 export const createServer = (lexicons) => (options) => () => create(lexicons, options);
 export const router = (s) => s.router;
@@ -47,6 +47,7 @@ export const credentialsDidImpl = (auth) => {
 
 export const invalidRequestError = (m) => new InvalidRequestError(m);
 export const authRequiredError = (m) => new AuthRequiredError(m);
+export const rateLimitExceededError = (m) => new RateLimitExceededError(m);
 
 export const invalidRequestNamedError = message => name => new InvalidRequestError(message, name);
 

@@ -106,8 +106,9 @@ pub fn fail(err: Error) -> Output {
         "pds_session_expired",
         "Your session with your PDS has expired. Please log in to Rocksky again.",
       )
-    error.ScrobbleBotFlagged(m) | error.ScrobbleBlocked(_, m) ->
-      Fail(429, "RateLimitExceeded", m)
+    error.ScrobbleBotFlagged(m)
+    | error.ScrobbleBlocked(_, m)
+    | error.RateLimited(m) -> Fail(429, "RateLimitExceeded", m)
     error.Forbidden(m) -> Fail(403, "Forbidden", m)
     error.NotFound(m) -> Fail(404, "NotFound", m)
     error.InvalidRequest(m) -> Fail(400, "InvalidRequest", m)

@@ -20,6 +20,7 @@ module Atproto.XrpcServer
   , isInvalidRequestError
   , invalidRequestNamedError
   , authRequiredError
+  , rateLimitExceededError
   , throwInvalidRequest
   ) where
 
@@ -140,6 +141,8 @@ credentialsDid = toMaybe <<< credentialsDidImpl
 foreign import invalidRequestError :: String -> Error
 foreign import invalidRequestNamedError :: String -> String -> Error
 foreign import authRequiredError :: String -> Error
+-- | `new RateLimitExceededError(message)`: HTTP 429, which clients retry.
+foreign import rateLimitExceededError :: String -> Error
 
 throwInvalidRequest :: forall a. String -> Aff a
 throwInvalidRequest = throwError <<< invalidRequestError

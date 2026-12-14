@@ -1,9 +1,11 @@
 module Rocksky.Lib.Matching where
 
 import Prelude
+import Atproto.XrpcServer (invalidRequestError, rateLimitExceededError)
 import Axios as Axios
 import Consola as Log
 import Control.Alt ((<|>))
+import Control.Monad.Error.Class (catchError)
 import Data.Array (null)
 import Data.Array.NonEmpty as NE
 import Data.Either (Either(..), hush)
@@ -19,6 +21,7 @@ import Data.String.Regex.Flags (noFlags)
 import Data.Traversable (traverse)
 import Effect.Aff (Aff, error, throwError)
 import Effect.Class (liftEffect)
+import Effect.Exception (Error)
 import Fetch.URL as URL
 import Foreign (Foreign)
 import Node.Crypto (sha256Hex)
@@ -147,9 +150,22 @@ matchingRequest track = do
   let identifiers = omitNulls (toForeign { musicbrainzRecordingId: toNullable (text "mbId"), isrc: toNullable (text "isrc"), spotifyTrackId: toNullable (spotifyTrackId (toNullable (readStringAt "spotifyLink" track))) })
   pure (omitNulls (toForeign { title, artists, album: toNullable (text "album"), albumArtist: toNullable (text "albumArtist"), durationMs: toNullable durationMs, identifiers }))
 
+busyMessage :: String
+busyMessage = "Matching is busy (rate limited); retry in a few seconds"
+
+-- | Surfaces the matching service's own verdict instead of a generic 500, so
+-- | importers back off on "busy" rather than giving up on the scrobble. The
+-- | current service answers 429 when saturated; older deployments answer 503.
+matchingError :: Error -> Error
+matchingError e = case Axios.errorStatus e of
+  Just 429 -> rateLimitExceededError busyMessage
+  Just 503 -> rateLimitExceededError busyMessage
+  Just 400 -> invalidRequestError (fromMaybe "Matching rejected the request" (Axios.errorData e >>= readStringAt "error"))
+  _ -> e
+
 resolveMatch :: Context -> Foreign -> Nullable Axios.AbortSignal -> Aff MatchResponse
 resolveMatch ctx request signal = do
-  response <- Axios.postWithSignal ctx.matching "/v1/match" request signal
+  response <- Axios.postWithSignal ctx.matching "/v1/match" request signal `catchError` (throwError <<< matchingError)
   result <- case V.run responseSchema (Axios.data_ response) of
     Left errors -> throwError (error (V.formatZodLike errors))
     Right result -> pure result

@@ -1,6 +1,7 @@
 import gleam/dynamic/decode
 import gleam/float
 import gleam/int
+import gleam/javascript/promise
 import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
@@ -13,6 +14,7 @@ import rocksky_api/lib/track.{type Track, type TrackArtist}
 import rocksky_api/node/abort
 import rocksky_api/node/axios
 import rocksky_api/node/crypto
+import rocksky_api/node/js
 import rocksky_api/task
 
 pub type Identifiers {
@@ -317,17 +319,35 @@ pub fn resolve_match(
     Some(signal) -> abort.check(signal) |> error.map_js |> task.from_result
   })
   use response <- task.then(
-    task.attempt_result(axios.post_with_signal(
+    axios.post_with_signal(
       ctx.matching,
       "/v1/match",
       encode_request(request),
       signal,
-    )),
+    )
+    |> promise.map(result.map_error(_, matching_error)),
   )
   task.from_result(
     decode.run(response.data, response_decoder())
     |> error.decode("matching response", _),
   )
+}
+
+const busy = "Matching is busy (rate limited); retry in a few seconds"
+
+/// Surfaces the matching service's own verdict instead of a generic 500, so
+/// importers back off on "busy" rather than giving up on the scrobble. The
+/// current service answers 429 when saturated; older deployments answer 503.
+fn matching_error(e: js.Exception) -> error.Error {
+  case axios.error_status(e) {
+    Some(429) | Some(503) -> error.RateLimited(busy)
+    Some(400) ->
+      error.InvalidRequest(
+        decode.run(axios.error_data(e), decode.at(["error"], decode.string))
+        |> result.unwrap("Matching rejected the request"),
+      )
+    _ -> error.Js(e)
+  }
 }
 
 pub fn match_track(

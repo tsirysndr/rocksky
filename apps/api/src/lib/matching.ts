@@ -1,4 +1,10 @@
 import { createHash } from "node:crypto";
+import {
+  InvalidRequestError,
+  ResponseType,
+  XRPCError,
+} from "@atproto/xrpc-server";
+import { isAxiosError } from "axios";
 import { consola } from "consola";
 import type { Context } from "context";
 import { z } from "zod";
@@ -117,11 +123,41 @@ export async function resolveMatch(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
-  const { data } = await ctx.matching.post("/v1/match", request, { signal });
+  let data: unknown;
+  try {
+    ({ data } = await ctx.matching.post("/v1/match", request, { signal }));
+  } catch (error) {
+    throw matchingError(error);
+  }
   const response = responseSchema.parse(data);
   if (response.warnings.length)
     consola.warn("Matching provider warnings:", response.warnings);
   return response;
+}
+
+export const MATCHING_BUSY =
+  "Matching is busy (rate limited); retry in a few seconds";
+
+/**
+ * Surfaces the matching service's own verdict instead of a generic 500, so
+ * importers back off on "busy" rather than giving up on the scrobble. The
+ * current service answers 429 when saturated; older deployments answer 503.
+ */
+export function matchingError(error: unknown): unknown {
+  if (!isAxiosError(error)) return error;
+  const status = error.response?.status;
+  // RateLimitExceededError wants a limiter status; the plain error carries the
+  // same 429 / "RateLimitExceeded" payload.
+  if (status === 429 || status === 503)
+    return new XRPCError(ResponseType.RateLimitExceeded, MATCHING_BUSY);
+  if (status === 400) {
+    const reason = (error.response?.data as { error?: unknown } | undefined)
+      ?.error;
+    return new InvalidRequestError(
+      typeof reason === "string" ? reason : "Matching rejected the request",
+    );
+  }
+  return error;
 }
 
 export async function matchTrack(

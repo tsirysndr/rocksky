@@ -17,6 +17,8 @@ pub type Error {
   Forbidden(String)
   ScrobbleBotFlagged(message: String)
   ScrobbleBlocked(retry_after: Int, message: String)
+  /// A shared service is saturated; the caller should back off and retry.
+  RateLimited(message: String)
   InvalidRequest(String)
   RequestError(name: String, message: String)
   Timeout(String)
@@ -36,6 +38,7 @@ pub fn to_string(error: Error) -> String {
     Forbidden(m) -> m
     ScrobbleBotFlagged(m) -> m
     ScrobbleBlocked(_, m) -> m
+    RateLimited(m) -> m
     InvalidRequest(m) -> m
     RequestError(_, m) -> m
     Timeout(m) -> m

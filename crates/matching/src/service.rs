@@ -54,7 +54,11 @@ async fn match_track(
                 .json(response);
         }
     }
-    let Ok(_permit) = service.capacity.try_acquire() else {
+    // Imports burst well past the in-flight limit; waiting a little turns a
+    // flood of rejections into a short queue. Callers time out at 10s.
+    let Ok(Ok(_permit)) =
+        tokio::time::timeout(Duration::from_secs(5), service.capacity.acquire()).await
+    else {
         return HttpResponse::TooManyRequests()
             .json(serde_json::json!({"error":"matching service busy"}));
     };

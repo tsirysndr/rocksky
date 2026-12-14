@@ -109,6 +109,7 @@ fn log_failure(label: String, e: Error) -> Nil {
     | error.NotFound(_)
     | error.InvalidRequest(_)
     | error.RequestError(_, _)
+    | error.RateLimited(_)
     | error.Forbidden(_) -> Nil
     _ -> log.error("Error in " <> label <> ": " <> error.describe(e))
   }
