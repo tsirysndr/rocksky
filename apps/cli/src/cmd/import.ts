@@ -611,8 +611,9 @@ async function withRateLimitRetry<T>(fn: () => Promise<T>, maxRetries = 6): Prom
       // Rocksky's matching service answers 429 when saturated (503 on older
       // deployments); treat it like a PDS rate limit rather than a failure.
       const isRateLimit =
-        err?.status === 429 || err?.status === 503 ||
+        err?.status === 429 || err?.status === 503 || err?.status === 504 ||
         err?.kind === "RateLimitExceeded" || err?.kind === "NotEnoughResources" ||
+        err?.kind === "UpstreamTimeout" ||
         /rate.?limit|ratelimit|too many requests|\b429\b|\bbusy\b/i.test(msg);
       if (!isRateLimit || attempt >= maxRetries) throw e;
       const backoff = Math.min(60_000, 1_000 * 2 ** attempt);

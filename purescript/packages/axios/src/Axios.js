@@ -32,6 +32,7 @@ export const headers = (r) => Object.fromEntries(Object.entries(r.headers ?? {})
 export const isAxiosError = (e) => axios.isAxiosError(e);
 export const errorStatusImpl = (e) => e?.response?.status ?? null;
 export const errorDataImpl = (e) => (e?.response?.data === undefined ? null : e.response.data);
+export const errorCodeImpl = (e) => (typeof e?.code === "string" ? e.code : null);
 export const errorMessage = (e) => String(e?.message ?? e);
 
 export const postWithSignalImpl = inst => url => body => signal => () => {

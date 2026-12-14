@@ -148,7 +148,12 @@ export function matchingError(error: unknown): unknown {
   const status = error.response?.status;
   // RateLimitExceededError wants a limiter status; the plain error carries the
   // same 429 / "RateLimitExceeded" payload.
-  if (status === 429 || status === 503)
+  // A hung matcher (axios deadline, no HTTP answer) has the same cause and
+  // the same advice as an explicit "busy".
+  const timedOut =
+    status === undefined &&
+    (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT");
+  if (status === 429 || status === 503 || timedOut)
     return new XRPCError(ResponseType.RateLimitExceeded, MATCHING_BUSY);
   if (status === 400) {
     const reason = (error.response?.data as { error?: unknown } | undefined)

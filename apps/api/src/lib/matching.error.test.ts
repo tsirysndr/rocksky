@@ -27,6 +27,17 @@ test("a saturated matching service becomes a retryable rate limit", () => {
   }
 });
 
+test("a matcher that never answers is reported as busy too", () => {
+  const config = { headers: new AxiosHeaders() };
+  const hung = new AxiosError("timeout of 10000ms exceeded", "ECONNABORTED", config);
+  expect(xrpc(matchingError(hung)).payload).toEqual({
+    error: "RateLimitExceeded",
+    message: MATCHING_BUSY,
+  });
+  const refused = new AxiosError("connect ECONNREFUSED", "ECONNREFUSED", config);
+  expect(matchingError(refused)).toBe(refused);
+});
+
 test("a rejected request carries the matching service's reason", () => {
   const mapped = xrpc(
     matchingError(

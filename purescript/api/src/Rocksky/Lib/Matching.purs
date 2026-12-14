@@ -161,6 +161,8 @@ matchingError e = case Axios.errorStatus e of
   Just 429 -> rateLimitExceededError busyMessage
   Just 503 -> rateLimitExceededError busyMessage
   Just 400 -> invalidRequestError (fromMaybe "Matching rejected the request" (Axios.errorData e >>= readStringAt "error"))
+  -- axios's own deadline: no HTTP answer at all. Same cause, same advice.
+  Nothing | Axios.errorCode e == Just "ECONNABORTED" || Axios.errorCode e == Just "ETIMEDOUT" -> rateLimitExceededError busyMessage
   _ -> e
 
 resolveMatch :: Context -> Foreign -> Nullable Axios.AbortSignal -> Aff MatchResponse

@@ -23,6 +23,7 @@ module Axios
   , headers
   , isAxiosError
   , errorStatus
+  , errorCode
   , errorData
   , errorMessage
   ) where
@@ -108,6 +109,12 @@ foreign import errorStatusImpl :: Error -> Nullable Int
 -- | `error.response?.status`.
 errorStatus :: Error -> Maybe Int
 errorStatus = toMaybe <<< errorStatusImpl
+
+foreign import errorCodeImpl :: Error -> Nullable String
+
+-- | axios's own error code (`ECONNABORTED` for its deadline, `ECONNREFUSED`, …).
+errorCode :: Error -> Maybe String
+errorCode = toMaybe <<< errorCodeImpl
 
 foreign import errorDataImpl :: Error -> Nullable Foreign
 

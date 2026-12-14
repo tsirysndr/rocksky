@@ -325,7 +325,11 @@ pub fn resolve_match(
       encode_request(request),
       signal,
     )
-    |> promise.map(result.map_error(_, matching_error)),
+    |> promise.map(result.map_error(_, matching_error))
+    // Under the handler's own 10s limit, so a slow matcher is reported as
+    // busy (retryable) rather than as a timeout the clients give up on.
+    |> task.timeout(9000, "matching")
+    |> task.map_error(busy_on_timeout),
   )
   task.from_result(
     decode.run(response.data, response_decoder())
@@ -338,9 +342,24 @@ const busy = "Matching is busy (rate limited); retry in a few seconds"
 /// Surfaces the matching service's own verdict instead of a generic 500, so
 /// importers back off on "busy" rather than giving up on the scrobble. The
 /// current service answers 429 when saturated; older deployments answer 503.
+fn busy_on_timeout(e: error.Error) -> error.Error {
+  case e {
+    error.Timeout(_) -> error.RateLimited(busy)
+    _ -> e
+  }
+}
+
 fn matching_error(e: js.Exception) -> error.Error {
   case axios.error_status(e) {
     Some(429) | Some(503) -> error.RateLimited(busy)
+    // axios's own deadline: no HTTP answer at all. Same cause, same advice.
+    None ->
+      case
+        axios.is_axios_error(e) && string.contains(js.message(e), "timeout")
+      {
+        True -> error.RateLimited(busy)
+        False -> error.Js(e)
+      }
     Some(400) ->
       error.InvalidRequest(
         decode.run(axios.error_data(e), decode.at(["error"], decode.string))
