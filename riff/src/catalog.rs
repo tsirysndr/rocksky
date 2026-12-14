@@ -1068,47 +1068,51 @@ fn resolve_artist_ids(conn: &PooledConn, q: &search::SearchQuery) -> ApiResult<O
     resolve_ids(conn, &sql).map(Some)
 }
 
-/// Above this many homonymous albums the inlined list stops pruning anything
-/// and the nested subquery is no worse; common titles without an artist scope
-/// get there ("live", "greatest hits").
-const MAX_LITERAL_ALBUM_IDS: usize = 2000;
+/// Above this many candidates the inlined row-id list stops pruning anything
+/// and the nested subquery is no worse; only a common title with no artist
+/// scope gets there.
+const MAX_ALBUM_CANDIDATES: usize = 5000;
 
-/// One literal id list per album term, scoped to the artist when one is known.
-/// `Ok(None)` keeps the nested name subquery; `Ok(Some(_))` with an empty list
-/// means that term matched no album at all.
-fn resolve_album_ids(
+/// Row ids of the tracks matching the name and artist terms that are also on
+/// an album matching every album term. The name and artist predicates prune
+/// (sorted maps), so the candidate set is small; `tracks` is then probed by
+/// its own sort key, and the album-name subquery only has those rows to check.
+/// `Ok(None)` means too many candidates to inline: fall back to the nested
+/// form. `Ok(Some(vec![]))` means no track survives.
+fn narrow_by_album(
     conn: &PooledConn,
     q: &search::SearchQuery,
     artist_ids: Option<&[i64]>,
-) -> ApiResult<Option<Vec<Vec<i64>>>> {
-    let mut per_term = Vec::with_capacity(q.album.len());
-    for term in &q.album {
-        let by_name = format!(
-            "SELECT row_id FROM album_names WHERE name_key IN ({})",
-            search::keys(std::slice::from_ref(term))
-        );
-        let mut ids = match artist_ids {
-            Some(artists) if !artists.is_empty() => resolve_ids(
-                conn,
-                &format!(
-                    "SELECT DISTINCT aa.album_rowid FROM artist_albums_expanded aa \
-                     WHERE aa.artist_rowid IN ({}) AND aa.album_rowid IN ({by_name})",
-                    search::literal_ids(artists)
-                ),
-            )?,
-            _ => Vec::new(),
-        };
-        // A credit on a compilation can be missing from the artist's own album
-        // list, so an empty scoped answer is not yet a miss.
-        if ids.is_empty() {
-            ids = resolve_ids(conn, &by_name)?;
-        }
-        if ids.len() > MAX_LITERAL_ALBUM_IDS {
-            return Ok(None);
-        }
-        per_term.push(ids);
+) -> ApiResult<Option<Vec<i64>>> {
+    let candidates = search::tracks_with_ids(q, artist_ids, search::AlbumTerms::Skip);
+    let sql = format!(
+        "SELECT t.row_id FROM track_names t WHERE {} LIMIT {}",
+        candidates.where_sql,
+        MAX_ALBUM_CANDIDATES + 1
+    );
+    let ids = resolve_ids(conn, &sql)?;
+    if ids.len() > MAX_ALBUM_CANDIDATES {
+        return Ok(None);
     }
-    Ok(Some(per_term))
+    if ids.is_empty() {
+        return Ok(Some(ids));
+    }
+    let on_every_album = q
+        .album
+        .iter()
+        .map(|term| {
+            format!(
+                "tr.album_rowid IN (SELECT row_id FROM album_names WHERE name_key IN ({}))",
+                search::keys(std::slice::from_ref(term))
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" AND ");
+    let sql = format!(
+        "SELECT tr.row_id FROM tracks tr WHERE tr.row_id IN ({}) AND {on_every_album}",
+        search::literal_ids(&ids)
+    );
+    resolve_ids(conn, &sql).map(Some)
 }
 
 pub fn search_tracks(
@@ -1123,19 +1127,19 @@ pub fn search_tracks(
     if artist_ids.as_deref() == Some(&[]) {
         return Ok((Vec::new(), 0));
     }
-    let album_ids = if q.album.is_empty() {
+    let album_track_ids = if q.album.is_empty() {
         None
     } else {
-        let resolved = resolve_album_ids(conn, q, artist_ids.as_deref())?;
-        if resolved
-            .as_ref()
-            .is_some_and(|lists| lists.iter().any(Vec::is_empty))
-        {
-            return Ok((Vec::new(), 0));
+        match narrow_by_album(conn, q, artist_ids.as_deref())? {
+            Some(ids) if ids.is_empty() => return Ok((Vec::new(), 0)),
+            narrowed => narrowed,
         }
-        resolved
     };
-    let built = search::tracks_with_ids(q, artist_ids.as_deref(), album_ids.as_deref());
+    let album = match &album_track_ids {
+        Some(ids) => search::AlbumTerms::TrackIds(ids),
+        None => search::AlbumTerms::ByName,
+    };
+    let built = search::tracks_with_ids(q, artist_ids.as_deref(), album);
     let (rowids, total) = run(conn, "t.row_id", "track_names t", &built, limit, offset)?;
     let mut loaded = tracks(conn, &rowids)?;
     Ok((
