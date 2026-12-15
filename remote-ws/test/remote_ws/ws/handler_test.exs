@@ -176,6 +176,39 @@ defmodule RemoteWs.Ws.HandlerTest do
     assert env["data"]["liked"] == false
   end
 
+  test "a stray reply does not kill the worker, and a dead worker is replaced" do
+    did = new_did()
+    token = Token.sign(%{"did" => did})
+    st = register_player(token)
+
+    data = %{
+      "type" => "track",
+      "title" => "t",
+      "artist" => "a",
+      "album" => "al",
+      "is_playing" => true
+    }
+
+    msg = %{"type" => "message", "data" => data, "device_id" => "cli", "token" => token}
+    {[], st} = Handler.handle(msg, st)
+    {pid, _} = st.worker
+
+    # A Redis call that timed out delivers its reply after the fact.
+    send(pid, {make_ref(), {:ok, ["late reply"]}})
+    :sys.get_state(pid)
+    assert Process.alive?(pid)
+
+    # The worker is linked to the socket; its crash must not take this test down.
+    Process.flag(:trap_exit, true)
+    Process.exit(pid, :kill)
+    assert_receive {:EXIT, ^pid, :killed}
+
+    {[], st} = Handler.handle(msg, st)
+    {replacement, _} = st.worker
+    assert replacement != pid
+    assert Process.alive?(replacement)
+  end
+
   test "a track message is tagged with the CONNECTION's device_id, not the payload's" do
     did = new_did()
     token = Token.sign(%{"did" => did})

@@ -85,7 +85,9 @@ defmodule RemoteWs.Ws.Handler do
         Jason.encode!(%{type: "device_unregistered", device_id: device_id})
       )
 
-      if worker = state[:worker], do: GenServer.call(elem(worker, 0), :finish, :infinity)
+      if worker = live_worker(state[:worker]),
+        do: GenServer.call(elem(worker, 0), :finish, :infinity)
+
       NowPlaying.on_disconnect(did, device_id)
       :ok
     end)
@@ -230,6 +232,11 @@ defmodule RemoteWs.Ws.Handler do
 
   defp device_message(_msg, state), do: {[], state}
 
+  # The session keeps the worker's pid; after a crash, frames posted to it would
+  # vanish silently (the device list still looked alive, the profile went blank).
+  defp live_worker({pid, _} = worker), do: if(Process.alive?(pid), do: worker, else: nil)
+  defp live_worker(nil), do: nil
+
   defp publish(%{"type" => "command_error"} = data, s) do
     Devices.broadcast(s.did, encode(data, s))
     {[], s}
@@ -237,7 +244,7 @@ defmodule RemoteWs.Ws.Handler do
 
   defp publish(data, s) do
     type = data["type"] || "status"
-    worker = s.worker || PlaybackWorker.start(self(), s.did, s.device_id, s.name)
+    worker = live_worker(s.worker) || PlaybackWorker.start(self(), s.did, s.device_id, s.name)
     {pid, table} = worker
     s = %{s | worker: worker}
 

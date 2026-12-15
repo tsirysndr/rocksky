@@ -65,4 +65,8 @@ defmodule RemoteWs.Ws.PlaybackWorker do
   end
 
   def handle_info({:DOWN, _, :process, _, _}, s), do: {:stop, :normal, s}
+
+  # A Redis call that timed out under load still delivers its `{ref, reply}`
+  # later. Crashing on it took every later write for the device with it.
+  def handle_info(_stray, s), do: {:noreply, s}
 end
