@@ -169,7 +169,17 @@ function toRemoteNowPlaying(
     albumArt: track.albumArt,
     isPlaying,
     sha256: track.sha256 || (sameTrack ? prev.sha256 : "") || "",
-    liked: liked[songUri] !== undefined ? liked[songUri] : !!track.liked,
+    // A live frame is pushed before enrichment and carries no `liked`; reading
+    // "unknown" as false flipped the heart off on every push of a loved track.
+    // Keep what is known about the same track until a frame says otherwise.
+    liked:
+      liked[songUri] !== undefined
+        ? liked[songUri]
+        : typeof track.liked === "boolean"
+          ? track.liked
+          : sameTrack && prev
+            ? prev.liked
+            : false,
     codec: track.codec,
     sampleRate: track.sampleRate,
   };
@@ -481,7 +491,11 @@ function StickyPlayerWithData() {
             deviceId: d.deviceId,
             name: d.name || "Remote device",
             nowPlaying: d.nowPlaying
-              ? toRemoteNowPlaying(d.nowPlaying, likedRef.current)
+              ? toRemoteNowPlaying(
+                  d.nowPlaying,
+                  likedRef.current,
+                  devicesRef.current[d.deviceId]?.nowPlaying ?? null,
+                )
               : null,
             queue: Array.isArray(d.queue) ? d.queue.map(toRemoteQueueTrack) : [],
             queueIndex: d.queueIndex ?? 0,

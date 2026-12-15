@@ -251,9 +251,11 @@ defmodule RemoteWs.Ws.Handler do
     s =
       case type do
         "track" ->
-          identity = Map.take(data, ~w(title artist album is_playing))
+          # Transport state is not part of the identity: a pause/resume must
+          # keep the enrichment (liked, art, uris) attached to live frames.
+          identity = Map.take(data, ~w(title artist album))
 
-          if s.track == nil or identity != Map.take(s.track, ~w(title artist album is_playing)) do
+          if s.track == nil or identity != Map.take(s.track, ~w(title artist album)) do
             %{s | epoch: s.epoch + 1, track_epoch: s.epoch + 1, fields: %{}, track: data}
           else
             %{s | track: data}
