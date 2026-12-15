@@ -32,7 +32,7 @@ import Rocksky.Storage.App as Storage
 import Rocksky.Apikeys.App as Apikeys
 import Rocksky.AccessTokens.App as AccessTokens
 import Rocksky.Notifications.Sse as Notifications
-import Rocksky.NowPlaying.Sse as NowPlayingSse
+import Rocksky.Nowplaying.Sse as NowPlayingSse
 import Rocksky.Notifications.Push as NotificationPush
 import Rocksky.Opengraph.App as Opengraph
 import Rocksky.Uploads.App as Uploads
