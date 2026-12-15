@@ -22,6 +22,7 @@ pub mod deezer;
 pub mod events;
 pub mod handlers;
 pub mod musicbrainz;
+pub mod playing_now;
 pub mod repo;
 pub mod rocksky;
 pub mod scrobbler;

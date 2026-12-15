@@ -6,7 +6,7 @@ import Data.Foldable (foldM)
 import Control.Parallel (parallel, sequential)
 import Data.Array as A
 import Data.Either (Either(..))
-import Data.Maybe (Maybe(..), fromMaybe)
+import Data.Maybe (Maybe(..), fromMaybe, isNothing)
 import Data.Nullable (Nullable, toNullable, toMaybe)
 import Data.DateTime.Instant (unInstant)
 import Data.Newtype (unwrap)
@@ -62,7 +62,12 @@ submittedNowPlaying ctx lookup did = do
         let submittedLength = fromMaybe 0.0 (F.readNumberAt "track_metadata.additional_info.duration_ms" listen)
         let length = if submittedLength > 0.0 then submittedLength else fromMaybe 0.0 (F.readNumberAt "duration_ms" metadata)
         let startedAt = fromMaybe 0.0 (F.readNumberAt "inserted_at" listen) * 1000.0
-        let elapsed = if length == 0.0 then 0.0 else min (max (unwrap (unInstant current) - startedAt) 0.0) length
+        -- WebScrobbler reports pauses; the position is frozen at that instant.
+        let pausedAt = F.readNumberAt "paused_at" listen
+        let clock = case pausedAt of
+              Just at -> at * 1000.0
+              Nothing -> unwrap (unInstant current)
+        let elapsed = if length == 0.0 then 0.0 else min (max (clock - startedAt) 0.0) length
         let device = case F.readStringAt "track_metadata.additional_info.music_service_name" listen of
               Just name -> Just name
               Nothing -> F.readStringAt "track_metadata.additional_info.submission_client" listen
@@ -72,7 +77,7 @@ submittedNowPlaying ctx lookup did = do
           , artist: field "track_metadata.artist_name" listen
           , length
           , elapsed
-          , is_playing: true
+          , is_playing: isNothing pausedAt
           , device_name: toNullable device
           }) metadata)
 

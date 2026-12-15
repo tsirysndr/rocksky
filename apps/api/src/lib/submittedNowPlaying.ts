@@ -6,6 +6,8 @@ import { matchTrack, matchingRequest } from "./matching";
 
 type Listen = {
   inserted_at?: number;
+  /** WebScrobbler reports pauses; the position is frozen at this instant. */
+  paused_at?: number;
   track_metadata: {
     track_name: string;
     artist_name: string;
@@ -86,11 +88,9 @@ export function createSubmittedNowPlaying(
       cache.delete(raw);
     }
     const length = info.duration_ms || Number(metadata.duration_ms) || 0;
+    const clock = listen.paused_at ? listen.paused_at * 1000 : Date.now();
     const elapsed = length
-      ? Math.min(
-          Math.max(Date.now() - (listen.inserted_at ?? 0) * 1000, 0),
-          length,
-        )
+      ? Math.min(Math.max(clock - (listen.inserted_at ?? 0) * 1000, 0), length)
       : 0;
     return {
       ...metadata,
@@ -99,7 +99,7 @@ export function createSubmittedNowPlaying(
       album: metadata.album ?? meta.release_name ?? null,
       length,
       elapsed,
-      is_playing: true,
+      is_playing: !listen.paused_at,
       device_name: info.music_service_name ?? info.submission_client ?? null,
     };
   };

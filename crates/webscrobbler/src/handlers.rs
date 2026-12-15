@@ -2,7 +2,7 @@ use crate::{
     cache::Cache,
     consts::BANNER,
     events::Events,
-    repo,
+    playing_now, repo,
     scrobbler::{resolve_track, scrobble},
     types::ScrobbleRequest,
 };
@@ -66,7 +66,13 @@ async fn handle_scrobble(
 
     tracing::info!(params = ?params, "Parsed scrobble request");
 
-    if params.event_name == "nowplaying" {
+    // WebScrobbler reports the position with every transport event, so the
+    // profile can show progression (and a pause) for these listens too.
+    let playback_event = matches!(
+        params.event_name.as_str(),
+        "nowplaying" | "paused" | "resumedplaying"
+    );
+    if playback_event {
         let parsed = &params.data.song.parsed;
         let duration_ms = parsed.duration.map(|d| (d as u64) * 1000).unwrap_or(0);
         let source = params.data.song.connector.id.clone();
@@ -77,6 +83,37 @@ async fn handle_scrobble(
                 tracing::warn!(%error, "Matching unavailable for now playing; keeping source metadata");
                 None
             });
+
+        let effective_duration_ms = resolved
+            .as_ref()
+            .map(|t| t.duration as u64)
+            .unwrap_or(duration_ms);
+        playing_now::remember(
+            cache.get_ref(),
+            &user.did,
+            &playing_now::Track {
+                title: resolved
+                    .as_ref()
+                    .map(|t| t.title.as_str())
+                    .unwrap_or(&parsed.track),
+                artist: resolved
+                    .as_ref()
+                    .map(|t| t.artist.as_str())
+                    .unwrap_or(&parsed.artist),
+                album: resolved
+                    .as_ref()
+                    .map(|t| t.album.as_str())
+                    .or(parsed.album.as_deref()),
+                duration_ms: effective_duration_ms,
+                recording_mbid: resolved.as_ref().and_then(|t| t.mbid.as_deref()),
+                source: &params.data.song.connector.label,
+            },
+            parsed.current_time.unwrap_or(0) as u64,
+            params.event_name == "paused",
+        );
+        if params.event_name != "nowplaying" {
+            return Ok(HttpResponse::Ok().body("Playback state received"));
+        }
 
         let track = serde_json::json!({
             "name": resolved.as_ref().map(|t| t.title.as_str()).unwrap_or(&parsed.track),
@@ -91,10 +128,6 @@ async fn handle_scrobble(
         });
 
         events.emit_song_changed(&user.did, track).await;
-        let effective_duration_ms = resolved
-            .as_ref()
-            .map(|t| t.duration as u64)
-            .unwrap_or(duration_ms);
         if effective_duration_ms > 0 {
             events
                 .schedule_song_stopped(user.did.clone(), effective_duration_ms)

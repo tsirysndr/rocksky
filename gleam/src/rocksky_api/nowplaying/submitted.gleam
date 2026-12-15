@@ -127,9 +127,17 @@ pub fn render(raw: String, now: Int, metadata: json.Json) -> json.Json {
       let started_at =
         decode.run(listen, decode.at(["inserted_at"], decode.int))
         |> result.unwrap(0)
+      // WebScrobbler reports pauses; the position is frozen at that instant.
+      let paused_at =
+        decode.run(listen, decode.at(["paused_at"], decode.int))
+        |> option.from_result
+      let clock = case paused_at {
+        Some(at) -> at * 1000
+        None -> now
+      }
       let elapsed = case length == 0 {
         True -> 0
-        False -> int.min(int.max(now - started_at * 1000, 0), length)
+        False -> int.min(int.max(clock - started_at * 1000, 0), length)
       }
       let device = case
         decode.run(info, decode.at(["music_service_name"], decode.string))
@@ -150,7 +158,7 @@ pub fn render(raw: String, now: Int, metadata: json.Json) -> json.Json {
           #("artist", js.get(meta, "artist_name") |> js.coerce),
           #("length", json.int(length)),
           #("elapsed", json.int(elapsed)),
-          #("is_playing", json.bool(True)),
+          #("is_playing", json.bool(option.is_none(paused_at))),
           #("device_name", device),
         ])
       list.fold(
