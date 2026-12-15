@@ -38,6 +38,7 @@ import apikeys from "./apikeys/app";
 import bsky from "./bsky/app";
 import { requestCounter, requestDuration } from "./metrics";
 import notificationsSse from "./notifications/sse";
+import nowPlayingSse from "./nowplaying/sse";
 import scrobbleEvents from "./scrobbles/app";
 import notificationPush from "./notifications/push";
 import storageApp from "./storage/app";
@@ -123,6 +124,7 @@ app.route("/access-tokens", accessTokensApp);
 
 app.route("/notifications", notificationPush);
 app.route("/notifications", notificationsSse);
+app.route("/now-playing", nowPlayingSse);
 
 app.route("/public/og", opengraph);
 

@@ -12,6 +12,9 @@ export const SPOTIFY_SOURCE = "Spotify";
 // Matches the 3s TTL the remote now-playing blob is written with: polling any
 // slower than the data changes makes play/pause detection lag badly.
 const POLL_MS = 3000;
+// EventSource reconnects on its own; after this many consecutive failures the
+// stream is given up for this mount and the hook polls the sources instead.
+const STREAM_FAILURES_BEFORE_POLLING = 3;
 const TICK_MS = 100;
 
 /** `GET /now-playing` — the profile owner's active remote device. */
@@ -161,14 +164,41 @@ const reconcile = (
 };
 
 /**
- * Polls every player a user could be listening on and keeps the one that is
+ * Follows every player a user could be listening on and keeps the one that is
  * actually active — playing, with a position that moves. Returns the winning
  * track plus its extrapolated position, so callers don't run their own timers.
+ *
+ * Samples arrive over `GET /now-playing/stream` (one server-side watcher per
+ * profile, shared by all its viewers); polling both sources is the fallback
+ * when the stream cannot be kept open.
  */
 export function useUserNowPlaying(did?: string) {
   const [nowPlaying, setNowPlaying] = useAtom(userNowPlayingAtom);
   const misses = useRef(0);
   const [, setTick] = useState(0);
+
+  const apply = useCallback(
+    (remoteData: RemoteNowPlaying, spotifyData: SpotifyNowPlaying) => {
+      if (!did) return;
+      const sampledAt = Date.now();
+      const remote = remoteCandidate(remoteData, sampledAt);
+      const spotify = spotifyCandidate(spotifyData, sampledAt);
+
+      // Ties go to the remote device: it is the one the owner explicitly made
+      // primary, whereas Spotify's cached state lingers after playback moved away.
+      const next = activity(remote) >= activity(spotify) ? remote : spotify;
+
+      if (!next) {
+        misses.current += 1;
+        if (misses.current < MISSES_BEFORE_CLEARED) return;
+      } else {
+        misses.current = 0;
+      }
+
+      setNowPlaying((prev) => ({ ...prev, [did]: reconcile(prev[did], next) }));
+    },
+    [did, setNowPlaying],
+  );
 
   const refresh = useCallback(async () => {
     if (!did) return;
@@ -179,34 +209,55 @@ export function useUserNowPlaying(did?: string) {
       fetchSource<RemoteNowPlaying>("/now-playing", did),
       fetchSource<SpotifyNowPlaying>("/spotify/currently-playing", did),
     ]);
-
-    const sampledAt = Date.now();
-    const remote = remoteCandidate(remoteData, sampledAt);
-    const spotify = spotifyCandidate(spotifyData, sampledAt);
-
-    // Ties go to the remote device: it is the one the owner explicitly made
-    // primary, whereas Spotify's cached state lingers after playback moved away.
-    const next = activity(remote) >= activity(spotify) ? remote : spotify;
-
-    if (!next) {
-      misses.current += 1;
-      if (misses.current < MISSES_BEFORE_CLEARED) return;
-    } else {
-      misses.current = 0;
-    }
-
-    setNowPlaying((prev) => ({ ...prev, [did]: reconcile(prev[did], next) }));
-  }, [did, setNowPlaying]);
+    apply(remoteData, spotifyData);
+  }, [did, apply]);
 
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
 
   useEffect(() => {
     if (!did) return;
-    refresh();
-    const id = window.setInterval(() => refreshRef.current(), POLL_MS);
-    return () => clearInterval(id);
-  }, [did, refresh]);
+    let stream: EventSource | null = null;
+    let poll: number | undefined;
+    let failures = 0;
+    const startPolling = () => {
+      if (poll !== undefined) return;
+      refreshRef.current();
+      poll = window.setInterval(() => refreshRef.current(), POLL_MS);
+    };
+    try {
+      stream = new EventSource(
+        `${API_URL}/now-playing/stream?did=${encodeURIComponent(did)}`,
+      );
+    } catch {
+      startPolling();
+      return () => {
+        if (poll !== undefined) clearInterval(poll);
+      };
+    }
+    stream.addEventListener("now-playing", (e) => {
+      failures = 0;
+      try {
+        const { remote, spotify } = JSON.parse((e as MessageEvent).data);
+        applyRef.current(remote || {}, spotify || {});
+      } catch {
+        // A malformed frame is skipped; the next one carries a full snapshot.
+      }
+    });
+    stream.onerror = () => {
+      failures += 1;
+      if (failures < STREAM_FAILURES_BEFORE_POLLING) return;
+      stream?.close();
+      stream = null;
+      startPolling();
+    };
+    return () => {
+      stream?.close();
+      if (poll !== undefined) clearInterval(poll);
+    };
+  }, [did]);
 
   const entry = (did ? nowPlaying[did] : null) || null;
   const entryRef = useRef(entry);
