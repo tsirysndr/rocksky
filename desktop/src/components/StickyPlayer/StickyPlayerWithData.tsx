@@ -125,6 +125,20 @@ const MAX_TICK_MS = 2000;
 // StickyPlayerWithData
 // ---------------------------------------------------------------------------
 
+// `elapsedMs` is the position when the player read it, not when the frame
+// arrived. Add the time spent in transit, as the profile bar does, or the bar
+// trails the device by however long delivery took. Ages outside the window are
+// clock skew between the two machines, not transit.
+const MAX_FRAME_AGE_MS = 15000;
+
+function liveElapsed(track: { elapsedMs?: number; observedAtMs?: number; isPlaying?: boolean; durationMs?: number }): number {
+  const elapsed = track.elapsedMs ?? 0;
+  if (track.isPlaying === false || !track.observedAtMs) return elapsed;
+  const age = Date.now() - track.observedAtMs;
+  if (age <= 0 || age > MAX_FRAME_AGE_MS) return elapsed;
+  return track.durationMs ? Math.min(elapsed + age, track.durationMs) : elapsed + age;
+}
+
 // Build the miniplayer's now-playing shape from a device's `track` payload.
 // `prev` (the same device's previous state) lets us keep the smooth local
 // progress and only snap on a track change or a large (seek) jump.
@@ -135,7 +149,7 @@ function toRemoteNowPlaying(
 ): RemoteNowPlaying {
   const title = track.title;
   const artist = track.albumArtist || track.artist;
-  const incoming = track.elapsedMs ?? 0;
+  const incoming = liveElapsed(track);
   const sameTrack = !!prev && prev.title === title && prev.artist === artist;
   // Reconcile the locally-ticked estimate against the device's authoritative
   // elapsed by BENDING toward it, not by choosing one or the other. Holding the
