@@ -137,7 +137,12 @@ defmodule RemoteWs.Ws.Handler do
             track: nil,
             fields: %{},
             status: nil,
-            worker: nil
+            worker: nil,
+            # Raw items of the queue being enriched, the last enrichment as
+            # {raw_items, rows}, and the queue frame last broadcast.
+            queue_raw: nil,
+            queue_rows: nil,
+            queue_sent: nil
           })
 
         {[reply, snapshot], session}
@@ -262,7 +267,7 @@ defmodule RemoteWs.Ws.Handler do
           end
 
         "queue" ->
-          %{s | epoch: s.epoch + 1, queue_epoch: s.epoch + 1}
+          %{s | epoch: s.epoch + 1, queue_epoch: s.epoch + 1, queue_raw: data["queue"]}
 
         _ when s.status != data ->
           %{s | epoch: s.epoch + 1, status: data}
@@ -271,7 +276,27 @@ defmodule RemoteWs.Ws.Handler do
           s
       end
 
-    live = if type == "track", do: Map.merge(data, s.fields), else: data
+    live =
+      case type do
+        "track" ->
+          Map.merge(data, s.fields)
+
+        # Players re-send the whole queue whenever only the index moves. With
+        # the items unchanged, the enriched rows are still right: send them now
+        # instead of sending the raw queue and then the same queue again.
+        "queue" ->
+          items = data["queue"]
+
+          case s.queue_rows do
+            {^items, rows} -> Map.put(data, "queue", rows)
+            _ -> data
+          end
+
+        _ ->
+          data
+      end
+
+    s = if type == "queue", do: %{s | queue_sent: live}, else: s
 
     s =
       if type == "status" and not is_nil(s.track) and data["status"] in [0, 1, 2] do
@@ -289,8 +314,12 @@ defmodule RemoteWs.Ws.Handler do
 
   defp encode(data, s), do: Jason.encode!(broadcast_envelope(data, s.device_id, s.name))
 
+  # One delivery slot per device and frame type: a receiver that has fallen
+  # behind gets the newest frame of each kind, never a backlog of stale ones.
+  # Queue frames are hundreds of KB, so slots keyed by epoch let slow
+  # controllers fall minutes behind on both the queue and the track.
   defp broadcast_live(data, type, s) do
-    Devices.broadcast_latest(s.did, {s.device_id, s.epoch, type}, encode(data, s))
+    Devices.broadcast_latest(s.did, {s.device_id, type}, encode(data, s))
     if type == "track", do: :ets.insert(s.inbox, {:current_track, data})
   end
 
@@ -303,8 +332,8 @@ defmodule RemoteWs.Ws.Handler do
   end
 
   def enriched({:queue_fields, epoch, data}, %{queue_epoch: epoch} = s) do
-    broadcast_live(data, "queue", s)
-    s
+    if data != s.queue_sent, do: broadcast_live(data, "queue", s)
+    %{s | queue_rows: {s.queue_raw, data["queue"]}, queue_sent: data}
   end
 
   def enriched(_, s), do: s

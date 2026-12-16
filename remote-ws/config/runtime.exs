@@ -110,7 +110,14 @@ if config_env() == :prod do
   config :remote_ws, RemoteWsWeb.Endpoint,
     http: [
       ip: {0, 0, 0, 0},
-      port: String.to_integer(System.get_env("REMOTE_WS_PORT") || "4000")
+      port: String.to_integer(System.get_env("REMOTE_WS_PORT") || "4000"),
+      # A slow controller must not let megabytes pile up in the kernel, where
+      # stale frames cannot be replaced: keep the send buffer small so backlog
+      # waits in the per-device slots instead. A client that stops reading
+      # entirely is dropped (it reconnects and gets a fresh snapshot).
+      thousand_island_options: [
+        transport_options: [sndbuf: 131_072, send_timeout: 30_000, send_timeout_close: true]
+      ]
     ],
     secret_key_base: Base.encode64(:crypto.strong_rand_bytes(48)),
     server: true

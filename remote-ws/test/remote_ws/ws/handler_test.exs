@@ -278,6 +278,38 @@ defmodule RemoteWs.Ws.HandlerTest do
     refute RedisMemory.exists("nowplaying:#{did}")
   end
 
+  test "an index-only queue change is sent once, already enriched" do
+    did = new_did()
+    token = Token.sign(%{"did" => did})
+    sha_a = sha_of("a", "x", "al")
+    StoreStub.put_track(sha_a, %{album_art: "https://cdn/a.jpg", uri: "s", album_uri: "au"})
+    st = register_player(token)
+    cli = FakeDevice.start(did, "listener", "Controller", self())
+    items = [%{"title" => "a", "artist" => "x", "album" => "al"}]
+
+    send_queue = fn st, index ->
+      msg = %{"type" => "queue", "index" => index, "queue" => items}
+      {[], st} = Handler.handle(%{"type" => "message", "data" => msg, "token" => token}, st)
+      st
+    end
+
+    st = send_queue.(st, 0)
+    assert_receive {:pushed, ^cli, _raw}
+    assert_receive {:queue_fields, _, _} = fields
+    st = Handler.enriched(fields, st)
+    assert_receive {:pushed, ^cli, _enriched}
+
+    st = send_queue.(st, 1)
+    assert_receive {:pushed, ^cli, frame}
+    data = Jason.decode!(frame)["data"]
+    assert data["index"] == 1
+    assert hd(data["queue"])["album_art"] == "https://cdn/a.jpg"
+    assert_receive {:queue_fields, _, _} = fields
+    Handler.enriched(fields, st)
+    refute_receive {:pushed, ^cli, _}, 50
+    Handler.on_disconnect(st)
+  end
+
   test "legacy progress coalesces while the receiver is busy and stale enrichment is ignored" do
     token = Token.sign(%{"did" => new_did()})
     st = register_player(token)
