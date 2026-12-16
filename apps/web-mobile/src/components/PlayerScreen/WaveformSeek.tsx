@@ -1,4 +1,5 @@
 import styled from "@emotion/styled";
+import { ProgressBar } from "baseui/progress-bar";
 import { useEffect, useRef, useState } from "react";
 
 // Same look as apps/app's WaveformSeek: primary for what has played,
@@ -8,11 +9,20 @@ const UNPLAYED = "rgba(255, 255, 255, 0.3)";
 const HEIGHT = 88;
 const MAX_BAR = 80;
 
-const Container = styled.div`
+const Container = styled.div<{ bar: boolean }>`
   position: relative;
   width: 100%;
-  height: ${HEIGHT}px;
+  height: ${(p) => (p.bar ? "auto" : `${HEIGHT}px`)};
+  /* A larger touch target around the thin bar. */
+  padding: ${(p) => (p.bar ? "10px 0" : "0")};
 `;
+
+// The web miniplayer's progress bar (apps/web StickyPlayer styles), verbatim.
+const progressBarOverrides = {
+  BarContainer: { style: { marginLeft: 0, marginRight: 0 } },
+  BarProgress: { style: () => ({ backgroundColor: "rgb(254, 9, 156)" }) },
+  Bar: { style: () => ({ backgroundColor: "rgba(177, 178, 181, 0.218)" }) },
+};
 
 const Bars = styled.div`
   position: absolute;
@@ -74,22 +84,24 @@ export default function WaveformSeek({ peaks, duration, position, onStart, onCha
 
   const fraction = duration > 0 ? Math.max(0, Math.min(1, position / duration)) : 0;
   const count = Math.max(32, Math.min(128, Math.floor(width / 4)));
-  // Until analysis finishes, a flat row of bars rather than fake audio.
-  const values = peaks ? levels(peaks, count) : new Array<number>(count).fill(0);
 
   return (
-    <Container ref={ref}>
-      <Bars>
-        {values.map((level, i) => (
-          <Bar
-            key={i}
-            style={{
-              height: Math.max(3, (level / 255) * MAX_BAR),
-              background: (i + 0.5) / count <= fraction ? PLAYED : UNPLAYED,
-            }}
-          />
-        ))}
-      </Bars>
+    <Container ref={ref} bar={!peaks}>
+      {peaks ? (
+        <Bars>
+          {levels(peaks, count).map((level, i) => (
+            <Bar
+              key={i}
+              style={{
+                height: Math.max(3, (level / 255) * MAX_BAR),
+                background: (i + 0.5) / count <= fraction ? PLAYED : UNPLAYED,
+              }}
+            />
+          ))}
+        </Bars>
+      ) : (
+        <ProgressBar value={fraction * 100} overrides={progressBarOverrides} />
+      )}
       <Range
         type="range"
         aria-label="Playback position"
