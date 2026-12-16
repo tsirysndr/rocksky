@@ -20,6 +20,9 @@ import { playerScreenOpenAtom } from "../../atoms/playerScreen";
 import type { QueueTrack } from "../../atoms/queue";
 import type { RepeatMode } from "../../atoms/playback";
 import AlbumArt from "../AlbumArt";
+import { useWaveform } from "../../hooks/useWaveform";
+import { streamUrlFor } from "../../lib/audio/rockbox-engine";
+import WaveformSeek from "./WaveformSeek";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -300,6 +303,8 @@ export default function PlayerScreen({
   const [isSeeking, setIsSeeking] = useState(false);
   const [seekValue, setSeekValue] = useState(0);
   const progressRef = useRef(0);
+  const current = queue[queueIndex];
+  const peaks = useWaveform(current?.uploadId, current ? streamUrlFor(current) : undefined);
 
   // Close if the playback source goes away (local library, or a remote device).
   useEffect(() => {
@@ -325,8 +330,6 @@ export default function PlayerScreen({
   }, [onSeek]);
 
   if (!open || !nowPlaying || (player !== "upload" && player !== "rockbox")) return null;
-
-  const progress = nowPlaying.duration > 0 ? (seekValue / nowPlaying.duration) * 100 : 0;
 
   return (
     <div
@@ -426,33 +429,19 @@ export default function PlayerScreen({
 
           {/* Progress bar */}
           <div className="mb-5">
-            <input
-              type="range"
-              min={0}
-              max={nowPlaying.duration || 1}
-              value={seekValue}
-              step={1000}
-              className="w-full"
-              style={{
-                appearance: "none",
-                WebkitAppearance: "none",
-                height: "4px",
-                borderRadius: "2px",
-                background: `linear-gradient(to right, var(--color-primary) ${progress}%, var(--color-border) ${progress}%)`,
-                outline: "none",
-                cursor: "pointer",
-              }}
-              onMouseDown={() => setIsSeeking(true)}
-              onTouchStart={() => setIsSeeking(true)}
-              onChange={(e) => setSeekValue(Number(e.target.value))}
-              onMouseUp={(e) => handleSeekCommit(Number((e.target as HTMLInputElement).value))}
-              onTouchEnd={(e) => handleSeekCommit(Number((e.target as HTMLInputElement).value))}
+            <WaveformSeek
+              peaks={peaks}
+              duration={nowPlaying.duration}
+              position={seekValue}
+              onStart={() => setIsSeeking(true)}
+              onChange={setSeekValue}
+              onCommit={handleSeekCommit}
             />
-            <div className="flex justify-between mt-1">
-              <span className="text-xs" style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}>
+            <div className="flex justify-between px-1">
+              <span style={{ fontSize: 11, color: "var(--color-text-muted)", fontVariantNumeric: "tabular-nums" }}>
                 {formatTime(isSeeking ? seekValue : nowPlaying.progress)}
               </span>
-              <span className="text-xs" style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}>
+              <span style={{ fontSize: 11, color: "var(--color-text-muted)", fontVariantNumeric: "tabular-nums" }}>
                 {formatTime(nowPlaying.duration)}
               </span>
             </div>
