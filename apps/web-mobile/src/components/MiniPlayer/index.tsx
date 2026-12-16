@@ -27,6 +27,8 @@ import { playerScreenOpenAtom } from "../../atoms/playerScreen";
 import { queueAtom, queueIndexAtom, type QueueTrack } from "../../atoms/queue";
 import { shuffleAtom, repeatModeAtom, type RepeatMode } from "../../atoms/playback";
 import useLike from "../../hooks/useLike";
+import { useNowPlayingStream } from "../../hooks/useNowPlayingStream";
+import { nowPlayingStreamAtom, type StreamSpotify } from "../../atoms/nowPlayingStream";
 import useSpotify from "../../hooks/useSpotify";
 import { useQueuePersistence } from "../../hooks/useQueuePersistence";
 import { useUploadScrobble } from "../../hooks/useUploadScrobble";
@@ -243,6 +245,7 @@ const MAX_TICK_MS = 2000;
 // to follow rather than drift to smooth out.
 const DEVICE_SLEW_GAIN = 0.25;
 const DEVICE_RESYNC_MS = 2000;
+const SPOTIFY_RESYNC_MS = 2500;
 
 export default function MiniPlayer() {
   useQueuePersistence();
@@ -347,41 +350,53 @@ export default function MiniPlayer() {
     return { p, loaded: true };
   }, []);
 
-  const fetchCurrentlyPlaying = useCallback(async () => {
+  const applySpotify = useCallback((data: StreamSpotify) => {
     if (playerRef.current === "rockbox" || playerRef.current === "upload") return;
-    try {
-      const { data } = await axios.get(`${API_URL}/spotify/currently-playing`, {
-        headers: { authorization: `Bearer ${localStorage.getItem("token")}` },
-      });
-      if (playerRef.current !== null && playerRef.current !== "spotify") return;
-      if (data.item) {
-        setNowPlaying({
-          title: data.item.name,
-          artist: data.item.artists[0].name,
-          artistUri: data.artistUri,
-          songUri: data.songUri,
-          albumUri: data.albumUri,
-          duration: data.item.duration_ms,
-          progress: data.progress_ms,
-          albumArt: _.get(data, "item.album.images.0.url"),
-          isPlaying: data.is_playing,
-          sha256: data.sha256,
-          liked:
-            likedRef.current[data.songUri] !== undefined
-              ? likedRef.current[data.songUri]
-              : data.liked,
-        });
-        setPlayer("spotify");
-        lastFetchedRef.current = Date.now();
-      } else if (playerRef.current === "spotify") {
-        setNowPlaying(null);
-        setPlayer(null);
-      }
-    } catch {
-      // no spotify session
+    if (playerRef.current !== null && playerRef.current !== "spotify") return;
+    if (data.item) {
+      const next = {
+        title: data.item.name,
+        artist: data.item.artists[0]?.name ?? "",
+        artistUri: data.artistUri ?? "",
+        songUri: data.songUri ?? "",
+        albumUri: data.albumUri ?? "",
+        duration: data.item.duration_ms,
+        progress: data.progress_ms ?? 0,
+        albumArt: _.get(data, "item.album.images.0.url"),
+        isPlaying: !!data.is_playing,
+        sha256: data.sha256 ?? "",
+        liked:
+          data.songUri && likedRef.current[data.songUri] !== undefined
+            ? likedRef.current[data.songUri]
+            : !!data.liked,
+      };
+      // Samples arrive every few seconds: keep the smooth local clock unless
+      // Spotify's position is further off than drift (a seek or a stale tick).
+      setNowPlaying((prev) =>
+        prev && prev.title === next.title && prev.artist === next.artist &&
+        Math.abs(prev.progress - next.progress) < SPOTIFY_RESYNC_MS
+          ? { ...next, progress: prev.progress }
+          : next,
+      );
+      setPlayer("spotify");
+      lastFetchedRef.current = Date.now();
+    } else if (playerRef.current === "spotify") {
+      setNowPlaying(null);
+      setPlayer(null);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setNowPlaying, setPlayer]);
+
+  const fetchCurrentlyPlaying = useCallback(async () => {
+    try {
+      const { data } = await axios.get<StreamSpotify>(`${API_URL}/spotify/currently-playing`, {
+        headers: { authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      applySpotify(data);
+    } catch {
+      // no spotify session
+    }
+  }, [applySpotify]);
 
   // Stop wasm playback when switching away from the upload player.
   useEffect(() => {
@@ -405,10 +420,7 @@ export default function MiniPlayer() {
       setNowPlaying((prev) => {
         if (!prev || !prev.isPlaying) return prev;
         if (playerRef.current === "upload") return prev;
-        if (prev.progress >= prev.duration) {
-          if (playerRef.current === "spotify") setTimeout(fetchCurrentlyPlaying, 2000);
-          return prev;
-        }
+        if (prev.progress >= prev.duration) return prev;
         return { ...prev, progress: Math.min(prev.progress + delta, prev.duration) };
       });
     }, 100);
@@ -416,14 +428,12 @@ export default function MiniPlayer() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Spotify polling
+  // Spotify state arrives over the shared now-playing stream.
+  useNowPlayingStream();
+  const streamSample = useAtomValue(nowPlayingStreamAtom);
   useEffect(() => {
-    if (!localStorage.getItem("token")) return;
-    fetchCurrentlyPlaying();
-    const id = window.setInterval(fetchCurrentlyPlaying, 15000);
-    return () => clearInterval(id);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (streamSample) applySpotify(streamSample.spotify);
+  }, [streamSample, applySpotify]);
 
   // Transport command → the ACTIVE device only (targeted, so controlling one
   // player never disturbs the others).

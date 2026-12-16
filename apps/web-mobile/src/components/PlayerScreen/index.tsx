@@ -21,6 +21,7 @@ import type { QueueTrack } from "../../atoms/queue";
 import type { RepeatMode } from "../../atoms/playback";
 import AlbumArt from "../AlbumArt";
 import { useWaveform } from "../../hooks/useWaveform";
+import { nowPlayingStreamAtom } from "../../atoms/nowPlayingStream";
 import { streamUrlFor } from "../../lib/audio/rockbox-engine";
 import WaveformSeek from "./WaveformSeek";
 
@@ -303,8 +304,20 @@ export default function PlayerScreen({
   const [isSeeking, setIsSeeking] = useState(false);
   const [seekValue, setSeekValue] = useState(0);
   const progressRef = useRef(0);
-  const current = queue[queueIndex];
-  const peaks = useWaveform(current?.uploadId, current ? streamUrlFor(current) : undefined);
+  const sample = useAtomValue(nowPlayingStreamAtom);
+  // A device's queue items are not uploads: there is nothing to analyse here,
+  // the device sends its own waveform with the now-playing.
+  const current = player === "upload" ? queue[queueIndex] : undefined;
+  const localPeaks = useWaveform(current?.uploadId, current?.uploadId ? streamUrlFor(current) : undefined);
+  const remote = sample?.remote;
+  const remotePeaks =
+    player === "rockbox" &&
+    remote?.waveform_status === "ready" &&
+    remote.waveform?.length === 256 &&
+    remote.title === nowPlaying?.title
+      ? remote.waveform
+      : null;
+  const peaks = player === "upload" ? localPeaks : remotePeaks;
 
   // Close if the playback source goes away (local library, or a remote device).
   useEffect(() => {
