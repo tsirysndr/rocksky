@@ -7,7 +7,7 @@ import { HeadingMedium, LabelLarge } from "baseui/typography";
 import dayjs from "dayjs";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import _ from "lodash";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { profilesAtom } from "../../atoms/profiles";
 import { profileAtom } from "../../atoms/profile";
 import { userAtom } from "../../atoms/user";
@@ -43,6 +43,42 @@ import ContentLoader from "react-content-loader";
 import { PillLink } from "../../components/PillButton";
 import ShareOnBluesky from "../../components/ShareOnBluesky";
 import NowPlayingBar from "../../components/NowPlayingBar";
+
+// Below the fixed navbar (Navbar.tsx, 80px). The mini header and the tab strip
+// stack under it once the profile header has scrolled away.
+const NAVBAR_HEIGHT = 80;
+const MINI_HEADER_HEIGHT = 56;
+
+// Out of the flow (the negative margin cancels its height) so showing it
+// never moves the page.
+const MiniHeader = styled.div<{ visible: boolean }>`
+  position: sticky;
+  top: ${NAVBAR_HEIGHT}px;
+  z-index: 2;
+  height: ${MINI_HEADER_HEIGHT}px;
+  margin-bottom: -${MINI_HEADER_HEIGHT}px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  background-color: var(--color-background);
+  opacity: ${({ visible }) => (visible ? 1 : 0)};
+  pointer-events: ${({ visible }) => (visible ? "auto" : "none")};
+  transition: opacity 150ms ease;
+`;
+
+const MiniName = styled.div`
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+
+  & > * {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+`;
 
 const Group = styled.div`
   display: flex;
@@ -239,9 +275,47 @@ function Profile(props: ProfileProps) {
     return;
   }
 
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [headerHidden, setHeaderHidden] = useState(false);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const observer = new IntersectionObserver(
+      ([entry]) =>
+        setHeaderHidden(
+          !entry.isIntersecting &&
+            entry.boundingClientRect.bottom <= NAVBAR_HEIGHT + MINI_HEADER_HEIGHT,
+        ),
+      { rootMargin: `-${NAVBAR_HEIGHT + MINI_HEADER_HEIGHT}px 0px 0px 0px` },
+    );
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [profile.isLoading]);
+
   return (
     <Main>
       <div className="pb-[100px] pt-[75px]">
+        {!profile.isLoading && (
+          <MiniHeader visible={headerHidden} aria-hidden={!headerHidden}>
+            <Avatar
+              name={profiles[did]?.displayName}
+              src={profiles[did]?.avatar}
+              size="36px"
+            />
+            <MiniName>
+              <b className="text-[15px] text-[var(--color-text)]">
+                {profiles[did]?.displayName || profiles[did]?.handle}
+              </b>
+              <span
+                className="text-[13px] text-[var(--color-text-muted)]"
+                style={{ fontFamily: "var(--font-mono)" }}
+              >
+                @{profiles[did]?.handle}
+              </span>
+            </MiniName>
+          </MiniHeader>
+        )}
         <div className="mb-[50px]">
           {profile.isLoading && (
             <ContentLoader
@@ -266,7 +340,7 @@ function Profile(props: ProfileProps) {
             </ContentLoader>
           )}
           {!profile.isLoading && (
-            <Group>
+            <Group ref={headerRef}>
               <ProfileInfo>
                 <div className="mr-[20px]">
                   <Avatar
@@ -410,6 +484,14 @@ function Profile(props: ProfileProps) {
                 setActiveKey(activeKey);
               }}
               overrides={{
+                TabList: {
+                  style: {
+                    position: "sticky",
+                    top: `${NAVBAR_HEIGHT + MINI_HEADER_HEIGHT}px`,
+                    zIndex: 2,
+                    backgroundColor: "var(--color-background)",
+                  },
+                },
                 TabHighlight: {
                   style: {
                     backgroundColor: "var(--color-purple)",
