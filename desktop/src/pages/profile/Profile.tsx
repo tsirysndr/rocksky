@@ -68,6 +68,7 @@ const MiniHeader = styled.div<{ visible: boolean }>`
 `;
 
 const MiniName = styled.div`
+  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -275,6 +276,64 @@ function Profile(props: ProfileProps) {
     return;
   }
 
+  // Shared by the profile header and the pinned mini header.
+  const followButtons = (marginTop: string) =>
+    !isOwnProfile && (
+      <>
+        {!follows.has(profile.data?.did || "") && !isLoading && (
+          <Button
+            shape="pill"
+            size="compact"
+            startEnhancer={<IconPlus size={18} />}
+            onClick={onFollow}
+            overrides={{
+              BaseButton: {
+                style: {
+                  marginTop,
+                  minWidth: "120px",
+                  backgroundColor: "#ff2876",
+                  ":hover": {
+                    backgroundColor: "#ff2876",
+                  },
+                  ":focus": {
+                    backgroundColor: "#ff2876",
+                  },
+                },
+              },
+            }}
+          >
+            Follow
+          </Button>
+        )}
+        {follows.has(profile.data?.did || "") && !isLoading && (
+          <Button
+            shape="pill"
+            size="compact"
+            startEnhancer={<IconCheck size={18} />}
+            onClick={onUnfollow}
+            overrides={{
+              BaseButton: {
+                style: {
+                  marginTop,
+                  minWidth: "120px",
+                  backgroundColor: "var(--color-default-button)",
+                  color: "var(--color-text)",
+                  ":hover": {
+                    backgroundColor: "var(--color-default-button)",
+                  },
+                  ":focus": {
+                    backgroundColor: "var(--color-default-button)",
+                  },
+                },
+              },
+            }}
+          >
+            Following
+          </Button>
+        )}
+      </>
+    );
+
   const headerRef = useRef<HTMLDivElement>(null);
   const [headerHidden, setHeaderHidden] = useState(false);
 
@@ -314,6 +373,7 @@ function Profile(props: ProfileProps) {
                 @{profiles[did]?.handle}
               </span>
             </MiniName>
+            {followButtons("0px")}
           </MiniHeader>
         )}
         <div className="mb-[50px]">
@@ -390,61 +450,7 @@ function Profile(props: ProfileProps) {
                   </div>
                 </div>
               </ProfileInfo>
-              {!isOwnProfile && (
-                <>
-                  {!follows.has(profile.data?.did || "") && !isLoading && (
-                    <Button
-                      shape="pill"
-                      size="compact"
-                      startEnhancer={<IconPlus size={18} />}
-                      onClick={onFollow}
-                      overrides={{
-                        BaseButton: {
-                          style: {
-                            marginTop: "12px",
-                            minWidth: "120px",
-                            backgroundColor: "#ff2876",
-                            ":hover": {
-                              backgroundColor: "#ff2876",
-                            },
-                            ":focus": {
-                              backgroundColor: "#ff2876",
-                            },
-                          },
-                        },
-                      }}
-                    >
-                      Follow
-                    </Button>
-                  )}
-                  {follows.has(profile.data?.did || "") && !isLoading && (
-                    <Button
-                      shape="pill"
-                      size="compact"
-                      startEnhancer={<IconCheck size={18} />}
-                      onClick={onUnfollow}
-                      overrides={{
-                        BaseButton: {
-                          style: {
-                            marginTop: "12px",
-                            minWidth: "120px",
-                            backgroundColor: "var(--color-default-button)",
-                            color: "var(--color-text)",
-                            ":hover": {
-                              backgroundColor: "var(--color-default-button)",
-                            },
-                            ":focus": {
-                              backgroundColor: "var(--color-default-button)",
-                            },
-                          },
-                        },
-                      }}
-                    >
-                      Following
-                    </Button>
-                  )}
-                </>
-              )}
+              {followButtons("12px")}
             </Group>
           )}
           {tags.length > 0 && (
@@ -484,7 +490,9 @@ function Profile(props: ProfileProps) {
                 setActiveKey(activeKey);
               }}
               overrides={{
-                TabList: {
+                // TabList sits inside TabBar, which is exactly its height:
+                // sticky has to go on TabBar, whose parent spans the panels.
+                TabBar: {
                   style: {
                     position: "sticky",
                     top: `${NAVBAR_HEIGHT + MINI_HEADER_HEIGHT}px`,
