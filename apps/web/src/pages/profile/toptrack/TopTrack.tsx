@@ -15,15 +15,15 @@ function TopTrack() {
       {!isLoading &&
         !allTimeTopTracksLoading &&
         ((data?.length ?? 0) > 0 || (allTimeTopTracks?.length ?? 0) > 0) && (
-          <div className="flex">
-            <div className="flex flex-col items-end pr-[15px]">
+          <div className="flex min-w-0 max-w-full">
+            <div className="flex flex-col items-end pr-[15px] min-w-0 max-w-[500px]">
               <h4
                 className="text-[12px] opacity-60 m-[0px]"
                 style={{ fontWeight: "bold" }}
               >
                 TOP TRACK
               </h4>
-              <ScrollingText className="max-w-[500px]">
+              <ScrollingText className="max-w-full">
                 <Link
                   to={(data?.[0] || allTimeTopTracks?.[0])?.uri
                     ?.split("at:/")[1]
@@ -36,7 +36,7 @@ function TopTrack() {
                 </Link>
               </ScrollingText>
 
-              <ScrollingText className="max-w-[500px]">
+              <ScrollingText className="max-w-full">
                 <Link
                   to={(data?.[0] || allTimeTopTracks?.[0])?.artistUri
                     ?.split("at:/")[1]
@@ -50,13 +50,14 @@ function TopTrack() {
               </ScrollingText>
             </div>
             <Link
+              className="shrink-0"
               to={(data?.[0] || allTimeTopTracks?.[0])?.albumUri
                 ?.split("at:/")[1]
                 ?.replace("app.rocksky.", "")}
             >
               {(data?.[0] || allTimeTopTracks?.[0])?.albumArt
-                ? <img src={(data?.[0] || allTimeTopTracks?.[0])?.albumArt} alt="album art" className="w-[70px] h-[70px] rounded" />
-                : <div className="w-[70px] h-[70px] rounded bg-[var(--color-menu-hover)] flex items-center justify-center text-[var(--color-text-muted)]"><IconMusic size={24} /></div>}
+                ? <img src={(data?.[0] || allTimeTopTracks?.[0])?.albumArt} alt="album art" className="w-[70px] h-[70px] rounded shrink-0" />
+                : <div className="w-[70px] h-[70px] shrink-0 rounded bg-[var(--color-menu-hover)] flex items-center justify-center text-[var(--color-text-muted)]"><IconMusic size={24} /></div>}
             </Link>
           </div>
         )}
