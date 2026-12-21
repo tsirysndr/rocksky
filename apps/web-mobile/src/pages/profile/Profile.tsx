@@ -4,6 +4,7 @@ import {
   IconPlus,
   IconUser,
 } from "@tabler/icons-react";
+import styled from "@emotion/styled";
 import { Avatar } from "baseui/avatar";
 import ContentLoader from "react-content-loader";
 import dayjs from "dayjs";
@@ -1029,6 +1030,49 @@ function ProfileSkeleton() {
 
 const TABS = ["Overview", "Library", "Followers", "Following", "Circles", "Loved Tracks"];
 
+const NAVBAR_HEIGHT = 56;
+const MINI_HEADER_HEIGHT = 52;
+
+const MiniHeader = styled.div<{ visible: boolean }>`
+  position: sticky;
+  top: ${NAVBAR_HEIGHT}px;
+  z-index: 30;
+  height: ${MINI_HEADER_HEIGHT}px;
+  margin-bottom: -${MINI_HEADER_HEIGHT}px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  background-color: var(--color-background);
+  opacity: ${({ visible }) => (visible ? 1 : 0)};
+  pointer-events: ${({ visible }) => (visible ? "auto" : "none")};
+  transition: opacity 0.15s ease;
+`;
+
+const MiniName = styled.div`
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  & > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+const TabBar = styled.div`
+  position: sticky;
+  top: ${NAVBAR_HEIGHT + MINI_HEADER_HEIGHT}px;
+  z-index: 30;
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--color-border);
+  background-color: var(--color-background);
+`;
+
 export default function Profile() {
   const { did } = useParams<{ did: string }>();
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -1110,13 +1154,59 @@ export default function Profile() {
     unfollowAccount(profile.did);
   };
 
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [headerHidden, setHeaderHidden] = useState(false);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const observer = new IntersectionObserver(
+      ([entry]) =>
+        setHeaderHidden(
+          !entry.isIntersecting &&
+            entry.boundingClientRect.bottom <= NAVBAR_HEIGHT + MINI_HEADER_HEIGHT,
+        ),
+      { rootMargin: `-${NAVBAR_HEIGHT + MINI_HEADER_HEIGHT}px 0px 0px 0px` },
+    );
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [isLoading]);
+
+  const followButton = (compact: boolean) => {
+    if (isOwnProfile || !profile) return null;
+    const size = compact ? "px-3.5 py-1.5 text-xs shrink-0" : "px-5 py-2 text-sm";
+    return isFollowing ? (
+      <button onClick={onUnfollow} className={`flex items-center gap-1.5 rounded-full border-none cursor-pointer font-semibold ${size}`} style={{ backgroundColor: "var(--color-surface-2)", color: "var(--color-text)" }}>
+        <IconCheck size={compact ? 13 : 15} /> Following
+      </button>
+    ) : (
+      <button onClick={onFollow} className={`flex items-center gap-1.5 rounded-full border-none cursor-pointer font-semibold ${size}`} style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}>
+        <IconPlus size={compact ? 13 : 15} /> Follow
+      </button>
+    );
+  };
+
   if (!did) return null;
 
   return (
     <Main>
       <div className="pb-6">
+        {!isLoading && profile && (
+          <MiniHeader visible={headerHidden} aria-hidden={!headerHidden}>
+            <Avatar src={profile.avatar} name={profile.displayName} size="32px" />
+            <MiniName>
+              <b className="text-[15px]" style={{ color: "var(--color-text)" }}>
+                {profile.displayName || profile.handle}
+              </b>
+              <span className="text-xs" style={{ color: "var(--color-text-muted)", fontFamily: "var(--font-mono)" }}>
+                @{profile.handle}
+              </span>
+            </MiniName>
+            {followButton(true)}
+          </MiniHeader>
+        )}
         {/* Header */}
-        <div className="px-4 pt-5 pb-5" style={{ borderBottom: "1px solid var(--color-border)" }}>
+        <div ref={headerRef} className="px-4 pt-5 pb-5" style={{ borderBottom: "1px solid var(--color-border)" }}>
           {isLoading ? <ProfileSkeleton /> : (
             <>
               <div className="flex items-center gap-4 mb-4">
@@ -1157,16 +1247,7 @@ export default function Profile() {
 
               {/* Actions */}
               <div className="flex gap-2 mb-4">
-                {!isOwnProfile && !isFollowing && (
-                  <button onClick={onFollow} className="flex items-center gap-1.5 px-5 py-2 rounded-full border-none cursor-pointer font-semibold text-sm" style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}>
-                    <IconPlus size={15} /> Follow
-                  </button>
-                )}
-                {!isOwnProfile && isFollowing && (
-                  <button onClick={onUnfollow} className="flex items-center gap-1.5 px-5 py-2 rounded-full border-none cursor-pointer font-semibold text-sm" style={{ backgroundColor: "var(--color-surface-2)", color: "var(--color-text)" }}>
-                    <IconCheck size={15} /> Following
-                  </button>
-                )}
+                {followButton(false)}
                 <a href={`https://pdsls.dev/at/${profile?.did}`} target="_blank" rel="noopener noreferrer" className="flex items-center px-5 py-2 rounded-full no-underline font-medium text-sm" style={{ backgroundColor: "var(--color-surface-2)", color: "var(--color-text)" }}>
                   PDSls ↗
                 </a>
@@ -1206,7 +1287,7 @@ export default function Profile() {
         ) : (
           <>
             {/* Tabs */}
-            <div className="flex overflow-x-auto border-b" style={{ borderColor: "var(--color-border)", scrollbarWidth: "none" }}>
+            <TabBar>
               {TABS.map((tab, i) => (
                 <button
                   key={tab}
@@ -1220,7 +1301,7 @@ export default function Profile() {
                   {tab}
                 </button>
               ))}
-            </div>
+            </TabBar>
 
             {/* Tab content */}
             <div className="px-4 pt-4" style={{ paddingBottom: "calc(24px + var(--nav-height) + env(safe-area-inset-bottom))" }}>
