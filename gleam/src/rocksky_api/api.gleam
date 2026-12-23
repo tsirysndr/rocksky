@@ -87,8 +87,10 @@ pub fn main() {
     Ok(ctx) -> {
       pyroscope.start("http://localhost:4040", "rocksky-api")
       let _ = subscribers.start(ctx)
-      app(ctx) |> hono.serve(8000)
-      log.info("Rocksky REST API is running on port 8000")
+      app(ctx) |> hono.serve(ctx.env.port)
+      log.info(
+        "Rocksky REST API is running on port " <> int.to_string(ctx.env.port),
+      )
       promise.resolve(Nil)
     }
   }
