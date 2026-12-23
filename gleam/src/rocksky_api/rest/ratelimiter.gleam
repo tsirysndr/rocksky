@@ -4,6 +4,8 @@
 import gleam/dynamic/decode
 import gleam/int
 import gleam/javascript/promise
+import gleam/list
+import gleam/string
 import gleam/option.{None, Some}
 import rocksky_api/context.{type Context}
 import rocksky_api/node/hono
@@ -33,17 +35,18 @@ pub fn named_middleware(
   prefix: String,
 ) -> hono.Middleware {
   fn(c, next) {
+    // The first forwarded address is the client; later ones are our proxies.
     let ip =
       hono.header(c, "x-forwarded-for")
+      |> option.map(fn(h) { h |> string.split(",") |> list.first |> result_unwrap("") |> string.trim })
       |> option.or(hono.header(c, "x-real-ip"))
-      |> option.or(hono.header(c, "host"))
-      |> option.unwrap("unknown")
-    case ip {
-      "161.97.141.205" -> {
+      |> option.unwrap("internal")
+    case trusted(ip) {
+      True -> {
         use _ <- promise.map(next())
         None
       }
-      _ -> {
+      False -> {
         let key = prefix <> ":" <> ip
         use reply <- promise.await(
           redis.eval(ctx.redis, incr_with_window, [key], [
@@ -85,4 +88,17 @@ fn result_unwrap(r: Result(a, b), default: a) -> a {
     Ok(v) -> v
     Error(_) -> default
   }
+}
+
+/// Our own services and proxies: loopback, the tailnet, the Contabo host, and
+/// direct calls that carry no forwarded address at all.
+fn trusted(ip: String) -> Bool {
+  ip == "internal"
+  || ip == "::1"
+  || ip == "161.97.141.205"
+  || string.starts_with(ip, "127.")
+  || string.starts_with(ip, "100.")
+  || string.starts_with(ip, "fd7a:")
+  || string.starts_with(ip, "10.")
+  || string.starts_with(ip, "192.168.")
 }
