@@ -1,7 +1,7 @@
-import rocksky_api/db/row
 import gleam/option.{None, Some}
 import gleam/string
 import rocksky_api/context.{type Context}
+import rocksky_api/db/row
 import rocksky_api/drizzle/orm.{
   and, eq, field, now_minus_seconds, required, returning_one, select, set,
   set_expression, update, where,

@@ -5,8 +5,8 @@ import gleam/dynamic/decode
 import gleam/int
 import gleam/javascript/promise
 import gleam/list
-import gleam/string
 import gleam/option.{None, Some}
+import gleam/string
 import rocksky_api/context.{type Context}
 import rocksky_api/node/hono
 import rocksky_api/node/redis
@@ -38,7 +38,9 @@ pub fn named_middleware(
     // The first forwarded address is the client; later ones are our proxies.
     let ip =
       hono.header(c, "x-forwarded-for")
-      |> option.map(fn(h) { h |> string.split(",") |> list.first |> result_unwrap("") |> string.trim })
+      |> option.map(fn(h) {
+        h |> string.split(",") |> list.first |> result_unwrap("") |> string.trim
+      })
       |> option.or(hono.header(c, "x-real-ip"))
       |> option.unwrap("internal")
     case trusted(ip) {

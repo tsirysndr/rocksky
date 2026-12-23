@@ -50,15 +50,14 @@ pub fn open_postgres(url: String) -> Task(Store) {
       idle_in_transaction_timeout_ms: None,
     ))
   pg.watch(pool, "auth store", log.warn)
-  use _ <- task.map(
-    pg.query(pool, postgres_schema, []) |> task.attempt_result,
-  )
+  use _ <- task.map(pg.query(pool, postgres_schema, []) |> task.attempt_result)
   Postgres(pool)
 }
 
 /// Same tables and columns as `atproto.sqlite`, in their own schema, so the
 /// Kysely queries in apps/api run unchanged against either.
-const postgres_schema = "
+const postgres_schema =
+  "
 CREATE SCHEMA IF NOT EXISTS atproto_auth;
 CREATE TABLE IF NOT EXISTS atproto_auth.auth_session (key text PRIMARY KEY, session text NOT NULL, \"expiresAt\" text);
 CREATE TABLE IF NOT EXISTS atproto_auth.auth_state (key text PRIMARY KEY, state text NOT NULL);
@@ -189,7 +188,11 @@ fn rows(
 ) -> Promise(Result(List(Dynamic), Exception)) {
   case store {
     Sqlite(db) ->
-      retry_sqlite(label, fn() { sqlite.all(db, sqlite_sql, params) }, busy_delays)
+      retry_sqlite(
+        label,
+        fn() { sqlite.all(db, sqlite_sql, params) },
+        busy_delays,
+      )
     Postgres(pool) ->
       retry_postgres(label, pool, postgres_sql, params, connection_delays)
       |> promise.map(result.map(_, fn(r) { r.rows }))

@@ -1,7 +1,7 @@
-import rocksky_api/db/row
 import gleam/list
 import gleam/option.{Some}
 import rocksky_api/context.{type Context}
+import rocksky_api/db/row
 import rocksky_api/drizzle/orm.{
   all, desc, eq, field, from, limit, offset, order_by, required, select, where,
 }
