@@ -96,6 +96,45 @@ pub(crate) fn job_actor(payload: &str) -> String {
         .unwrap_or_else(|| "unknown".into())
 }
 
+// Seconds since the Unix epoch for an RFC 3339 UTC-ish timestamp; offsets are
+// ignored, which is close enough for telling live records from replays.
+fn rfc3339_seconds(value: &str) -> Option<i64> {
+    let b = value.as_bytes();
+    if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || b[10] != b'T' {
+        return None;
+    }
+    let num = |r: std::ops::Range<usize>| value.get(r)?.parse::<i64>().ok();
+    let (y, m, d) = (num(0..4)?, num(5..7)?, num(8..10)?);
+    let (hh, mm, ss) = (num(11..13)?, num(14..16)?, num(17..19)?);
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
+    Some(days * 86400 + hh * 3600 + mm * 60 + ss)
+}
+
+const LIVE_WINDOW_SECONDS: i64 = 3600;
+
+/// Live commits jump ahead of replays and imports, which carry records created
+/// long before the event: an actor's FIFO claims order by available_at first.
+fn jetstream_commit_is_live(kind: &str, payload: &str) -> bool {
+    if kind != "jetstream.commit.v1" {
+        return false;
+    }
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(payload) else {
+        return false;
+    };
+    let Some(event) = value.get("time_us").and_then(|v| v.as_i64()) else {
+        return false;
+    };
+    match value.pointer("/commit/record/createdAt").and_then(|v| v.as_str()) {
+        Some(created) => rfc3339_seconds(created)
+            .is_some_and(|created| (event / 1_000_000 - created).abs() <= LIVE_WINDOW_SECONDS),
+        None => value.pointer("/commit/operation").and_then(|v| v.as_str()) == Some("delete"),
+    }
+}
+
 fn job_collection(kind: &str, payload: &str) -> String {
     if kind != "jetstream.commit.v1" {
         return String::new();
@@ -136,7 +175,14 @@ impl Queue {
         sqlx::any::install_default_drivers();
         let options = sqlx::any::AnyConnectOptions::from_str(url)?;
         let pool = AnyPoolOptions::new()
-            .max_connections(if postgres { 10 } else { 4 })
+            .max_connections(if postgres {
+                std::env::var("SUBMISSIONS_PG_MAX_CONNECTIONS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(10)
+            } else {
+                4
+            })
             .acquire_timeout(Duration::from_secs(10))
             .after_connect(move |connection, _| {
                 Box::pin(async move {
@@ -482,6 +528,7 @@ impl Queue {
                         &event.source,
                         job_collection(kind, &event.payload),
                         job_actor(&event.payload),
+                        jetstream_commit_is_live(kind, &event.payload),
                     )
                 });
             cursors
@@ -490,11 +537,14 @@ impl Queue {
                 .or_insert(event.cursor);
         }
         let now = self.now();
-        let values = (0..jobs.len())
-            .map(|n| {
+        let values = jobs
+            .values()
+            .enumerate()
+            .map(|(n, job)| {
                 let n = 2 + n * 6;
+                let available = if job.5 { "0" } else { now };
                 format!(
-                    "(${n},$1,${},${},${},${},${},'pending',{now},{now},{now})",
+                    "(${n},$1,${},${},${},${},${},'pending',{available},{now},{now})",
                     n + 1,
                     n + 2,
                     n + 3,
@@ -516,7 +566,7 @@ impl Queue {
             // RETURNING rows are unused. Both writes share this statement's commit.
             let statement = format!("WITH captured AS ({insert} RETURNING id) {upsert}");
             let mut query = sqlx::query(&statement).bind(kind);
-            for (id, (hash, payload, source, collection, actor)) in &jobs {
+            for (id, (hash, payload, source, collection, actor, _)) in &jobs {
                 query = query
                     .bind(id)
                     .bind(hash)
@@ -532,7 +582,7 @@ impl Queue {
         } else {
             let mut tx = self.pool.begin().await?;
             let mut query = sqlx::query(&insert).bind(kind);
-            for (id, (hash, payload, source, collection, actor)) in &jobs {
+            for (id, (hash, payload, source, collection, actor, _)) in &jobs {
                 query = query
                     .bind(id)
                     .bind(hash)
