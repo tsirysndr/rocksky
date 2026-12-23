@@ -20,10 +20,11 @@ config :remote_ws, :nats_url, System.get_env("NATS_URL") || "nats://localhost:42
 
 # Postgres (mirrors apps/api env.XATA_POSTGRES_URL).
 if database_url = System.get_env("XATA_POSTGRES_URL") do
+  # Hosted Postgres requires TLS; a local or tailnet server says `sslmode=disable`.
   config :remote_ws, RemoteWs.Repo,
     url: database_url,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "10"),
-    ssl: true
+    ssl: not String.contains?(database_url, "sslmode=disable")
 end
 
 # ── OpenTelemetry ─────────────────────────────────────────────────────────────
