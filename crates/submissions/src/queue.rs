@@ -174,6 +174,13 @@ impl Queue {
         }
         sqlx::any::install_default_drivers();
         let options = sqlx::any::AnyConnectOptions::from_str(url)?;
+        // NORMAL skips the per-commit fsync under WAL: a power loss can drop the
+        // newest commits but never corrupts the file. FULL stays the default.
+        let synchronous = match std::env::var("SUBMISSIONS_SQLITE_SYNCHRONOUS").as_deref() {
+            Ok("NORMAL") => "PRAGMA synchronous = NORMAL",
+            Ok("FULL") | Err(_) => "PRAGMA synchronous = FULL",
+            Ok(other) => anyhow::bail!("SUBMISSIONS_SQLITE_SYNCHRONOUS must be FULL or NORMAL, got {other}"),
+        };
         let pool = AnyPoolOptions::new()
             .max_connections(if postgres {
                 std::env::var("SUBMISSIONS_PG_MAX_CONNECTIONS")
@@ -201,11 +208,11 @@ impl Queue {
                             .await?;
                     } else {
                         // Set on EVERY connection; synchronous and busy_timeout are
-                        // connection-local. Never acknowledge a NORMAL-mode commit.
+                        // connection-local.
                         for pragma in [
                             "PRAGMA busy_timeout = 5000",
                             "PRAGMA journal_mode = WAL",
-                            "PRAGMA synchronous = FULL",
+                            synchronous,
                             "PRAGMA foreign_keys = ON",
                         ] {
                             sqlx::query(pragma).execute(&mut *connection).await?;
