@@ -15,7 +15,14 @@ impl Service {
             cache: None,
             providers,
             deadline: Duration::from_secs(8),
-            capacity: Semaphore::new(32),
+            // Backfills share this with live scrobbling; size it for the host.
+            capacity: Semaphore::new(
+                std::env::var("MATCHING_MAX_INFLIGHT")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .filter(|n| (1..=1024).contains(n))
+                    .unwrap_or(32),
+            ),
         }
     }
 }
