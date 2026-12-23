@@ -128,7 +128,10 @@ fn jetstream_commit_is_live(kind: &str, payload: &str) -> bool {
     let Some(event) = value.get("time_us").and_then(|v| v.as_i64()) else {
         return false;
     };
-    match value.pointer("/commit/record/createdAt").and_then(|v| v.as_str()) {
+    match value
+        .pointer("/commit/record/createdAt")
+        .and_then(|v| v.as_str())
+    {
         Some(created) => rfc3339_seconds(created)
             .is_some_and(|created| (event / 1_000_000 - created).abs() <= LIVE_WINDOW_SECONDS),
         None => value.pointer("/commit/operation").and_then(|v| v.as_str()) == Some("delete"),
@@ -179,7 +182,9 @@ impl Queue {
         let synchronous = match std::env::var("SUBMISSIONS_SQLITE_SYNCHRONOUS").as_deref() {
             Ok("NORMAL") => "PRAGMA synchronous = NORMAL",
             Ok("FULL") | Err(_) => "PRAGMA synchronous = FULL",
-            Ok(other) => anyhow::bail!("SUBMISSIONS_SQLITE_SYNCHRONOUS must be FULL or NORMAL, got {other}"),
+            Ok(other) => {
+                anyhow::bail!("SUBMISSIONS_SQLITE_SYNCHRONOUS must be FULL or NORMAL, got {other}")
+            }
         };
         let pool = AnyPoolOptions::new()
             .max_connections(if postgres {
