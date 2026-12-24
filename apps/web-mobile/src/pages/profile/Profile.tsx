@@ -158,7 +158,7 @@ function UserCard({ user }: { user: Record<string, string> }) {
           className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border-none cursor-pointer shrink-0"
           style={{
             backgroundColor: isFollowing ? "var(--color-surface-2)" : "var(--color-primary)",
-            color: isFollowing ? "var(--color-text)" : "#fff",
+            color: isFollowing ? "var(--color-text)" : "var(--color-on-primary)",
           }}
         >
           {isFollowing ? <IconCheck size={13} /> : <IconPlus size={13} />}
@@ -599,7 +599,7 @@ function LibraryTab({ did }: { did: string }) {
             className="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border-none cursor-pointer"
             style={{
               backgroundColor: sub === i ? "var(--color-primary)" : "var(--color-surface-2)",
-              color: sub === i ? "#fff" : "var(--color-text-muted)",
+              color: sub === i ? "var(--color-on-primary)" : "var(--color-text-muted)",
             }}
           >
             {t}
@@ -860,7 +860,7 @@ function CirclesTab({ did, handle }: { did: string; handle: string }) {
                 className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border-none cursor-pointer shrink-0 mt-1"
                 style={{
                   backgroundColor: isFollowing ? "var(--color-surface-2)" : "var(--color-primary)",
-                  color: isFollowing ? "var(--color-text)" : "#fff",
+                  color: isFollowing ? "var(--color-text)" : "var(--color-on-primary)",
                 }}
               >
                 {isFollowing ? <IconCheck size={13} /> : <IconPlus size={13} />}
@@ -1180,7 +1180,7 @@ export default function Profile() {
         <IconCheck size={compact ? 13 : 15} /> Following
       </button>
     ) : (
-      <button onClick={onFollow} className={`flex items-center gap-1.5 rounded-full border-none cursor-pointer font-semibold ${size}`} style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}>
+      <button onClick={onFollow} className={`flex items-center gap-1.5 rounded-full border-none cursor-pointer font-semibold ${size}`} style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}>
         <IconPlus size={compact ? 13 : 15} /> Follow
       </button>
     );

@@ -62,7 +62,7 @@ const PRIMARY_BUTTON_OVERRIDES = {
   BaseButton: {
     style: ({ $disabled }: { $disabled?: boolean }) => ({
       backgroundColor: "var(--color-primary)",
-      color: "#fff",
+      color: "var(--color-on-primary)",
       opacity: $disabled ? 0.4 : 1,
       ":hover": {
         backgroundColor: "var(--color-primary)",
@@ -192,7 +192,7 @@ function TabBar({
             className="flex-1 py-[8px] px-[12px] border-none cursor-pointer rounded-full text-xs font-semibold"
             style={{
               backgroundColor: isActive ? "var(--color-primary)" : "transparent",
-              color: isActive ? "#fff" : "var(--color-text)",
+              color: isActive ? "var(--color-on-primary)" : "var(--color-text)",
             }}
           >
             {PROVIDER_LABEL[p]}

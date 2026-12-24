@@ -68,7 +68,7 @@ export default function SignIn() {
           type="submit"
           disabled={disabled}
           className="w-full py-3 rounded-xl font-semibold text-sm border-none cursor-pointer mb-5"
-          style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
+          style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
         >
           Sign In
         </button>
