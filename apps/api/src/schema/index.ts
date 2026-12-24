@@ -40,6 +40,7 @@ import userArtists from "./user-artists";
 import userPlaylists from "./user-playlists";
 import userTracks from "./user-tracks";
 import userStorageProviders from "./user-storage-providers";
+import userThemeSettings from "./user-theme-settings";
 import userUploads from "./user-uploads";
 import uploadQueueState from "./upload-queue-state";
 import users from "./users";
@@ -67,6 +68,7 @@ export default {
   userArtists,
   userTracks,
   userStorageProviders,
+  userThemeSettings,
   userUploads,
   uploadQueueState,
   albumTracks,

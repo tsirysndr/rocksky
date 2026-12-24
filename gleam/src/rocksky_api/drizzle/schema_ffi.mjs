@@ -990,22 +990,33 @@ var userStorageProviders = pgTable43("user_storage_providers", {
 }, (t) => [index26("user_storage_providers_user_id_idx").on(t.userId)]);
 var user_storage_providers_default = userStorageProviders;
 
+// ../apps/api/src/schema/user-theme-settings.ts
+import { jsonb as jsonb3, pgTable as pgTable44, text as text44, timestamp as timestamp44 } from "drizzle-orm/pg-core";
+var userThemeSettings = pgTable44("user_theme_settings", {
+  userId: text44("user_id").primaryKey().references(() => users_default.id, { onDelete: "cascade" }),
+  currentTheme: text44("current_theme"),
+  themes: jsonb3("themes").$type().notNull().default([]),
+  createdAt: timestamp44("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp44("updated_at", { withTimezone: true }).defaultNow().notNull()
+});
+var user_theme_settings_default = userThemeSettings;
+
 // ../apps/api/src/schema/user-uploads.ts
 import { sql as sql44 } from "drizzle-orm";
-import { index as index27, integer as integer31, pgTable as pgTable44, text as text44, timestamp as timestamp44 } from "drizzle-orm/pg-core";
-var userUploads = pgTable44("user_uploads", {
-  id: text44("xata_id").primaryKey().default(sql44`xata_id()`),
-  userId: text44("user_id").notNull().references(() => users_default.id),
-  trackId: text44("track_id").notNull().references(() => tracks_default.id),
-  r2Key: text44("r2_key").notNull(),
-  mimeType: text44("mime_type").notNull(),
+import { index as index27, integer as integer31, pgTable as pgTable45, text as text45, timestamp as timestamp45 } from "drizzle-orm/pg-core";
+var userUploads = pgTable45("user_uploads", {
+  id: text45("xata_id").primaryKey().default(sql44`xata_id()`),
+  userId: text45("user_id").notNull().references(() => users_default.id),
+  trackId: text45("track_id").notNull().references(() => tracks_default.id),
+  r2Key: text45("r2_key").notNull(),
+  mimeType: text45("mime_type").notNull(),
   fileSize: integer31("file_size").notNull(),
-  originalFilename: text44("original_filename").notNull(),
+  originalFilename: text45("original_filename").notNull(),
   sampleRate: integer31("sample_rate"),
-  storageProviderId: text44("storage_provider_id").references(() => user_storage_providers_default.id),
-  uploadedAt: timestamp44("uploaded_at").defaultNow().notNull(),
-  createdAt: timestamp44("xata_createdat").defaultNow().notNull(),
-  updatedAt: timestamp44("xata_updatedat").defaultNow().notNull(),
+  storageProviderId: text45("storage_provider_id").references(() => user_storage_providers_default.id),
+  uploadedAt: timestamp45("uploaded_at").defaultNow().notNull(),
+  createdAt: timestamp45("xata_createdat").defaultNow().notNull(),
+  updatedAt: timestamp45("xata_updatedat").defaultNow().notNull(),
   xataVersion: integer31("xata_version")
 }, (t) => [
   index27("user_uploads_user_id_idx").on(t.userId),
@@ -1016,30 +1027,30 @@ var user_uploads_default = userUploads;
 
 // ../apps/api/src/schema/upload-queue-state.ts
 import { sql as sql45 } from "drizzle-orm";
-import { integer as integer32, pgTable as pgTable45, text as text45, timestamp as timestamp45 } from "drizzle-orm/pg-core";
-var uploadQueueState = pgTable45("upload_queue_state", {
-  id: text45("xata_id").primaryKey().default(sql45`xata_id()`),
-  userId: text45("user_id").notNull().unique().references(() => users_default.id),
-  uploadIds: text45("upload_ids").notNull().default("[]"),
+import { integer as integer32, pgTable as pgTable46, text as text46, timestamp as timestamp46 } from "drizzle-orm/pg-core";
+var uploadQueueState = pgTable46("upload_queue_state", {
+  id: text46("xata_id").primaryKey().default(sql45`xata_id()`),
+  userId: text46("user_id").notNull().unique().references(() => users_default.id),
+  uploadIds: text46("upload_ids").notNull().default("[]"),
   currentIndex: integer32("current_index").notNull().default(0),
-  createdAt: timestamp45("xata_createdat").defaultNow().notNull(),
-  updatedAt: timestamp45("xata_updatedat").defaultNow().notNull(),
+  createdAt: timestamp46("xata_createdat").defaultNow().notNull(),
+  updatedAt: timestamp46("xata_updatedat").defaultNow().notNull(),
   xataVersion: integer32("xata_version")
 });
 var upload_queue_state_default = uploadQueueState;
 
 // ../apps/api/src/schema/webscrobblers.ts
 import { sql as sql46 } from "drizzle-orm";
-import { boolean as boolean6, pgTable as pgTable46, text as text46, timestamp as timestamp46 } from "drizzle-orm/pg-core";
-var webscrobblers = pgTable46("webscrobblers", {
-  id: text46("xata_id").primaryKey().default(sql46`xata_id()`),
-  name: text46("name").notNull(),
-  uuid: text46("uuid").notNull(),
-  description: text46("description"),
+import { boolean as boolean6, pgTable as pgTable47, text as text47, timestamp as timestamp47 } from "drizzle-orm/pg-core";
+var webscrobblers = pgTable47("webscrobblers", {
+  id: text47("xata_id").primaryKey().default(sql46`xata_id()`),
+  name: text47("name").notNull(),
+  uuid: text47("uuid").notNull(),
+  description: text47("description"),
   enabled: boolean6("enabled").default(true).notNull(),
-  userId: text46("user_id").notNull().references(() => users_default.id),
-  createdAt: timestamp46("xata_createdat").defaultNow().notNull(),
-  updatedAt: timestamp46("xata_updatedat").defaultNow().notNull()
+  userId: text47("user_id").notNull().references(() => users_default.id),
+  createdAt: timestamp47("xata_createdat").defaultNow().notNull(),
+  updatedAt: timestamp47("xata_updatedat").defaultNow().notNull()
 });
 var webscrobblers_default = webscrobblers;
 
@@ -1066,6 +1077,7 @@ var schema_default = {
   userArtists: user_artists_default,
   userTracks: user_tracks_default,
   userStorageProviders: user_storage_providers_default,
+  userThemeSettings: user_theme_settings_default,
   userUploads: user_uploads_default,
   uploadQueueState: upload_queue_state_default,
   albumTracks: album_tracks_default,

@@ -420,6 +420,13 @@
       "when": 1792314855472,
       "tag": "0055_notification_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798119718072,
+      "tag": "0056_user_theme_settings",
+      "breakpoints": true
     }
   ]
 }

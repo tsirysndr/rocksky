@@ -4121,6 +4121,57 @@
   ]
  },
  {
+  "file": "user-theme-settings",
+  "table": "user_theme_settings",
+  "columns": [
+   {
+    "prop": "userId",
+    "name": "user_id",
+    "dataType": "string",
+    "columnType": "PgText",
+    "notNull": true,
+    "hasDefault": false,
+    "isArray": false
+   },
+   {
+    "prop": "currentTheme",
+    "name": "current_theme",
+    "dataType": "string",
+    "columnType": "PgText",
+    "notNull": false,
+    "hasDefault": false,
+    "isArray": false
+   },
+   {
+    "prop": "themes",
+    "name": "themes",
+    "dataType": "json",
+    "columnType": "PgJsonb",
+    "notNull": true,
+    "hasDefault": true,
+    "isArray": false
+   },
+   {
+    "prop": "createdAt",
+    "name": "created_at",
+    "dataType": "date",
+    "columnType": "PgTimestamp",
+    "notNull": true,
+    "hasDefault": true,
+    "isArray": false
+   },
+   {
+    "prop": "updatedAt",
+    "name": "updated_at",
+    "dataType": "date",
+    "columnType": "PgTimestamp",
+    "notNull": true,
+    "hasDefault": true,
+    "isArray": false
+   }
+  ]
+ },
+ {
   "file": "user-tracks",
   "table": "user_tracks",
   "columns": [
