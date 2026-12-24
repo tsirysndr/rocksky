@@ -60,6 +60,8 @@ import listEqualizerPresets from "./app/rocksky/equalizer/listPresets";
 import putEqualizerPreset from "./app/rocksky/equalizer/putPreset";
 import getAudioSettings from "./app/rocksky/rockbox/getAudioSettings";
 import putAudioSettings from "./app/rocksky/rockbox/putAudioSettings";
+import getThemeSettings from "./app/rocksky/theme/getThemeSettings";
+import putThemeSettings from "./app/rocksky/theme/putThemeSettings";
 import addItemsToQueue from "./app/rocksky/player/addItemsToQueue";
 import getCurrentlyPlaying from "./app/rocksky/player/getCurrentlyPlaying";
 import getPlaybackQueue from "./app/rocksky/player/getPlaybackQueue";
@@ -211,6 +213,8 @@ export default function (server: Server, ctx: Context) {
   updateSeen(server, ctx);
   getAudioSettings(server, ctx);
   putAudioSettings(server, ctx);
+  getThemeSettings(server, ctx);
+  putThemeSettings(server, ctx);
   listEqualizerPresets(server, ctx);
   putEqualizerPreset(server, ctx);
   deleteEqualizerPreset(server, ctx);

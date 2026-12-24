@@ -30,6 +30,7 @@ export const SCOPES = [
   "repo:fm.teal.alpha.actor.status",
   "repo:app.rocksky.actor.status",
   "repo:app.rocksky.rockbox.audio.settings",
+  "repo:app.rocksky.theme.settings",
   "repo:app.rocksky.equalizer",
   "repo:community.lexicon.calendar.rsvp",
 ];

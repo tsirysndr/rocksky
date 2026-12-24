@@ -104,6 +104,8 @@ import rocksky_api/xrpc/app/rocksky/song/get_song
 import rocksky_api/xrpc/app/rocksky/rockbox/get_audio_settings
 
 import rocksky_api/xrpc/app/rocksky/rockbox/put_audio_settings
+import rocksky_api/xrpc/app/rocksky/theme/get_theme_settings
+import rocksky_api/xrpc/app/rocksky/theme/put_theme_settings
 
 import rocksky_api/xrpc/app/rocksky/equalizer/delete_preset
 
@@ -154,6 +156,8 @@ pub fn register(server: Server, ctx: Context) -> Server {
   get_song.register(server, ctx)
   get_audio_settings.register(server, ctx)
   put_audio_settings.register(server, ctx)
+  get_theme_settings.register(server, ctx)
+  put_theme_settings.register(server, ctx)
   delete_preset.register(server, ctx)
   put_preset.register(server, ctx)
   list_presets.register(server, ctx)
