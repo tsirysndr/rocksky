@@ -3910,96 +3910,6 @@ pub fn encode_artist_view_detailed(value: ArtistViewDetailed) -> json.Json {
   )
 }
 
-pub type AudioSettingsRecord {
-  AudioSettingsRecord(
-    crossfade: Option(RockboxCrossfadeSettings),
-    equalizer: Option(RockboxEqualizerSettings),
-    replay_gain: Option(RockboxReplayGainSettings),
-    tone: Option(RockboxToneSettings),
-    created_at: String,
-    updated_at: Option(String),
-  )
-}
-
-/// Construct with required fields; optional fields default to None.
-pub fn new_audio_settings_record(created_at: String) -> AudioSettingsRecord {
-  AudioSettingsRecord(
-    crossfade: None,
-    equalizer: None,
-    replay_gain: None,
-    tone: None,
-    created_at: created_at,
-    updated_at: None,
-  )
-}
-
-pub fn audio_settings_record_decoder() -> decode.Decoder(AudioSettingsRecord) {
-  use <- decode.recursive
-  use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
-  use crossfade <- decode.optional_field(
-    "crossfade",
-    None,
-    decode.optional(rockbox_crossfade_settings_decoder()),
-  )
-  use equalizer <- decode.optional_field(
-    "equalizer",
-    None,
-    decode.optional(rockbox_equalizer_settings_decoder()),
-  )
-  use replay_gain <- decode.optional_field(
-    "replayGain",
-    None,
-    decode.optional(rockbox_replay_gain_settings_decoder()),
-  )
-  use tone <- decode.optional_field(
-    "tone",
-    None,
-    decode.optional(rockbox_tone_settings_decoder()),
-  )
-  use created_at <- decode.field("createdAt", decode.string)
-  use updated_at <- decode.optional_field(
-    "updatedAt",
-    None,
-    decode.optional(decode.string),
-  )
-  decode.success(AudioSettingsRecord(
-    crossfade: crossfade,
-    equalizer: equalizer,
-    replay_gain: replay_gain,
-    tone: tone,
-    created_at: created_at,
-    updated_at: updated_at,
-  ))
-}
-
-pub fn encode_audio_settings_record(value: AudioSettingsRecord) -> json.Json {
-  json.object(
-    list.flatten([
-      case value.crossfade {
-        Some(v) -> [#("crossfade", encode_rockbox_crossfade_settings(v))]
-        None -> []
-      },
-      case value.equalizer {
-        Some(v) -> [#("equalizer", encode_rockbox_equalizer_settings(v))]
-        None -> []
-      },
-      case value.replay_gain {
-        Some(v) -> [#("replayGain", encode_rockbox_replay_gain_settings(v))]
-        None -> []
-      },
-      case value.tone {
-        Some(v) -> [#("tone", encode_rockbox_tone_settings(v))]
-        None -> []
-      },
-      [#("createdAt", json.string(value.created_at))],
-      case value.updated_at {
-        Some(v) -> [#("updatedAt", json.string(v))]
-        None -> []
-      },
-    ]),
-  )
-}
-
 pub type ChartsDecadeViewBasic {
   ChartsDecadeViewBasic(
     decade: Option(Int),
@@ -22179,6 +22089,96 @@ pub fn encode_scrobble_view_detailed(value: ScrobbleViewDetailed) -> json.Json {
   )
 }
 
+pub type SettingsRecord {
+  SettingsRecord(
+    crossfade: Option(RockboxCrossfadeSettings),
+    equalizer: Option(RockboxEqualizerSettings),
+    replay_gain: Option(RockboxReplayGainSettings),
+    tone: Option(RockboxToneSettings),
+    created_at: String,
+    updated_at: Option(String),
+  )
+}
+
+/// Construct with required fields; optional fields default to None.
+pub fn new_settings_record(created_at: String) -> SettingsRecord {
+  SettingsRecord(
+    crossfade: None,
+    equalizer: None,
+    replay_gain: None,
+    tone: None,
+    created_at: created_at,
+    updated_at: None,
+  )
+}
+
+pub fn settings_record_decoder() -> decode.Decoder(SettingsRecord) {
+  use <- decode.recursive
+  use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
+  use crossfade <- decode.optional_field(
+    "crossfade",
+    None,
+    decode.optional(rockbox_crossfade_settings_decoder()),
+  )
+  use equalizer <- decode.optional_field(
+    "equalizer",
+    None,
+    decode.optional(rockbox_equalizer_settings_decoder()),
+  )
+  use replay_gain <- decode.optional_field(
+    "replayGain",
+    None,
+    decode.optional(rockbox_replay_gain_settings_decoder()),
+  )
+  use tone <- decode.optional_field(
+    "tone",
+    None,
+    decode.optional(rockbox_tone_settings_decoder()),
+  )
+  use created_at <- decode.field("createdAt", decode.string)
+  use updated_at <- decode.optional_field(
+    "updatedAt",
+    None,
+    decode.optional(decode.string),
+  )
+  decode.success(SettingsRecord(
+    crossfade: crossfade,
+    equalizer: equalizer,
+    replay_gain: replay_gain,
+    tone: tone,
+    created_at: created_at,
+    updated_at: updated_at,
+  ))
+}
+
+pub fn encode_settings_record(value: SettingsRecord) -> json.Json {
+  json.object(
+    list.flatten([
+      case value.crossfade {
+        Some(v) -> [#("crossfade", encode_rockbox_crossfade_settings(v))]
+        None -> []
+      },
+      case value.equalizer {
+        Some(v) -> [#("equalizer", encode_rockbox_equalizer_settings(v))]
+        None -> []
+      },
+      case value.replay_gain {
+        Some(v) -> [#("replayGain", encode_rockbox_replay_gain_settings(v))]
+        None -> []
+      },
+      case value.tone {
+        Some(v) -> [#("tone", encode_rockbox_tone_settings(v))]
+        None -> []
+      },
+      [#("createdAt", json.string(value.created_at))],
+      case value.updated_at {
+        Some(v) -> [#("updatedAt", json.string(v))]
+        None -> []
+      },
+    ]),
+  )
+}
+
 pub type ShoutAuthor {
   ShoutAuthor(
     id: Option(String),
@@ -25874,76 +25874,6 @@ pub fn encode_theme_custom_theme(value: ThemeCustomTheme) -> json.Json {
           json.array(value.variables, fn(item) { encode_theme_variable(item) }),
         ),
       ],
-    ]),
-  )
-}
-
-pub type ThemeSettingsRecord {
-  ThemeSettingsRecord(
-    current_theme: Option(String),
-    themes: List(ThemeCustomTheme),
-    created_at: String,
-    updated_at: Option(String),
-  )
-}
-
-/// Construct with required fields; optional fields default to None.
-pub fn new_theme_settings_record(
-  themes: List(ThemeCustomTheme),
-  created_at: String,
-) -> ThemeSettingsRecord {
-  ThemeSettingsRecord(
-    current_theme: None,
-    themes: themes,
-    created_at: created_at,
-    updated_at: None,
-  )
-}
-
-pub fn theme_settings_record_decoder() -> decode.Decoder(ThemeSettingsRecord) {
-  use <- decode.recursive
-  use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
-  use current_theme <- decode.optional_field(
-    "currentTheme",
-    None,
-    decode.optional(decode.string),
-  )
-  use themes <- decode.field(
-    "themes",
-    decode.list(theme_custom_theme_decoder()),
-  )
-  use created_at <- decode.field("createdAt", decode.string)
-  use updated_at <- decode.optional_field(
-    "updatedAt",
-    None,
-    decode.optional(decode.string),
-  )
-  decode.success(ThemeSettingsRecord(
-    current_theme: current_theme,
-    themes: themes,
-    created_at: created_at,
-    updated_at: updated_at,
-  ))
-}
-
-pub fn encode_theme_settings_record(value: ThemeSettingsRecord) -> json.Json {
-  json.object(
-    list.flatten([
-      case value.current_theme {
-        Some(v) -> [#("currentTheme", json.string(v))]
-        None -> []
-      },
-      [
-        #(
-          "themes",
-          json.array(value.themes, fn(item) { encode_theme_custom_theme(item) }),
-        ),
-      ],
-      [#("createdAt", json.string(value.created_at))],
-      case value.updated_at {
-        Some(v) -> [#("updatedAt", json.string(v))]
-        None -> []
-      },
     ]),
   )
 }

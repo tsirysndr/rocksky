@@ -12409,47 +12409,6 @@ export const schemaDict = {
       },
     },
   },
-  AppRockskyThemeSettings: {
-    lexicon: 1,
-    id: "app.rocksky.theme.settings",
-    defs: {
-      main: {
-        type: "record",
-        description:
-          "A user's appearance settings: the theme in use and the themes they wrote. One record per user (rkey: self).",
-        key: "literal:self",
-        record: {
-          type: "object",
-          required: ["themes", "createdAt"],
-          properties: {
-            currentTheme: {
-              type: "string",
-              description:
-                "Identifier of the theme in use: a built-in preset id or one of `themes`.",
-              maxLength: 64,
-            },
-            themes: {
-              type: "array",
-              items: {
-                type: "ref",
-                ref: "lex:app.rocksky.theme.defs#customTheme",
-              },
-            },
-            createdAt: {
-              type: "string",
-              description: "When this settings record was first created.",
-              format: "datetime",
-            },
-            updatedAt: {
-              type: "string",
-              description: "When this settings record was last updated.",
-              format: "datetime",
-            },
-          },
-        },
-      },
-    },
-  },
   FmTealAlphaActorDefs: {
     lexicon: 1,
     id: "fm.teal.alpha.actor.defs",
@@ -13558,7 +13517,6 @@ export const ids = {
   AppRockskyThemeDefs: "app.rocksky.theme.defs",
   AppRockskyThemeGetThemeSettings: "app.rocksky.theme.getThemeSettings",
   AppRockskyThemePutThemeSettings: "app.rocksky.theme.putThemeSettings",
-  AppRockskyThemeSettings: "app.rocksky.theme.settings",
   FmTealAlphaActorDefs: "fm.teal.alpha.actor.defs",
   FmTealAlphaActorGetProfile: "fm.teal.alpha.actor.getProfile",
   FmTealAlphaActorGetProfiles: "fm.teal.alpha.actor.getProfiles",

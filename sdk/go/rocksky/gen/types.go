@@ -569,21 +569,6 @@ type ArtistViewDetailed struct {
 	XataVersion int `json:"xataVersion,omitempty"`
 }
 
-type AudioSettingsRecord struct {
-	// Crossfade settings
-	Crossfade *RockboxCrossfadeSettings `json:"crossfade,omitempty"`
-	// Equalizer settings
-	Equalizer *RockboxEqualizerSettings `json:"equalizer,omitempty"`
-	// Replay gain settings
-	ReplayGain *RockboxReplayGainSettings `json:"replayGain,omitempty"`
-	// Tone control settings (bass, treble, balance, channels)
-	Tone *RockboxToneSettings `json:"tone,omitempty"`
-	// When this settings record was first created.
-	CreatedAt string `json:"createdAt,omitempty"`
-	// When this settings record was last updated.
-	UpdatedAt string `json:"updatedAt,omitempty"`
-}
-
 type ChartsDecadeViewBasic struct {
 	// The first year of the decade, e.g. 1990.
 	Decade int `json:"decade,omitempty"`
@@ -3211,6 +3196,21 @@ type ScrobbleViewDetailed struct {
 	MBID string `json:"mbid,omitempty"`
 }
 
+type SettingsRecord struct {
+	// Crossfade settings
+	Crossfade *RockboxCrossfadeSettings `json:"crossfade,omitempty"`
+	// Equalizer settings
+	Equalizer *RockboxEqualizerSettings `json:"equalizer,omitempty"`
+	// Replay gain settings
+	ReplayGain *RockboxReplayGainSettings `json:"replayGain,omitempty"`
+	// Tone control settings (bass, treble, balance, channels)
+	Tone *RockboxToneSettings `json:"tone,omitempty"`
+	// When this settings record was first created.
+	CreatedAt string `json:"createdAt,omitempty"`
+	// When this settings record was last updated.
+	UpdatedAt string `json:"updatedAt,omitempty"`
+}
+
 type ShoutAuthor struct {
 	// The unique identifier of the author.
 	ID string `json:"id,omitempty"`
@@ -3777,16 +3777,6 @@ type ThemeCustomTheme struct {
 	// Whether the theme is dark or light, derived from its background.
 	Base string `json:"base,omitempty"`
 	Variables []ThemeVariable `json:"variables,omitempty"`
-}
-
-type ThemeSettingsRecord struct {
-	// Identifier of the theme in use: a built-in preset id or one of `themes`.
-	CurrentTheme string `json:"currentTheme,omitempty"`
-	Themes []ThemeCustomTheme `json:"themes,omitempty"`
-	// When this settings record was first created.
-	CreatedAt string `json:"createdAt,omitempty"`
-	// When this settings record was last updated.
-	UpdatedAt string `json:"updatedAt,omitempty"`
 }
 
 type ThemeSettingsView struct {

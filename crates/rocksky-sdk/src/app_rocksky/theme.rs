@@ -8,7 +8,6 @@
 //! Generated bindings for the `app.rocksky.theme` Lexicon namespace/module.
 pub mod get_theme_settings;
 pub mod put_theme_settings;
-pub mod settings;
 
 #[allow(unused_imports)]
 use alloc::collections::BTreeMap;

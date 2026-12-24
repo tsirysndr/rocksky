@@ -569,21 +569,6 @@ export interface ArtistViewDetailed {
   xataVersion?: number;
 }
 
-export interface AudioSettingsRecord {
-  /** Crossfade settings */
-  crossfade?: RockboxCrossfadeSettings;
-  /** Equalizer settings */
-  equalizer?: RockboxEqualizerSettings;
-  /** Replay gain settings */
-  replayGain?: RockboxReplayGainSettings;
-  /** Tone control settings (bass, treble, balance, channels) */
-  tone?: RockboxToneSettings;
-  /** When this settings record was first created. */
-  createdAt: DateTime;
-  /** When this settings record was last updated. */
-  updatedAt?: DateTime;
-}
-
 export interface ChartsDecadeViewBasic {
   /** The first year of the decade, e.g. 1990. */
   decade?: number;
@@ -3226,6 +3211,21 @@ export interface ScrobbleViewDetailed {
   mbid?: string;
 }
 
+export interface SettingsRecord {
+  /** Crossfade settings */
+  crossfade?: RockboxCrossfadeSettings;
+  /** Equalizer settings */
+  equalizer?: RockboxEqualizerSettings;
+  /** Replay gain settings */
+  replayGain?: RockboxReplayGainSettings;
+  /** Tone control settings (bass, treble, balance, channels) */
+  tone?: RockboxToneSettings;
+  /** When this settings record was first created. */
+  createdAt: DateTime;
+  /** When this settings record was last updated. */
+  updatedAt?: DateTime;
+}
+
 export interface ShoutAuthor {
   /** The unique identifier of the author. */
   id?: string;
@@ -3793,16 +3793,6 @@ export interface ThemeCustomTheme {
   /** Whether the theme is dark or light, derived from its background. */
   base: string;
   variables: ThemeVariable[];
-}
-
-export interface ThemeSettingsRecord {
-  /** Identifier of the theme in use: a built-in preset id or one of `themes`. */
-  currentTheme?: string;
-  themes: ThemeCustomTheme[];
-  /** When this settings record was first created. */
-  createdAt: DateTime;
-  /** When this settings record was last updated. */
-  updatedAt?: DateTime;
 }
 
 export interface ThemeSettingsView {
