@@ -10,7 +10,7 @@ nine portable Dagger CI modules are ported, along with the host release helpers.
 | `main` | `checks`, `build` |
 | `go` | `sdk`, `deezer`, `musicbrainz` |
 | `typescript` | `sdk`, `cli`, `apiContracts` |
-| `rust` | `sdk`, `tracklist`, `matching`, `submissions`, `riff`, `productionBinaries`, `rockskyd`, `mcpRelease`, `playerdRelease`, `bindingsRelease` |
+| `rust` | `sdk`, `tracklist`, `matching`, `uploads`, `submissions`, `riff`, `productionBinaries`, `rockskyd`, `mcpRelease`, `playerdRelease`, `bindingsRelease` |
 | `elixir` | `remoteWs` |
 | `ops` | `publishPostgres`, `uploadRelease`, `ensureRelease`, `packageRelease`, `desktopRelease`, `deploy`, `nixBuild` |
 | `artifacts` | `archive`, `binary`, `checksums` |

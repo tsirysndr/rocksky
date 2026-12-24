@@ -1,5 +1,5 @@
 // Generated from schema/host.json. Guest import signatures.
-declare module "main" { export function sdk(): I32; export function tracklist(): I32; export function matching(): I32; export function submissions(): I32; export function riff(): I32; export function productionBinaries(): I32; export function rockskyd(): I32; export function mcpRelease(): I32; export function playerdRelease(): I32; export function bindingsRelease(): I32; }
+declare module "main" { export function sdk(): I32; export function tracklist(): I32; export function matching(): I32; export function uploads(): I32; export function submissions(): I32; export function riff(): I32; export function productionBinaries(): I32; export function rockskyd(): I32; export function mcpRelease(): I32; export function playerdRelease(): I32; export function bindingsRelease(): I32; }
 declare module "extism:host" { interface user {
   add_secretmanager(value: I64): I64;
   as_service(value: I64): I64;
