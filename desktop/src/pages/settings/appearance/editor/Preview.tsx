@@ -82,7 +82,7 @@ const Avatar = styled.span<{ $src?: string }>`
   background: var(--color-avatar-background);
   ${({ $src }) =>
     $src ? `background-image: url("${$src}"); background-size: cover;` : ""}
-  color: var(--color-on-primary);
+  color: var(--color-on-avatar);
   font-size: 0.75rem;
   font-family: RockfordSansMedium;
   flex-shrink: 0;

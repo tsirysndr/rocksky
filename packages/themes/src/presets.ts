@@ -91,6 +91,7 @@ function derive(base: ThemeBase, p: Palette): TokenValues {
     "--color-bar": `color-mix(in srgb, ${p.primary} ${dark ? 55 : 10}%, transparent)`,
     "--color-genre": p.accent,
     "--color-avatar-background": p.purple,
+    "--color-on-avatar": contrastText(p.purple),
     "--color-success": p.success,
     "--color-danger": p.danger,
     "--color-warning": p.warning,
@@ -147,6 +148,7 @@ const rockskyDark = theme(
     "--color-toggle-track": "#341b5c",
     "--color-skeleton-foreground": "#2b1a4c",
     "--color-avatar-background": "#8d2dffed",
+    "--color-on-avatar": "#ffffff",
     "--detail-header-text-muted": "#f1e9f5",
   },
 );
@@ -182,6 +184,7 @@ const rockskyLight = theme(
     "--color-toggle-track": "#c7b2e9",
     "--color-skeleton-foreground": "#ecebeb",
     "--color-avatar-background": "#8d2dffed",
+    "--color-on-avatar": "#ffffff",
     "--detail-header-text-muted": "#243245",
     "--detail-header-text-shadow": "0 1px 2px #ffffffb3",
   },

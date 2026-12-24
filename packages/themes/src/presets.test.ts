@@ -38,3 +38,16 @@ describe("preset contrast", () => {
     expect(light.colors["--color-on-primary"]).toBe("#ffffff");
   });
 });
+
+describe("avatar placeholder", () => {
+  it("gives every preset an icon colour that reads on the avatar background", () => {
+    for (const theme of PRESETS) {
+      const ratio = contrast(
+        theme.colors["--color-avatar-background"],
+        theme.colors["--color-on-avatar"],
+      );
+      if (ratio === null) continue;
+      expect(ratio, theme.name).toBeGreaterThanOrEqual(3);
+    }
+  });
+});

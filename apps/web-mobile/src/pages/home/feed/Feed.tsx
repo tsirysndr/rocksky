@@ -146,7 +146,7 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
           <Avatar src={userAvatar} name={userDisplayName} size="14px" />
         ) : (
           <div className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--color-avatar-background)" }}>
-            <IconUser size={7} color="var(--color-on-primary)" />
+            <IconUser size={7} color="var(--color-on-avatar)" />
           </div>
         )}
         <Link to={`/profile/${user}`} className="text-[10px] no-underline truncate" style={{ color: "var(--color-primary)" }}>

@@ -36,7 +36,7 @@ export default function UserAvatar({
         overflow: "hidden",
         borderRadius: "50%",
         backgroundColor: "var(--color-avatar-background, #8d2dff)",
-        color: "var(--color-on-primary)",
+        color: "var(--color-on-avatar)",
         verticalAlign: "middle",
         ...style,
       }}

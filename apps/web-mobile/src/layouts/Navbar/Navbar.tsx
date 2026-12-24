@@ -65,7 +65,7 @@ function Navbar() {
                 className="w-8 h-8 rounded-full flex items-center justify-center"
                 style={{ backgroundColor: "var(--color-avatar-background)" }}
               >
-                <IconUser size={16} color="var(--color-on-primary)" />
+                <IconUser size={16} color="var(--color-on-avatar)" />
               </div>
             )}
           </button>
@@ -108,7 +108,7 @@ function Navbar() {
                   className="w-14 h-14 rounded-full flex items-center justify-center"
                   style={{ backgroundColor: "var(--color-avatar-background)" }}
                 >
-                  <IconUser size={28} color="var(--color-on-primary)" />
+                  <IconUser size={28} color="var(--color-on-avatar)" />
                 </div>
               )}
               <div className="min-w-0">

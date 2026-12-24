@@ -140,7 +140,7 @@ function UserCard({ user }: { user: Record<string, string> }) {
           <Avatar src={user.avatar} name={user.displayName} size="48px" />
         ) : (
           <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--color-avatar-background)" }}>
-            <IconUser size={22} color="#fff" />
+            <IconUser size={22} color="var(--color-on-avatar)" />
           </div>
         )}
       </Link>
@@ -825,7 +825,7 @@ function CirclesTab({ did, handle }: { did: string; handle: string }) {
                 <Avatar src={n.avatar as string} name={n.displayName as string} size="48px" />
               ) : (
                 <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--color-avatar-background)" }}>
-                  <IconUser size={22} color="#fff" />
+                  <IconUser size={22} color="var(--color-on-avatar)" />
                 </div>
               )}
             </Link>
@@ -1197,7 +1197,7 @@ export default function Profile() {
               <Avatar src={profile.avatar} name={profile.displayName} size="32px" />
             ) : (
               <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--color-avatar-background)" }}>
-                <IconUser size={16} color="#fff" />
+                <IconUser size={16} color="var(--color-on-avatar)" />
               </div>
             )}
             <MiniName>
@@ -1220,7 +1220,7 @@ export default function Profile() {
                   <Avatar src={profile.avatar} name={profile.displayName} size="80px" />
                 ) : (
                   <div className="w-20 h-20 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--color-avatar-background)" }}>
-                    <IconUser size={40} color="#fff" />
+                    <IconUser size={40} color="var(--color-on-avatar)" />
                   </div>
                 )}
                 <div className="flex-1 min-w-0">

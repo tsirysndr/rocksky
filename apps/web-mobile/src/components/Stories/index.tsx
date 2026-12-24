@@ -39,7 +39,7 @@ function StoryAvatar({ item, onClick }: { item: Story; onClick: () => void }) {
             className="w-full h-full rounded-full flex items-center justify-center"
             style={{ backgroundColor: "var(--color-avatar-background)" }}
           >
-            <IconUser size={28} color="var(--color-on-primary)" />
+            <IconUser size={28} color="var(--color-on-avatar)" />
           </div>
         )}
       </div>

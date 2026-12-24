@@ -2,7 +2,7 @@
 // They are full `Theme` objects, so everything that works with a preset works
 // with them unchanged.
 
-import { PRESETS, findPreset, type Theme } from "./presets";
+import { PRESETS, contrastText, findPreset, type Theme } from "./presets";
 import { TOKENS, type TokenValues } from "./tokens";
 
 const CUSTOM_KEY = "customThemes";
@@ -40,6 +40,11 @@ export function completeTheme(theme: Theme): Theme {
   const colors = {} as TokenValues;
   for (const token of TOKENS) {
     colors[token] = theme.colors[token] ?? fallback.colors[token];
+  }
+  // Themes saved before this token existed get an icon colour that reads on
+  // their own avatar background rather than the stock theme's.
+  if (!theme.colors["--color-on-avatar"]) {
+    colors["--color-on-avatar"] = contrastText(colors["--color-avatar-background"]);
   }
   return { ...theme, colors };
 }

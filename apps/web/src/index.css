@@ -125,6 +125,7 @@ body {
   --color-skeleton-foreground: #ecebeb;
   --color-genre: #3f03fb;
   --color-avatar-background: #8d2dffed;
+  --color-on-avatar: #ffffff;
   --color-on-primary: #ffffff;
   --color-success: #4caf50;
   --color-danger: #ee5555;
@@ -156,6 +157,7 @@ body {
   --color-skeleton-foreground: #2b1a4c;
   --color-genre: #00f1f3;
   --color-avatar-background: #8d2dffed;
+  --color-on-avatar: #ffffff;
   --color-on-primary: #ffffff;
   --color-success: #4caf50;
   --color-danger: #ee5555;
