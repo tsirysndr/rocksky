@@ -15,7 +15,7 @@ const Badge = styled.div`
   padding: 6px 14px;
   border-radius: 999px;
   background: rgba(255, 40, 118, 0.12);
-  color: #ff2876;
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.3px;

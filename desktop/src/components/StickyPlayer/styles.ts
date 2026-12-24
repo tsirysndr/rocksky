@@ -16,7 +16,7 @@ export const PlayButton = styled.button`
 
   /* Same glass circle as the fullscreen player's embedded bar. */
   .dark & {
-    background-color: rgba(255, 255, 255, 0.15);
+    background-color: color-mix(in srgb, var(--color-text) 15%, transparent);
   }
 `;
 
@@ -126,12 +126,12 @@ export const styles = {
     },
     BarProgress: {
       style: () => ({
-        backgroundColor: "rgb(254, 9, 156)",
+        backgroundColor: "var(--color-primary)",
       }),
     },
     Bar: {
       style: () => ({
-        backgroundColor: "rgba(177, 178, 181, 0.218)",
+        backgroundColor: "color-mix(in srgb, var(--color-text) 22%, transparent)",
       }),
     },
   },

@@ -73,11 +73,11 @@ const SOURCE_COLUMN_OVERRIDES = {
 function sourceLabel(source?: string): { text: string; color: string } {
   switch (source) {
     case "known-artist":
-      return { text: "Known artist", color: "#16a34a" };
+      return { text: "Known artist", color: "var(--color-success)" };
     case "new-artist":
-      return { text: "New artist", color: "#2563eb" };
+      return { text: "New artist", color: "var(--color-blue)" };
     case "serendipity":
-      return { text: "Serendipity", color: "#7c3aed" };
+      return { text: "Serendipity", color: "var(--color-purple)" };
     default:
       return { text: "For you", color: "var(--color-text-muted)" };
   }

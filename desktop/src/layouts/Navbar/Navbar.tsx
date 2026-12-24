@@ -17,7 +17,7 @@ import numeral from "numeral";
 import * as R from "ramda";
 import { useEffect, useMemo, useState } from "react";
 import { profileAtom } from "../../atoms/profile";
-import { themeAtom } from "../../atoms/theme";
+import { themeAtom, toggleDarkAtom } from "../../atoms/theme";
 import { API_URL } from "../../consts";
 import { useProfileStatsByDidQuery } from "../../hooks/useProfile";
 import WebScrobblerScreenshot from "../../assets/webscrobbler.png";
@@ -54,8 +54,8 @@ export const Menu = styled.div`
 `;
 
 export const Code = styled.div`
-  background-color: #000;
-  color: #fff;
+  background-color: var(--color-text);
+  color: var(--color-background);
   padding: 5px;
   display: inline-block;
   border-radius: 5px;
@@ -85,7 +85,8 @@ const AnimatedLink = styled.span`
 function Navbar() {
   const [displayDrawer, setDisplayDrawer] = useAtom(displayDrawerAtom);
   const [isOpen, setIsOpen] = useState(false);
-  const [{ darkMode }, setTheme] = useAtom(themeAtom);
+  const { darkMode } = useAtomValue(themeAtom);
+  const toggleDark = useSetAtom(toggleDarkAtom);
   const setProfile = useSetAtom(profileAtom);
   const profile = useAtomValue(profileAtom);
   const navigate = useNavigate();
@@ -370,6 +371,14 @@ function Navbar() {
                       ),
                     },
                     {
+                      id: "appearance",
+                      label: (
+                        <LabelMedium className="!text-[var(--color-text)]">
+                          Appearance
+                        </LabelMedium>
+                      ),
+                    },
+                    {
                       id: "dark-mode",
                       label: (
                         <div className="flex flex-row items-center">
@@ -379,20 +388,12 @@ function Navbar() {
                           <Checkbox
                             checked={darkMode}
                             checkmarkType={STYLE_TYPE.toggle_round}
-                            onChange={(e) => {
-                              setTheme({
-                                darkMode: e.target.checked,
-                              });
-                              localStorage.setItem(
-                                "darkMode",
-                                e.target.checked ? "true" : "false",
-                              );
-                            }}
+                            onChange={() => toggleDark()}
                             labelPlacement={LABEL_PLACEMENT.right}
                             overrides={{
                               Toggle: {
                                 style: {
-                                  backgroundColor: "#fff",
+                                  backgroundColor: "var(--color-on-primary)",
                                 },
                               },
                               ToggleTrack: {
@@ -436,6 +437,9 @@ function Navbar() {
                         break;
                       case "desktop-settings":
                         navigate({ to: "/settings/desktop" });
+                        break;
+                      case "appearance":
+                        navigate({ to: "/settings/appearance" });
                         break;
                       case "import-history":
                         navigate({

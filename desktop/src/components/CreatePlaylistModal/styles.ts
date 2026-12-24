@@ -316,7 +316,7 @@ export const Button = styled.button<{ kind?: "primary" | "ghost" }>`
       kind === "primary" ? "transparent" : "rgba(128, 128, 128, 0.3)"};
   background: ${({ kind }) =>
     kind === "primary" ? "var(--color-primary)" : "transparent"};
-  color: ${({ kind }) => (kind === "primary" ? "#fff" : "var(--color-text)")};
+  color: ${({ kind }) => (kind === "primary" ? "var(--color-on-primary)" : "var(--color-text)")};
 
   &:disabled {
     opacity: 0.6;

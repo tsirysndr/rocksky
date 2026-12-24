@@ -143,7 +143,7 @@ const IconButton = styled.button`
   border: none;
   border-radius: 50%;
   cursor: pointer;
-  color: #fff;
+  color: var(--color-on-primary);
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(4px);
 

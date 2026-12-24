@@ -240,7 +240,7 @@ function SortableRow({ track, id, active, onPlay, onRemove }: SortableRowProps) 
         >
           <AlbumArt src={track.albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
           <ArtPlayOverlay className="art-play">
-            <IconPlayerPlay size={14} color="#fff" fill="#fff" />
+            <IconPlayerPlay size={14} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
           </ArtPlayOverlay>
         </ArtWrapper>
 
@@ -280,7 +280,7 @@ function HistoryRow({ track, active, onPlay }: { track: QueueTrack; active: bool
       >
         <AlbumArt src={track.albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         <ArtPlayOverlay className="art-play">
-          <IconPlayerPlay size={14} color="#fff" fill="#fff" />
+          <IconPlayerPlay size={14} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
         </ArtPlayOverlay>
       </ArtWrapper>
       <TrackInfo>

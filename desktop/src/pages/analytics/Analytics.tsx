@@ -196,14 +196,14 @@ const Toggle = styled.button<{ active: boolean }>`
     ${({ active }) => (active ? "transparent" : "rgba(128,128,128,0.28)")};
   background: ${({ active }) =>
     active ? "var(--color-primary)" : "transparent"};
-  color: ${({ active }) => (active ? "#fff" : "var(--color-text-muted)")};
+  color: ${({ active }) => (active ? "var(--color-on-primary)" : "var(--color-text-muted)")};
   font-family: RockfordSansMedium;
   font-size: 0.75rem;
   white-space: nowrap;
   cursor: pointer;
 
   &:hover {
-    color: ${({ active }) => (active ? "#fff" : "var(--color-text)")};
+    color: ${({ active }) => (active ? "var(--color-on-primary)" : "var(--color-text)")};
   }
 `;
 

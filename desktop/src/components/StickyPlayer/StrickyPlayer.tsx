@@ -60,10 +60,10 @@ const MiniPlayer = styled.div<{ embedded?: boolean }>`
        blurred album art clearly shows through. The fullscreen player is
        ALWAYS dark, so pin a dark glass tint — never the theme background
        variable, which is white in light theme. */
-    background: rgba(19, 8, 37, 0.45);
+    background: color-mix(in srgb, var(--color-background) 72%, transparent);
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
     width: 1120px;
     border-radius: 16px;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
@@ -89,7 +89,7 @@ const MiniPlayer = styled.div<{ embedded?: boolean }>`
   display: flex;
   flex-direction: row;
   align-items: center;
-  color: ${({ embedded }) => (embedded ? "#fff" : "var(--color-text)")};
+  color: var(--color-text);
 `;
 
 const Cover = styled.img`
@@ -398,7 +398,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                     }}
                   >
                     {nowPlaying?.liked && <Heart color="var(--color-primary)" />}
-                    {!nowPlaying?.liked && <HeartOutline color={embedded ? "#fff" : "var(--color-text)"} />}
+                    {!nowPlaying?.liked && <HeartOutline color={"var(--color-text)"} />}
                   </LikeButton>
                 )}
                 {showTrackMenu && hasTrack && nowPlaying && (
@@ -411,7 +411,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                   >
                     <IconDots
                       size={18}
-                      color={embedded ? "#fff" : "var(--color-text)"}
+                      color={"var(--color-text)"}
                     />
                   </LikeButton>
                 )}
@@ -435,7 +435,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                       fontFamily: "RockfordSansLight",
                       fontWeight: 600,
                     }}
-                    className={embedded ? "!text-[rgba(255,255,255,0.7)]" : "!text-[var(--color-text-muted)]"}
+                    className={embedded ? "!text-[var(--color-text-muted)]" : "!text-[var(--color-text-muted)]"}
                     onClick={exitFullscreenOnNavigate}
                   >
                     {nowPlaying?.artist}
@@ -446,7 +446,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                       fontFamily: "RockfordSansLight",
                       fontWeight: 600,
                     }}
-                    className={embedded ? "text-[rgba(255,255,255,0.7)]" : "text-[var(--color-text-muted)]"}
+                    className={embedded ? "text-[var(--color-text-muted)]" : "text-[var(--color-text-muted)]"}
                   >
                     {nowPlaying?.artist}
                   </span>
@@ -458,10 +458,10 @@ function StickyPlayer(props: StickyPlayerProps) {
                 {(() => {
                   const albumPath = atUriToPath(nowPlaying?.albumUri);
                   const linkClass = embedded
-                    ? "!text-[rgba(255,255,255,0.55)]"
+                    ? "!text-[var(--color-text-muted)]"
                     : "!text-[var(--color-text-muted)]";
                   const mutedClass = embedded
-                    ? "text-[rgba(255,255,255,0.55)]"
+                    ? "text-[var(--color-text-muted)]"
                     : "text-[var(--color-text-muted)]";
                   const inner = (
                     <span
@@ -490,7 +490,7 @@ function StickyPlayer(props: StickyPlayerProps) {
           </LeftSection>
           <div className="ml-[16px]">
             <div className="h-[45px] min-w-[43px]"></div>
-            <LabelSmall style={{ color: embedded ? "rgba(255,255,255,0.8)" : undefined, fontFamily: "var(--font-mono)" }} className={embedded ? "min-w-[43px]" : "!text-[var(--color-text)] min-w-[43px]"}>
+            <LabelSmall style={{ color: embedded ? "color-mix(in srgb, var(--color-text) 80%, transparent)" : undefined, fontFamily: "var(--font-mono)" }} className={embedded ? "min-w-[43px]" : "!text-[var(--color-text)] min-w-[43px]"}>
               {formatTime(nowPlaying?.progress || 0)}
             </LabelSmall>
           </div>
@@ -501,26 +501,26 @@ function StickyPlayer(props: StickyPlayerProps) {
                   onClick={onShuffle}
                   style={{ background: "transparent", border: "none", cursor: "pointer", width: 36, display: "flex", alignItems: "center", justifyContent: "center" }}
                 >
-                  <IconArrowsShuffle size={16} color={shuffle ? "var(--color-primary)" : (embedded ? "rgba(255,255,255,0.5)" : "var(--color-text-muted)")} />
+                  <IconArrowsShuffle size={16} color={shuffle ? "var(--color-primary)" : (embedded ? "color-mix(in srgb, var(--color-text) 50%, transparent)" : "var(--color-text-muted)")} />
                 </button>
               )}
               <PreviousButton onClick={onPrevious} style={{ backgroundColor: "transparent" }}>
-                <Previous color={embedded ? "#fff" : "var(--color-text)"} />
+                <Previous color={"var(--color-text)"} />
               </PreviousButton>
               {!isPlaying && (
-                <PlayButton onClick={onPlay} style={embedded ? { backgroundColor: "rgba(255,255,255,0.15)" } : undefined}>
+                <PlayButton onClick={onPlay} style={embedded ? { backgroundColor: "color-mix(in srgb, var(--color-text) 15%, transparent)" } : undefined}>
                   <div className="mt-[5px] mr-[3px]">
-                    <Play color={embedded ? "#fff" : "var(--color-text)"} small />
+                    <Play color={"var(--color-text)"} small />
                   </div>
                 </PlayButton>
               )}
               {isPlaying && (
-                <PlayButton onClick={onPause} style={embedded ? { backgroundColor: "rgba(255,255,255,0.15)" } : undefined}>
-                  <Pause color={embedded ? "#fff" : "var(--color-text)"} small />
+                <PlayButton onClick={onPause} style={embedded ? { backgroundColor: "color-mix(in srgb, var(--color-text) 15%, transparent)" } : undefined}>
+                  <Pause color={"var(--color-text)"} small />
                 </PlayButton>
               )}
               <NextButton onClick={onNext} style={{ backgroundColor: "transparent" }}>
-                <Next color={embedded ? "#fff" : "var(--color-text)"} />
+                <Next color={"var(--color-text)"} />
               </NextButton>
               {(showRepeat ?? isUploadPlayer) && (
                 <button
@@ -529,7 +529,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                 >
                   {repeatMode === "one"
                     ? <IconRepeatOnce size={16} color="var(--color-primary)" />
-                    : <IconRepeat size={16} color={repeatMode === "all" ? "var(--color-primary)" : (embedded ? "rgba(255,255,255,0.5)" : "var(--color-text-muted)")} />
+                    : <IconRepeat size={16} color={repeatMode === "all" ? "var(--color-primary)" : (embedded ? "color-mix(in srgb, var(--color-text) 50%, transparent)" : "var(--color-text-muted)")} />
                   }
                 </button>
               )}
@@ -549,7 +549,7 @@ function StickyPlayer(props: StickyPlayerProps) {
           </MainWrapper>
           <div className="mr-[16px]">
             <div className="h-[45px]"></div>
-            <LabelSmall style={{ color: embedded ? "rgba(255,255,255,0.8)" : undefined, fontFamily: "var(--font-mono)" }} className={embedded ? "" : "!text-[var(--color-text)]"}>
+            <LabelSmall style={{ color: embedded ? "color-mix(in srgb, var(--color-text) 80%, transparent)" : undefined, fontFamily: "var(--font-mono)" }} className="!text-[var(--color-text)]">
               {formatTime(nowPlaying?.duration || 0)}
             </LabelSmall>
           </div>
@@ -560,15 +560,15 @@ function StickyPlayer(props: StickyPlayerProps) {
               if (!codecLabel && !rateLabel) return null;
               return (
                 <Badges>
-                  {codecLabel && <NeonBadge neon="#00f1f3">{codecLabel}</NeonBadge>}
-                  {rateLabel && <NeonBadge neon="#ff2876">{rateLabel}</NeonBadge>}
+                  {codecLabel && <NeonBadge neon="var(--color-blue)">{codecLabel}</NeonBadge>}
+                  {rateLabel && <NeonBadge neon="var(--color-primary)">{rateLabel}</NeonBadge>}
                 </Badges>
               );
             })()}
             <Button
               ref={speakerRef}
               onClick={onSpeaker}
-              style={{ backgroundColor: "transparent", color: embedded ? "#fff" : "var(--color-text)" }}
+              style={{ backgroundColor: "transparent", color: "var(--color-text)" }}
             >
               <Speaker />
             </Button>
@@ -580,8 +580,8 @@ function StickyPlayer(props: StickyPlayerProps) {
                   title={muted ? "Unmute" : "Mute"}
                 >
                   {muted
-                    ? <IconVolumeOff size={18} color={embedded ? "rgba(255,255,255,0.7)" : "var(--color-text-muted)"} />
-                    : <IconVolume2 size={18} color={embedded ? "rgba(255,255,255,0.7)" : "var(--color-text-muted)"} />
+                    ? <IconVolumeOff size={18} color={embedded ? "color-mix(in srgb, var(--color-text) 70%, transparent)" : "var(--color-text-muted)"} />
+                    : <IconVolume2 size={18} color={embedded ? "color-mix(in srgb, var(--color-text) 70%, transparent)" : "var(--color-text-muted)"} />
                   }
                 </button>
                 <input
@@ -591,7 +591,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                   step={0.01}
                   value={muted ? 0 : volume}
                   onChange={(e) => onVolumeChange?.(parseFloat(e.target.value))}
-                  style={{ width: 72, accentColor: embedded ? "#fff" : "var(--color-primary)", cursor: "pointer" }}
+                  style={{ width: 72, accentColor: "var(--color-primary)", cursor: "pointer" }}
                 />
               </div>
             )}
@@ -607,13 +607,13 @@ function StickyPlayer(props: StickyPlayerProps) {
               aria-label="Audio settings"
               style={{
                 backgroundColor: "transparent",
-                color: embedded ? "#fff" : "var(--color-text)",
+                color: "var(--color-text)",
                 padding: 0,
               }}
             >
               <IconAdjustmentsHorizontal
                 size={20}
-                color={embedded ? "#fff" : "var(--color-text)"}
+                color={"var(--color-text)"}
               />
             </Button>
             <Button
@@ -621,7 +621,7 @@ function StickyPlayer(props: StickyPlayerProps) {
               disabled={!showQueueButton}
               style={{
                 backgroundColor: "transparent",
-                color: embedded ? "#fff" : "var(--color-text)",
+                color: "var(--color-text)",
               }}
             >
               <Playlist />

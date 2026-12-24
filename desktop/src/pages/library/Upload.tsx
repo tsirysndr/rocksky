@@ -265,9 +265,9 @@ const QueueIcon = styled.div<{ state: string }>`
   justify-content: center;
   background: ${({ state }) =>
     state === "done"
-      ? "color-mix(in srgb, #4caf50 15%, transparent)"
+      ? "color-mix(in srgb, var(--color-success) 15%, transparent)"
       : state === "error"
-      ? "color-mix(in srgb, #e55 15%, transparent)"
+      ? "color-mix(in srgb, var(--color-danger) 15%, transparent)"
       : "color-mix(in srgb, var(--color-primary) 10%, transparent)"};
 `;
 
@@ -290,7 +290,7 @@ const QueueMeta = styled.p<{ error?: boolean; accent?: boolean }>`
   margin: 0;
   font-size: 0.75rem;
   color: ${({ error, accent }) =>
-    error ? "#e55" : accent ? "var(--color-primary)" : "var(--color-text-muted)"};
+    error ? "var(--color-danger)" : accent ? "var(--color-primary)" : "var(--color-text-muted)"};
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -302,12 +302,12 @@ const Badge = styled.span<{ state: string }>`
   padding: 2px 10px;
   border-radius: 999px;
   color: ${({ state }) =>
-    state === "done" ? "#4caf50" : state === "error" ? "#e55" : "var(--color-primary)"};
+    state === "done" ? "var(--color-success)" : state === "error" ? "var(--color-danger)" : "var(--color-primary)"};
   background: ${({ state }) =>
     state === "done"
-      ? "color-mix(in srgb, #4caf50 10%, transparent)"
+      ? "color-mix(in srgb, var(--color-success) 10%, transparent)"
       : state === "error"
-      ? "color-mix(in srgb, #e55 10%, transparent)"
+      ? "color-mix(in srgb, var(--color-danger) 10%, transparent)"
       : "color-mix(in srgb, var(--color-primary) 10%, transparent)"};
 `;
 
@@ -346,7 +346,7 @@ const PrimaryButton = styled.button`
   border-radius: 12px;
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 0.875rem;
   font-family: RockfordSansMedium;
   cursor: pointer;
@@ -613,9 +613,9 @@ export default function UploadPage() {
                   <QueueRow>
                     <QueueIcon state={s.state}>
                       {s.state === "done" ? (
-                        <IconCheck size={16} color="#4caf50" />
+                        <IconCheck size={16} color="var(--color-success)" />
                       ) : s.state === "error" ? (
-                        <IconX size={16} color="#e55" />
+                        <IconX size={16} color="var(--color-danger)" />
                       ) : (
                         <IconMusic size={16} color="var(--color-primary)" />
                       )}
@@ -662,11 +662,11 @@ export default function UploadPage() {
         {(doneCount > 0 || errorCount > 0) && (
           <Summary>
             {doneCount > 0 && (
-              <span style={{ color: "#4caf50" }}>{doneCount} uploaded</span>
+              <span style={{ color: "var(--color-success)" }}>{doneCount} uploaded</span>
             )}
             {doneCount > 0 && errorCount > 0 && " · "}
             {errorCount > 0 && (
-              <span style={{ color: "#e55" }}>{errorCount} rejected</span>
+              <span style={{ color: "var(--color-danger)" }}>{errorCount} rejected</span>
             )}
           </Summary>
         )}

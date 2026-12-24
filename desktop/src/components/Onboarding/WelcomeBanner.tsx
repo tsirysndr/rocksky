@@ -49,7 +49,7 @@ const StartButton = styled.button`
   border-radius: 999px;
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;

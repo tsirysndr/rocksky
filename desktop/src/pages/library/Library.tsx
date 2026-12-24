@@ -296,8 +296,8 @@ const MenuDivider = styled.div`
 
 
 const DangerMenuItem = styled(MenuItem)`
-  color: #e55;
-  &:hover { background: color-mix(in srgb, #e55 12%, transparent); }
+  color: var(--color-danger);
+  &:hover { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 `;
 
 
@@ -1006,7 +1006,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                           <>
                             <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                             <ArtworkOverlay className="artwork-overlay">
-                              <IconPlayerPlay size={16} color="#fff" fill="#fff" />
+                              <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
                             </ArtworkOverlay>
                           </>
                         ) : (
@@ -1089,7 +1089,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                               const full = await fetchNavidromeAlbum(creds, alb.id);
                               playNow((full?.song ?? []).map((s) => songToQueueTrack(s, creds, albumArtUrl)));
                             }}>
-                              <IconPlayerPlay size={16} fill="#fff" />
+                              <IconPlayerPlay size={16} fill="var(--color-on-primary)" />
                             </AlbumFloatBtn>
                           </MenuWrap>
                           <MenuWrap>
@@ -1319,7 +1319,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                             <>
                               <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                               <ArtworkOverlay className="artwork-overlay">
-                                <IconPlayerPlay size={16} color="#fff" fill="#fff" />
+                                <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
                               </ArtworkOverlay>
                             </>
                           ) : (

@@ -125,6 +125,10 @@ body {
   --color-skeleton-foreground: #ecebeb;
   --color-genre: #3f03fb;
   --color-avatar-background: #8d2dffed;
+  --color-on-primary: #ffffff;
+  --color-success: #4caf50;
+  --color-danger: #ee5555;
+  --color-warning: #f5a623;
 }
 
 .dark {
@@ -152,6 +156,10 @@ body {
   --color-skeleton-foreground: #2b1a4c;
   --color-genre: #00f1f3;
   --color-avatar-background: #8d2dffed;
+  --color-on-primary: #ffffff;
+  --color-success: #4caf50;
+  --color-danger: #ee5555;
+  --color-warning: #ffd700;
 }
 
 ::placeholder {
@@ -166,6 +174,15 @@ td > div {
   transition:
     background-color 0.1s ease,
     color 0.1s ease;
+}
+
+/* While a theme is being applied every element would start its own 0.1 s
+   transition at once; under load the compositor drops some of them and leaves
+   patches in the old colours. Switch instantly, then let transitions back. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
 }
 
 button {

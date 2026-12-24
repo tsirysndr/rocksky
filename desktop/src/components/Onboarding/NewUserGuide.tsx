@@ -36,7 +36,7 @@ const HeroIcon = styled.div`
   height: 64px;
   border-radius: 16px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
 `;
 
 const HeroBody = styled.div`
@@ -65,7 +65,7 @@ const HeroButton = styled.button`
   border-radius: 999px;
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;

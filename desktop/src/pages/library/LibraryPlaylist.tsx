@@ -307,8 +307,8 @@ const MenuItem = styled.button`
 `;
 
 const DangerMenuItem = styled(MenuItem)`
-  color: #e55;
-  &:hover { background: color-mix(in srgb, #e55 12%, transparent); }
+  color: var(--color-danger);
+  &:hover { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 `;
 
 const Empty = styled.div`

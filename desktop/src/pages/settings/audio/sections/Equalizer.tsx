@@ -66,7 +66,7 @@ const VertSlider = styled.input<{ disabled: boolean }>`
   }
 
   &::-webkit-slider-thumb {
-    background: #ffffff;
+    background: var(--color-on-primary);
     margin-top: 0;
     margin-left: -5px;
     box-shadow: 0 0 6px var(--range-glow), 0 0 14px var(--range-glow);
@@ -161,7 +161,7 @@ function EqCurve({
   }, [points]);
 
   const fillD = `${d} L ${W} ${H} L 0 ${H} Z`;
-  const color = enabled ? "var(--color-primary)" : "#888";
+  const color = enabled ? "var(--color-primary)" : "var(--color-text-muted)";
 
   return (
     <svg
@@ -476,7 +476,7 @@ const SaveControls = styled.div`
 
 const SaveButton = styled.button`
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   border: 1px solid var(--color-primary);
   border-radius: 6px;
   padding: 6px 14px;
@@ -502,7 +502,7 @@ const DeleteX = styled.span`
 const PresetChip = styled.button<{ active: boolean }>`
   background: ${({ active }) =>
     active ? "var(--color-primary)" : "transparent"};
-  color: ${({ active }) => (active ? "#fff" : "var(--color-text-muted)")};
+  color: ${({ active }) => (active ? "var(--color-on-primary)" : "var(--color-text-muted)")};
   border: 1px solid
     ${({ active }) => (active ? "var(--color-primary)" : "var(--color-border)")};
   border-radius: 999px;
@@ -512,7 +512,7 @@ const PresetChip = styled.button<{ active: boolean }>`
   cursor: pointer;
   transition: all 0.15s ease;
   &:hover {
-    color: ${({ active }) => (active ? "#fff" : "var(--color-text)")};
+    color: ${({ active }) => (active ? "var(--color-on-primary)" : "var(--color-text)")};
     border-color: var(--color-primary);
   }
 `;

@@ -290,7 +290,7 @@ function Main(props: MainProps) {
         {!displayDrawer && <div className="relative">{children}</div>}
         {displayDrawer && (
           <Drawer>
-            <div className="fixed top-[100px] h-[calc(100vh-100px)] w-[calc(100%-100px)] bg-white p-[20px] overflow-y-auto pt-[0px]">
+            <div className="fixed top-[100px] h-[calc(100vh-100px)] w-[calc(100%-100px)] bg-[var(--color-background)] p-[20px] overflow-y-auto pt-[0px]">
               {jwt && profile && (
                 <div className="mb-[30px]">
                   <Search />
@@ -319,7 +319,7 @@ function Main(props: MainProps) {
       </Flex>
       {withRightPane && (
         <RightPane className="relative w-[300px]">
-          <div className="fixed top-[100px] h-[calc(100vh-100px)] w-[300px] bg-white p-[20px] overflow-y-auto pt-[0px] pb-[40px]">
+          <div className="fixed top-[100px] h-[calc(100vh-100px)] w-[300px] bg-[var(--color-background)] p-[20px] overflow-y-auto pt-[0px] pb-[40px]">
             <div className="mb-[30px]">
               <Search />
             </div>

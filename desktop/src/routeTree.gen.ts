@@ -29,11 +29,13 @@ import { Route as GoogledriveIndexRouteImport } from './routes/googledrive/index
 import { Route as DropboxIndexRouteImport } from './routes/dropbox/index'
 import { Route as SettingsDesktopRouteImport } from './routes/settings.desktop'
 import { Route as SettingsAudioRouteImport } from './routes/settings.audio'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as LibraryUploadRouteImport } from './routes/library/upload'
 import { Route as GoogledriveIdRouteImport } from './routes/googledrive/$id'
 import { Route as GenreIdRouteImport } from './routes/genre/$id'
 import { Route as DropboxIdRouteImport } from './routes/dropbox/$id'
 import { Route as ProfileDidIndexRouteImport } from './routes/profile/$did/index'
+import { Route as SettingsAppearanceEditorRouteImport } from './routes/settings.appearance_.editor'
 import { Route as ProfileDidTracksRouteImport } from './routes/profile/$did/tracks'
 import { Route as ProfileDidTagsRouteImport } from './routes/profile/$did/tags'
 import { Route as ProfileDidScrobblesRouteImport } from './routes/profile/$did/scrobbles'
@@ -151,6 +153,11 @@ const SettingsAudioRoute = SettingsAudioRouteImport.update({
   path: '/settings/audio',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/settings/appearance',
+  path: '/settings/appearance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LibraryUploadRoute = LibraryUploadRouteImport.update({
   id: '/library/upload',
   path: '/library/upload',
@@ -176,6 +183,12 @@ const ProfileDidIndexRoute = ProfileDidIndexRouteImport.update({
   path: '/profile/$did/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAppearanceEditorRoute =
+  SettingsAppearanceEditorRouteImport.update({
+    id: '/settings/appearance_/editor',
+    path: '/settings/appearance/editor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProfileDidTracksRoute = ProfileDidTracksRouteImport.update({
   id: '/profile/$did/tracks',
   path: '/profile/$did/tracks',
@@ -277,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/genre/$id': typeof GenreIdRoute
   '/googledrive/$id': typeof GoogledriveIdRoute
   '/library/upload': typeof LibraryUploadRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
   '/settings/desktop': typeof SettingsDesktopRoute
   '/dropbox': typeof DropboxIndexRoute
@@ -298,6 +312,7 @@ export interface FileRoutesByFullPath {
   '/profile/$did/scrobbles': typeof ProfileDidScrobblesRoute
   '/profile/$did/tags': typeof ProfileDidTagsRoute
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
+  '/settings/appearance/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did': typeof ProfileDidIndexRoute
 }
 export interface FileRoutesByTo {
@@ -320,6 +335,7 @@ export interface FileRoutesByTo {
   '/genre/$id': typeof GenreIdRoute
   '/googledrive/$id': typeof GoogledriveIdRoute
   '/library/upload': typeof LibraryUploadRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
   '/settings/desktop': typeof SettingsDesktopRoute
   '/dropbox': typeof DropboxIndexRoute
@@ -341,6 +357,7 @@ export interface FileRoutesByTo {
   '/profile/$did/scrobbles': typeof ProfileDidScrobblesRoute
   '/profile/$did/tags': typeof ProfileDidTagsRoute
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
+  '/settings/appearance/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did': typeof ProfileDidIndexRoute
 }
 export interface FileRoutesById {
@@ -364,6 +381,7 @@ export interface FileRoutesById {
   '/genre/$id': typeof GenreIdRoute
   '/googledrive/$id': typeof GoogledriveIdRoute
   '/library/upload': typeof LibraryUploadRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
   '/settings/desktop': typeof SettingsDesktopRoute
   '/dropbox/': typeof DropboxIndexRoute
@@ -385,6 +403,7 @@ export interface FileRoutesById {
   '/profile/$did/scrobbles': typeof ProfileDidScrobblesRoute
   '/profile/$did/tags': typeof ProfileDidTagsRoute
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
+  '/settings/appearance_/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did/': typeof ProfileDidIndexRoute
 }
 export interface FileRouteTypes {
@@ -409,6 +428,7 @@ export interface FileRouteTypes {
     | '/genre/$id'
     | '/googledrive/$id'
     | '/library/upload'
+    | '/settings/appearance'
     | '/settings/audio'
     | '/settings/desktop'
     | '/dropbox'
@@ -430,6 +450,7 @@ export interface FileRouteTypes {
     | '/profile/$did/scrobbles'
     | '/profile/$did/tags'
     | '/profile/$did/tracks'
+    | '/settings/appearance/editor'
     | '/profile/$did'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -452,6 +473,7 @@ export interface FileRouteTypes {
     | '/genre/$id'
     | '/googledrive/$id'
     | '/library/upload'
+    | '/settings/appearance'
     | '/settings/audio'
     | '/settings/desktop'
     | '/dropbox'
@@ -473,6 +495,7 @@ export interface FileRouteTypes {
     | '/profile/$did/scrobbles'
     | '/profile/$did/tags'
     | '/profile/$did/tracks'
+    | '/settings/appearance/editor'
     | '/profile/$did'
   id:
     | '__root__'
@@ -495,6 +518,7 @@ export interface FileRouteTypes {
     | '/genre/$id'
     | '/googledrive/$id'
     | '/library/upload'
+    | '/settings/appearance'
     | '/settings/audio'
     | '/settings/desktop'
     | '/dropbox/'
@@ -516,6 +540,7 @@ export interface FileRouteTypes {
     | '/profile/$did/scrobbles'
     | '/profile/$did/tags'
     | '/profile/$did/tracks'
+    | '/settings/appearance_/editor'
     | '/profile/$did/'
   fileRoutesById: FileRoutesById
 }
@@ -539,6 +564,7 @@ export interface RootRouteChildren {
   GenreIdRoute: typeof GenreIdRoute
   GoogledriveIdRoute: typeof GoogledriveIdRoute
   LibraryUploadRoute: typeof LibraryUploadRoute
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsAudioRoute: typeof SettingsAudioRoute
   SettingsDesktopRoute: typeof SettingsDesktopRoute
   DropboxIndexRoute: typeof DropboxIndexRoute
@@ -560,6 +586,7 @@ export interface RootRouteChildren {
   ProfileDidScrobblesRoute: typeof ProfileDidScrobblesRoute
   ProfileDidTagsRoute: typeof ProfileDidTagsRoute
   ProfileDidTracksRoute: typeof ProfileDidTracksRoute
+  SettingsAppearanceEditorRoute: typeof SettingsAppearanceEditorRoute
   ProfileDidIndexRoute: typeof ProfileDidIndexRoute
 }
 
@@ -705,6 +732,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAudioRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/settings/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/library/upload': {
       id: '/library/upload'
       path: '/library/upload'
@@ -738,6 +772,13 @@ declare module '@tanstack/react-router' {
       path: '/profile/$did'
       fullPath: '/profile/$did'
       preLoaderRoute: typeof ProfileDidIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/appearance_/editor': {
+      id: '/settings/appearance_/editor'
+      path: '/settings/appearance/editor'
+      fullPath: '/settings/appearance/editor'
+      preLoaderRoute: typeof SettingsAppearanceEditorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/$did/tracks': {
@@ -875,6 +916,7 @@ const rootRouteChildren: RootRouteChildren = {
   GenreIdRoute: GenreIdRoute,
   GoogledriveIdRoute: GoogledriveIdRoute,
   LibraryUploadRoute: LibraryUploadRoute,
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsAudioRoute: SettingsAudioRoute,
   SettingsDesktopRoute: SettingsDesktopRoute,
   DropboxIndexRoute: DropboxIndexRoute,
@@ -896,6 +938,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileDidScrobblesRoute: ProfileDidScrobblesRoute,
   ProfileDidTagsRoute: ProfileDidTagsRoute,
   ProfileDidTracksRoute: ProfileDidTracksRoute,
+  SettingsAppearanceEditorRoute: SettingsAppearanceEditorRoute,
   ProfileDidIndexRoute: ProfileDidIndexRoute,
 }
 export const routeTree = rootRouteImport

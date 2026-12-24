@@ -1,6 +1,7 @@
 import styled from "@emotion/styled";
 import { useNavigate } from "@tanstack/react-router";
 import { Modal, ModalBody, ModalHeader } from "baseui/modal";
+import { DURATION, useSnackbar } from "baseui/snackbar";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef } from "react";
 import { createPlaylistModalOpenAtom } from "../../atoms/createPlaylist";
@@ -20,7 +21,12 @@ import { shortcutsHelpOpenAtom } from "../../atoms/shortcuts";
 import { writableTargetAtom } from "../../atoms/writable";
 import { nfcWriteTargetAtom } from "../../atoms/nfc";
 import { payloadsForTarget } from "../WriteToNfcMenuItem";
-import { themeAtom } from "../../atoms/theme";
+import {
+  cycleThemeAtom,
+  randomThemeAtom,
+  themeAtom,
+  toggleDarkAtom,
+} from "../../atoms/theme";
 
 // ── Shortcut catalogue (also drives the help modal) ─────────────────────────
 
@@ -51,6 +57,9 @@ const GROUPS: Group[] = [
       { keys: ["?"], label: "Show this help" },
       { keys: ["Esc"], label: "Close dialog / search" },
       { keys: ["t"], label: "Toggle light / dark theme" },
+      { keys: ["]"], label: "Next theme" },
+      { keys: ["["], label: "Previous theme" },
+      { keys: ["⇧", "R"], label: "Random theme" },
       {
         keys: ["T"],
         label: "Write this album, playlist or favorites to an NFC tag or card",
@@ -189,7 +198,11 @@ function KeyboardShortcuts() {
   const navigate = useNavigate();
   const profile = useAtomValue(profileAtom);
   const controls = useAtomValue(playerControlsAtom);
-  const [{ darkMode }, setTheme] = useAtom(themeAtom);
+  const { darkMode } = useAtomValue(themeAtom);
+  const toggleDark = useSetAtom(toggleDarkAtom);
+  const cycleTheme = useSetAtom(cycleThemeAtom);
+  const randomTheme = useSetAtom(randomThemeAtom);
+  const { enqueue: announce } = useSnackbar();
   const [helpOpen, setHelpOpen] = useAtom(shortcutsHelpOpenAtom);
   const [paneHidden, setPaneHidden] = useAtom(rightPaneHiddenAtom);
   const [fullscreenOpen, setFullscreenOpen] = useAtom(fullscreenPlayerAtom);
@@ -214,7 +227,10 @@ function KeyboardShortcuts() {
     profile,
     controls,
     darkMode,
-    setTheme,
+    toggleDark,
+    cycleTheme,
+    randomTheme,
+    announce,
     helpOpen,
     setHelpOpen,
     paneHidden,
@@ -238,7 +254,10 @@ function KeyboardShortcuts() {
     profile,
     controls,
     darkMode,
-    setTheme,
+    toggleDark,
+    cycleTheme,
+    randomTheme,
+    announce,
     helpOpen,
     setHelpOpen,
     paneHidden,
@@ -262,11 +281,13 @@ function KeyboardShortcuts() {
     // Timestamp of the last `g` press, for the `g`-prefixed navigation combos.
     let pendingGoAt = 0;
 
-    const toggleTheme = () => {
-      const next = !stateRef.current.darkMode;
-      stateRef.current.setTheme({ darkMode: next });
-      localStorage.setItem("darkMode", next ? "true" : "false");
-    };
+    const toggleTheme = () => stateRef.current.toggleDark();
+    // The name matters more than the colours flashing past when cycling.
+    const announceTheme = (theme: { name: string }) =>
+      stateRef.current.announce(
+        { message: `Theme: ${theme.name}` },
+        DURATION.short,
+      );
 
     const onKeyDown = (e: KeyboardEvent) => {
       const s = stateRef.current;
@@ -351,6 +372,19 @@ function KeyboardShortcuts() {
         case "t":
           e.preventDefault();
           toggleTheme();
+          break;
+        case "]":
+          e.preventDefault();
+          announceTheme(s.cycleTheme(1));
+          break;
+        case "[":
+          e.preventDefault();
+          announceTheme(s.cycleTheme(-1));
+          break;
+        // Shift+R → a random theme (Shift+T writes NFC tags here).
+        case "R":
+          e.preventDefault();
+          announceTheme(s.randomTheme());
           break;
         // Shift+T → write what this page is showing to a tag or card. The
         // pages publish their subject (see useWritable); a page with nothing

@@ -39,8 +39,8 @@ const Badge = styled.span`
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: #e0245e;
-  color: #fff;
+  background: var(--color-pink);
+  color: var(--color-on-primary);
   font-size: 11px;
   font-weight: 700;
   line-height: 18px;
