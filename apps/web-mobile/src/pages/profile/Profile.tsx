@@ -1193,7 +1193,13 @@ export default function Profile() {
       <div className="pb-6">
         {!isLoading && profile && (
           <MiniHeader visible={headerHidden} aria-hidden={!headerHidden}>
-            <Avatar src={profile.avatar} name={profile.displayName} size="32px" />
+            {profile.avatar && !profile.avatar.endsWith("/@jpeg") ? (
+              <Avatar src={profile.avatar} name={profile.displayName} size="32px" />
+            ) : (
+              <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--color-avatar-background)" }}>
+                <IconUser size={16} color="#fff" />
+              </div>
+            )}
             <MiniName>
               <b className="text-[15px]" style={{ color: "var(--color-text)" }}>
                 {profile.displayName || profile.handle}
@@ -1210,8 +1216,8 @@ export default function Profile() {
           {isLoading ? <ProfileSkeleton /> : (
             <>
               <div className="flex items-center gap-4 mb-4">
-                {!profile?.avatar?.endsWith("/@jpeg") ? (
-                  <Avatar src={profile?.avatar} name={profile?.displayName} size="80px" />
+                {profile?.avatar && !profile.avatar.endsWith("/@jpeg") ? (
+                  <Avatar src={profile.avatar} name={profile.displayName} size="80px" />
                 ) : (
                   <div className="w-20 h-20 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--color-avatar-background)" }}>
                     <IconUser size={40} color="#fff" />

@@ -365,8 +365,8 @@ export default function LibraryPage() {
       {/* Tabs */}
       <style>{`.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}`}</style>
       <div
-        className="flex border-b overflow-x-auto no-scrollbar"
-        style={{ borderColor: "var(--color-border)" }}
+        className="flex border-b overflow-x-auto no-scrollbar sticky z-30"
+        style={{ borderColor: "var(--color-border)", top: "56px", backgroundColor: "var(--color-background)" }}
       >
         {TABS.map((t) => (
           <button

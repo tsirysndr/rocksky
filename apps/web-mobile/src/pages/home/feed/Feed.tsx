@@ -98,9 +98,9 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
           pointerEvents: "all",
         }}
       >
-        {liked ? <Heart color="var(--color-on-primary)" size={18} /> : <HeartOutline color="var(--color-on-primary)" size={18} />}
+        {liked ? <Heart color="#fff" size={18} /> : <HeartOutline color="#fff" size={18} />}
         {likesCount > 0 && (
-          <span style={{ color: "var(--color-on-primary)", fontSize: "11px", lineHeight: 1 }}>{likesCount}</span>
+          <span style={{ color: "#fff", fontSize: "11px", lineHeight: 1 }}>{likesCount}</span>
         )}
       </button>
     </div>
