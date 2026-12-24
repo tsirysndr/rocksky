@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { IconBrandBluesky } from "@tabler/icons-react";
+import { IconBrandBluesky, IconMusic } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
 import utc from "dayjs/plugin/utc";
@@ -453,7 +453,9 @@ export default function StoryViewer(props: Props) {
                 onClick={() => navigate(storyPath(current.trackUri))}
                 disabled={!storyPath(current.trackUri)}
               >
-                <span className="rs-story-art-placeholder">♪</span>
+                <span className="rs-story-art-placeholder">
+                  <IconMusic size={77} stroke={2} />
+                </span>
                 {current.albumArt && (
                   <img
                     key={current.albumArt}
