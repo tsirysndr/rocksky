@@ -1,0 +1,39 @@
+amends "../../schema/lexicon.pkl"
+
+lexicon = 1
+id = "app.rocksky.theme.settings"
+defs = new Mapping<String, Record> {
+  ["main"] {
+    type = "record"
+    description = "A user's appearance settings: the theme in use and the themes they wrote. One record per user (rkey: self)."
+    key = "literal:self"
+    `record` {
+      type = "object"
+      required = List("themes", "createdAt")
+      properties {
+        ["currentTheme"] = new StringType {
+          type = "string"
+          maxLength = 64
+          description = "Identifier of the theme in use: a built-in preset id or one of `themes`."
+        }
+        ["themes"] = new Array {
+          type = "array"
+          items = new Ref {
+            type = "ref"
+            ref = "app.rocksky.theme.defs#customTheme"
+          }
+        }
+        ["createdAt"] = new StringType {
+          type = "string"
+          format = "datetime"
+          description = "When this settings record was first created."
+        }
+        ["updatedAt"] = new StringType {
+          type = "string"
+          format = "datetime"
+          description = "When this settings record was last updated."
+        }
+      }
+    }
+  }
+}

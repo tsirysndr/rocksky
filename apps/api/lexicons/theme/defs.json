@@ -1,0 +1,94 @@
+{
+  "lexicon": 1,
+  "id": "app.rocksky.theme.defs",
+  "defs": {
+    "variable": {
+      "type": "object",
+      "description": "One CSS custom property of a theme.",
+      "required": [
+        "name",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The custom property, including the leading `--` (e.g. `--color-background`).",
+          "maxLength": 64
+        },
+        "value": {
+          "type": "string",
+          "description": "Any CSS colour or value accepted by the property.",
+          "maxLength": 512
+        }
+      }
+    },
+    "customTheme": {
+      "type": "object",
+      "description": "A theme the user wrote: a name, whether it is dark or light, and its variables.",
+      "required": [
+        "id",
+        "name",
+        "base",
+        "variables"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier, unique within the user's themes.",
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "maxGraphemes": 48,
+          "maxLength": 64
+        },
+        "base": {
+          "type": "string",
+          "description": "Whether the theme is dark or light, derived from its background.",
+          "knownValues": [
+            "dark",
+            "light"
+          ]
+        },
+        "variables": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "app.rocksky.theme.defs#variable"
+          }
+        }
+      }
+    },
+    "settingsView": {
+      "type": "object",
+      "required": [
+        "themes",
+        "createdAt"
+      ],
+      "properties": {
+        "currentTheme": {
+          "type": "string",
+          "description": "Identifier of the theme in use: a built-in preset id or one of `themes`.",
+          "maxLength": 64
+        },
+        "themes": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "app.rocksky.theme.defs#customTheme"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "When this settings record was first created.",
+          "format": "datetime"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "When this settings record was last updated.",
+          "format": "datetime"
+        }
+      }
+    }
+  }
+}

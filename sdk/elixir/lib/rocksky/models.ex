@@ -395,6 +395,17 @@ defmodule Rocksky.Models.ArtistViewDetailed do
   def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
 end
 
+defmodule Rocksky.Models.AudioSettingsRecord do
+  @enforce_keys [:created_at]
+  defstruct [:crossfade, :equalizer, :replay_gain, :tone, :created_at, :updated_at]
+  @type t :: %__MODULE__{crossfade: Rocksky.Models.RockboxCrossfadeSettings.t() | nil, equalizer: Rocksky.Models.RockboxEqualizerSettings.t() | nil, replay_gain: Rocksky.Models.RockboxReplayGainSettings.t() | nil, tone: Rocksky.Models.RockboxToneSettings.t() | nil, created_at: String.t(), updated_at: String.t() | nil}
+  def __schema__, do: [{"crossfade", :crossfade, false, false, {:record, Rocksky.Models.RockboxCrossfadeSettings}}, {"equalizer", :equalizer, false, false, {:record, Rocksky.Models.RockboxEqualizerSettings}}, {"replayGain", :replay_gain, false, false, {:record, Rocksky.Models.RockboxReplayGainSettings}}, {"tone", :tone, false, false, {:record, Rocksky.Models.RockboxToneSettings}}, {"createdAt", :created_at, true, false, :string}, {"updatedAt", :updated_at, false, false, :string}]
+  @spec decode(map()) :: {:ok, t()} | {:error, term()}
+  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
+  @spec encode(t()) :: map()
+  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
+end
+
 defmodule Rocksky.Models.ChartsDecadeViewBasic do
   @enforce_keys []
   defstruct [:decade, :scrobbles, :unique_albums]
@@ -1233,9 +1244,9 @@ end
 
 defmodule Rocksky.Models.GetAlbumsParams do
   @enforce_keys []
-  defstruct [:limit, :offset, :genre, :filter]
-  @type t :: %__MODULE__{limit: integer() | nil, offset: integer() | nil, genre: String.t() | nil, filter: String.t() | nil}
-  def __schema__, do: [{"limit", :limit, false, false, :integer}, {"offset", :offset, false, false, :integer}, {"genre", :genre, false, false, :string}, {"filter", :filter, false, false, :string}]
+  defstruct [:limit, :offset, :genre, :filter, :start_date, :end_date, :sort_by]
+  @type t :: %__MODULE__{limit: integer() | nil, offset: integer() | nil, genre: String.t() | nil, filter: String.t() | nil, start_date: String.t() | nil, end_date: String.t() | nil, sort_by: String.t() | nil}
+  def __schema__, do: [{"limit", :limit, false, false, :integer}, {"offset", :offset, false, false, :integer}, {"genre", :genre, false, false, :string}, {"filter", :filter, false, false, :string}, {"startDate", :start_date, false, false, :string}, {"endDate", :end_date, false, false, :string}, {"sortBy", :sort_by, false, false, :string}]
   @spec decode(map()) :: {:ok, t()} | {:error, term()}
   def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
   @spec encode(t()) :: map()
@@ -2265,6 +2276,17 @@ defmodule Rocksky.Models.GetStreamUrlParams do
   def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
 end
 
+defmodule Rocksky.Models.GetThemeSettingsParams do
+  @enforce_keys []
+  defstruct [:did]
+  @type t :: %__MODULE__{did: String.t() | nil}
+  def __schema__, do: [{"did", :did, false, false, :string}]
+  @spec decode(map()) :: {:ok, t()} | {:error, term()}
+  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
+  @spec encode(t()) :: map()
+  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
+end
+
 defmodule Rocksky.Models.GetTopArtistsOutput do
   @enforce_keys []
   defstruct [:artists]
@@ -3156,6 +3178,17 @@ defmodule Rocksky.Models.PutRsvpOutput do
   def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
 end
 
+defmodule Rocksky.Models.PutThemeSettingsInput do
+  @enforce_keys []
+  defstruct [:current_theme, :themes]
+  @type t :: %__MODULE__{current_theme: String.t() | nil, themes: [Rocksky.Models.ThemeCustomTheme.t()] | nil}
+  def __schema__, do: [{"currentTheme", :current_theme, false, false, :string}, {"themes", :themes, false, false, {:list, {:record, Rocksky.Models.ThemeCustomTheme}}}]
+  @spec decode(map()) :: {:ok, t()} | {:error, term()}
+  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
+  @spec encode(t()) :: map()
+  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
+end
+
 defmodule Rocksky.Models.RadioRecord do
   @enforce_keys [:name, :url, :created_at]
   defstruct [:name, :url, :description, :genre, :logo, :website, :created_at]
@@ -3414,17 +3447,6 @@ defmodule Rocksky.Models.ScrobbleViewDetailed do
   defstruct [:id, :user, :title, :artist, :artist_uri, :album, :album_uri, :cover, :date, :uri, :sha256, :liked, :track_uri, :likes_count, :listeners, :scrobbles, :artists, :first_scrobble, :mb_id, :isrc, :tags, :created_at, :updated_at, :album_artist, :track_number, :duration, :youtube_link, :spotify_link, :apple_music_link, :tidal_link, :disc_number, :lyrics, :composer, :genre, :label, :copyright_message, :key, :acoustid_fingerprint, :xata_version, :mbid, :bpm]
   @type t :: %__MODULE__{id: String.t() | nil, user: String.t() | nil, title: String.t() | nil, artist: String.t() | nil, artist_uri: String.t() | nil, album: String.t() | nil, album_uri: String.t() | nil, cover: String.t() | nil, date: String.t() | nil, uri: String.t() | nil, sha256: String.t() | nil, liked: boolean() | nil, track_uri: String.t() | nil, likes_count: integer() | nil, listeners: integer() | nil, scrobbles: integer() | nil, artists: [Rocksky.Models.ArtistViewBasic.t()] | nil, first_scrobble: Rocksky.Models.ScrobbleFirstScrobbleView.t() | nil, mb_id: String.t() | nil, isrc: String.t() | nil, tags: [String.t()] | nil, created_at: String.t() | nil, updated_at: String.t() | nil, album_artist: String.t() | nil, track_number: integer() | nil, duration: integer() | nil, youtube_link: String.t() | nil, spotify_link: String.t() | nil, apple_music_link: String.t() | nil, tidal_link: String.t() | nil, disc_number: integer() | nil, lyrics: String.t() | nil, composer: String.t() | nil, genre: String.t() | nil, label: String.t() | nil, copyright_message: String.t() | nil, key: String.t() | nil, acoustid_fingerprint: String.t() | nil, xata_version: integer() | nil, mbid: String.t() | nil, bpm: float() | nil}
   def __schema__, do: [{"id", :id, false, false, :string}, {"user", :user, false, false, :string}, {"title", :title, false, false, :string}, {"artist", :artist, false, false, :string}, {"artistUri", :artist_uri, false, true, :string}, {"album", :album, false, false, :string}, {"albumUri", :album_uri, false, false, :string}, {"cover", :cover, false, false, :string}, {"date", :date, false, false, :string}, {"uri", :uri, false, true, :string}, {"sha256", :sha256, false, false, :string}, {"liked", :liked, false, false, :boolean}, {"trackUri", :track_uri, false, false, :string}, {"likesCount", :likes_count, false, false, :integer}, {"listeners", :listeners, false, false, :integer}, {"scrobbles", :scrobbles, false, false, :integer}, {"artists", :artists, false, false, {:list, {:record, Rocksky.Models.ArtistViewBasic}}}, {"firstScrobble", :first_scrobble, false, false, {:record, Rocksky.Models.ScrobbleFirstScrobbleView}}, {"mbId", :mb_id, false, true, :string}, {"isrc", :isrc, false, true, :string}, {"tags", :tags, false, false, {:list, :string}}, {"createdAt", :created_at, false, false, :string}, {"updatedAt", :updated_at, false, false, :string}, {"albumArtist", :album_artist, false, true, :string}, {"trackNumber", :track_number, false, true, :integer}, {"duration", :duration, false, false, :integer}, {"youtubeLink", :youtube_link, false, true, :string}, {"spotifyLink", :spotify_link, false, true, :string}, {"appleMusicLink", :apple_music_link, false, true, :string}, {"tidalLink", :tidal_link, false, true, :string}, {"discNumber", :disc_number, false, true, :integer}, {"lyrics", :lyrics, false, true, :string}, {"composer", :composer, false, true, :string}, {"genre", :genre, false, true, :string}, {"label", :label, false, true, :string}, {"copyrightMessage", :copyright_message, false, true, :string}, {"key", :key, false, true, :string}, {"acoustidFingerprint", :acoustid_fingerprint, false, true, :string}, {"xataVersion", :xata_version, false, true, :integer}, {"mbid", :mbid, false, true, :string}, {"bpm", :bpm, false, false, :float}]
-  @spec decode(map()) :: {:ok, t()} | {:error, term()}
-  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
-  @spec encode(t()) :: map()
-  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
-end
-
-defmodule Rocksky.Models.SettingsRecord do
-  @enforce_keys [:created_at]
-  defstruct [:crossfade, :equalizer, :replay_gain, :tone, :created_at, :updated_at]
-  @type t :: %__MODULE__{crossfade: Rocksky.Models.RockboxCrossfadeSettings.t() | nil, equalizer: Rocksky.Models.RockboxEqualizerSettings.t() | nil, replay_gain: Rocksky.Models.RockboxReplayGainSettings.t() | nil, tone: Rocksky.Models.RockboxToneSettings.t() | nil, created_at: String.t(), updated_at: String.t() | nil}
-  def __schema__, do: [{"crossfade", :crossfade, false, false, {:record, Rocksky.Models.RockboxCrossfadeSettings}}, {"equalizer", :equalizer, false, false, {:record, Rocksky.Models.RockboxEqualizerSettings}}, {"replayGain", :replay_gain, false, false, {:record, Rocksky.Models.RockboxReplayGainSettings}}, {"tone", :tone, false, false, {:record, Rocksky.Models.RockboxToneSettings}}, {"createdAt", :created_at, true, false, :string}, {"updatedAt", :updated_at, false, false, :string}]
   @spec decode(map()) :: {:ok, t()} | {:error, term()}
   def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
   @spec encode(t()) :: map()
@@ -3788,6 +3810,50 @@ defmodule Rocksky.Models.StrongRef do
   defstruct [:uri, :cid]
   @type t :: %__MODULE__{uri: String.t(), cid: String.t()}
   def __schema__, do: [{"uri", :uri, true, false, :string}, {"cid", :cid, true, false, :string}]
+  @spec decode(map()) :: {:ok, t()} | {:error, term()}
+  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
+  @spec encode(t()) :: map()
+  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
+end
+
+defmodule Rocksky.Models.ThemeCustomTheme do
+  @enforce_keys [:id, :name, :base, :variables]
+  defstruct [:id, :name, :base, :variables]
+  @type t :: %__MODULE__{id: String.t(), name: String.t(), base: String.t(), variables: [Rocksky.Models.ThemeVariable.t()]}
+  def __schema__, do: [{"id", :id, true, false, :string}, {"name", :name, true, false, :string}, {"base", :base, true, false, :string}, {"variables", :variables, true, false, {:list, {:record, Rocksky.Models.ThemeVariable}}}]
+  @spec decode(map()) :: {:ok, t()} | {:error, term()}
+  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
+  @spec encode(t()) :: map()
+  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
+end
+
+defmodule Rocksky.Models.ThemeSettingsRecord do
+  @enforce_keys [:themes, :created_at]
+  defstruct [:current_theme, :themes, :created_at, :updated_at]
+  @type t :: %__MODULE__{current_theme: String.t() | nil, themes: [Rocksky.Models.ThemeCustomTheme.t()], created_at: String.t(), updated_at: String.t() | nil}
+  def __schema__, do: [{"currentTheme", :current_theme, false, false, :string}, {"themes", :themes, true, false, {:list, {:record, Rocksky.Models.ThemeCustomTheme}}}, {"createdAt", :created_at, true, false, :string}, {"updatedAt", :updated_at, false, false, :string}]
+  @spec decode(map()) :: {:ok, t()} | {:error, term()}
+  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
+  @spec encode(t()) :: map()
+  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
+end
+
+defmodule Rocksky.Models.ThemeSettingsView do
+  @enforce_keys [:themes, :created_at]
+  defstruct [:current_theme, :themes, :created_at, :updated_at]
+  @type t :: %__MODULE__{current_theme: String.t() | nil, themes: [Rocksky.Models.ThemeCustomTheme.t()], created_at: String.t(), updated_at: String.t() | nil}
+  def __schema__, do: [{"currentTheme", :current_theme, false, false, :string}, {"themes", :themes, true, false, {:list, {:record, Rocksky.Models.ThemeCustomTheme}}}, {"createdAt", :created_at, true, false, :string}, {"updatedAt", :updated_at, false, false, :string}]
+  @spec decode(map()) :: {:ok, t()} | {:error, term()}
+  def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
+  @spec encode(t()) :: map()
+  def encode(value), do: Rocksky.Codec.encode(__MODULE__, value)
+end
+
+defmodule Rocksky.Models.ThemeVariable do
+  @enforce_keys [:name, :value]
+  defstruct [:name, :value]
+  @type t :: %__MODULE__{name: String.t(), value: String.t()}
+  def __schema__, do: [{"name", :name, true, false, :string}, {"value", :value, true, false, :string}]
   @spec decode(map()) :: {:ok, t()} | {:error, term()}
   def decode(value), do: Rocksky.Codec.decode(__MODULE__, value)
   @spec encode(t()) :: map()

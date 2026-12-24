@@ -751,3 +751,13 @@ pub fn stats_get_stats(client: xrpc.Client, params: models.GetStatsParams) -> Re
 pub fn stats_get_wrapped(client: xrpc.Client, params: models.GetWrappedParams) -> Result(models.StatsWrappedView, xrpc.Error) {
   xrpc.request(client, xrpc.Get, "app.rocksky.stats.getWrapped", models.encode_get_wrapped_params(params), None, models.stats_wrapped_view_decoder())
 }
+
+/// app.rocksky.theme.getThemeSettings
+pub fn theme_get_theme_settings(client: xrpc.Client, params: models.GetThemeSettingsParams) -> Result(models.ThemeSettingsView, xrpc.Error) {
+  xrpc.request(client, xrpc.Get, "app.rocksky.theme.getThemeSettings", models.encode_get_theme_settings_params(params), None, models.theme_settings_view_decoder())
+}
+
+/// app.rocksky.theme.putThemeSettings
+pub fn theme_put_theme_settings(client: xrpc.Client, input: models.PutThemeSettingsInput) -> Result(models.ThemeSettingsView, xrpc.Error) {
+  xrpc.request(client, xrpc.Post, "app.rocksky.theme.putThemeSettings", json.object([]), Some(models.encode_put_theme_settings_input(input)), models.theme_settings_view_decoder())
+}

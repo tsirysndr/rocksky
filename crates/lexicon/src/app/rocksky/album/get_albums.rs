@@ -16,6 +16,10 @@ pub const NSID: &str = "app.rocksky.album.getAlbums";
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Parameters {
+    /// The latest listening timestamp for album rankings (inclusive) Format:
+    /// `datetime`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<String>,
     /// RSQL filter expression, e.g. `artist=="Daft Punk";year=ge=2000`.
     /// Supports ==, !=, <, <=, >, >=, =in=, =out=, and `;`/`and`, `,`/`or`
     /// combinators, `*` wildcards in string values. Filterable fields: title,
@@ -31,6 +35,14 @@ pub struct Parameters {
     /// The offset for pagination
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub offset: Option<i64>,
+    /// Rank albums by total plays or unique listeners. Defaults to plays. One
+    /// of: `plays`, `listeners`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort_by: Option<String>,
+    /// The earliest listening timestamp for album rankings (inclusive) Format:
+    /// `datetime`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<String>,
 }
 
 /// The response body.

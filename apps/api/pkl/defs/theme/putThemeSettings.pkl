@@ -1,0 +1,37 @@
+amends "../../schema/lexicon.pkl"
+
+lexicon = 1
+id = "app.rocksky.theme.putThemeSettings"
+defs = new Mapping<String, Procedure> {
+  ["main"] {
+    type = "procedure"
+    description = "Upsert the authenticated user's appearance settings. Only provided fields are replaced; omitted fields are left unchanged."
+    input {
+      encoding = "application/json"
+      schema = new ObjectType {
+        type = "object"
+        properties {
+          ["currentTheme"] = new StringType {
+            type = "string"
+            maxLength = 64
+            description = "Identifier of the theme to use."
+          }
+          ["themes"] = new Array {
+            type = "array"
+            items = new Ref {
+              type = "ref"
+              ref = "app.rocksky.theme.defs#customTheme"
+            }
+          }
+        }
+      }
+    }
+    output {
+      encoding = "application/json"
+      schema = new Ref {
+        type = "ref"
+        ref = "app.rocksky.theme.defs#settingsView"
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "lexicon": 1,
+  "id": "app.rocksky.theme.putThemeSettings",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Upsert the authenticated user's appearance settings. Only provided fields are replaced; omitted fields are left unchanged.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "currentTheme": {
+              "type": "string",
+              "description": "Identifier of the theme to use.",
+              "maxLength": 64
+            },
+            "themes": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "app.rocksky.theme.defs#customTheme"
+              }
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "ref",
+          "ref": "app.rocksky.theme.defs#settingsView"
+        }
+      }
+    }
+  }
+}

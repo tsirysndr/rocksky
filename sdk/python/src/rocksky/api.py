@@ -753,3 +753,13 @@ class XrpcClient(XrpcTransport):
         response = self.raw("GET", "app.rocksky.stats.getWrapped", params=params.model_dump(by_alias=True, exclude_unset=True), body=None)
         response.raise_for_status()
         return TypeAdapter(models.StatsWrappedView).validate_json(response.body)
+
+    def theme_get_theme_settings(self, params: models.GetThemeSettingsParams) -> models.ThemeSettingsView:
+        response = self.raw("GET", "app.rocksky.theme.getThemeSettings", params=params.model_dump(by_alias=True, exclude_unset=True), body=None)
+        response.raise_for_status()
+        return TypeAdapter(models.ThemeSettingsView).validate_json(response.body)
+
+    def theme_put_theme_settings(self, body: models.PutThemeSettingsInput) -> models.ThemeSettingsView:
+        response = self.raw("POST", "app.rocksky.theme.putThemeSettings", params=None, body=body.model_dump(by_alias=True, exclude_unset=True))
+        response.raise_for_status()
+        return TypeAdapter(models.ThemeSettingsView).validate_json(response.body)

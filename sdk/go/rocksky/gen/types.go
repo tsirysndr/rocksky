@@ -569,6 +569,21 @@ type ArtistViewDetailed struct {
 	XataVersion int `json:"xataVersion,omitempty"`
 }
 
+type AudioSettingsRecord struct {
+	// Crossfade settings
+	Crossfade *RockboxCrossfadeSettings `json:"crossfade,omitempty"`
+	// Equalizer settings
+	Equalizer *RockboxEqualizerSettings `json:"equalizer,omitempty"`
+	// Replay gain settings
+	ReplayGain *RockboxReplayGainSettings `json:"replayGain,omitempty"`
+	// Tone control settings (bass, treble, balance, channels)
+	Tone *RockboxToneSettings `json:"tone,omitempty"`
+	// When this settings record was first created.
+	CreatedAt string `json:"createdAt,omitempty"`
+	// When this settings record was last updated.
+	UpdatedAt string `json:"updatedAt,omitempty"`
+}
+
 type ChartsDecadeViewBasic struct {
 	// The first year of the decade, e.g. 1990.
 	Decade int `json:"decade,omitempty"`
@@ -1411,6 +1426,12 @@ type GetAlbumsParams struct {
 	Genre string `json:"genre,omitempty"`
 	// RSQL filter expression, e.g. `artist=="Daft Punk";year=ge=2000`. Supports ==, !=, <, <=, >, >=, =in=, =out=, and `;`/`and`, `,`/`or` combinators, `*` wildcards in string values. Filterable fields: title, artist, year, releaseDate, sha256, uri, artistUri, createdAt
 	Filter string `json:"filter,omitempty"`
+	// The earliest listening timestamp for album rankings (inclusive)
+	StartDate string `json:"startDate,omitempty"`
+	// The latest listening timestamp for album rankings (inclusive)
+	EndDate string `json:"endDate,omitempty"`
+	// Rank albums by total plays or unique listeners. Defaults to plays.
+	SortBy string `json:"sortBy,omitempty"`
 }
 
 type GetAlbumTracksOutput struct {
@@ -2058,6 +2079,11 @@ type GetStreamUrlParams struct {
 	MaxBitRate int `json:"maxBitRate,omitempty"`
 	// Preferred transcode format.
 	Format string `json:"format,omitempty"`
+}
+
+type GetThemeSettingsParams struct {
+	// DID or handle of the user whose settings to fetch. Required for unauthenticated requests.
+	DID string `json:"did,omitempty"`
 }
 
 type GetTopArtistsOutput struct {
@@ -2804,6 +2830,12 @@ type PutRsvpOutput struct {
 	Status string `json:"status,omitempty"`
 }
 
+type PutThemeSettingsInput struct {
+	// Identifier of the theme to use.
+	CurrentTheme string `json:"currentTheme,omitempty"`
+	Themes []ThemeCustomTheme `json:"themes,omitempty"`
+}
+
 type RadioRecord struct {
 	// The name of the radio station.
 	Name string `json:"name,omitempty"`
@@ -3177,21 +3209,6 @@ type ScrobbleViewDetailed struct {
 	AcoustidFingerprint string `json:"acoustidFingerprint,omitempty"`
 	XataVersion int `json:"xataVersion,omitempty"`
 	MBID string `json:"mbid,omitempty"`
-}
-
-type SettingsRecord struct {
-	// Crossfade settings
-	Crossfade *RockboxCrossfadeSettings `json:"crossfade,omitempty"`
-	// Equalizer settings
-	Equalizer *RockboxEqualizerSettings `json:"equalizer,omitempty"`
-	// Replay gain settings
-	ReplayGain *RockboxReplayGainSettings `json:"replayGain,omitempty"`
-	// Tone control settings (bass, treble, balance, channels)
-	Tone *RockboxToneSettings `json:"tone,omitempty"`
-	// When this settings record was first created.
-	CreatedAt string `json:"createdAt,omitempty"`
-	// When this settings record was last updated.
-	UpdatedAt string `json:"updatedAt,omitempty"`
 }
 
 type ShoutAuthor struct {
@@ -3750,6 +3767,44 @@ type StatusRecord struct {
 type StrongRef struct {
 	URI string `json:"uri,omitempty"`
 	CID string `json:"cid,omitempty"`
+}
+
+// ThemeCustomTheme A theme the user wrote: a name, whether it is dark or light, and its variables.
+type ThemeCustomTheme struct {
+	// Stable identifier, unique within the user's themes.
+	ID string `json:"id,omitempty"`
+	Name string `json:"name,omitempty"`
+	// Whether the theme is dark or light, derived from its background.
+	Base string `json:"base,omitempty"`
+	Variables []ThemeVariable `json:"variables,omitempty"`
+}
+
+type ThemeSettingsRecord struct {
+	// Identifier of the theme in use: a built-in preset id or one of `themes`.
+	CurrentTheme string `json:"currentTheme,omitempty"`
+	Themes []ThemeCustomTheme `json:"themes,omitempty"`
+	// When this settings record was first created.
+	CreatedAt string `json:"createdAt,omitempty"`
+	// When this settings record was last updated.
+	UpdatedAt string `json:"updatedAt,omitempty"`
+}
+
+type ThemeSettingsView struct {
+	// Identifier of the theme in use: a built-in preset id or one of `themes`.
+	CurrentTheme string `json:"currentTheme,omitempty"`
+	Themes []ThemeCustomTheme `json:"themes,omitempty"`
+	// When this settings record was first created.
+	CreatedAt string `json:"createdAt,omitempty"`
+	// When this settings record was last updated.
+	UpdatedAt string `json:"updatedAt,omitempty"`
+}
+
+// ThemeVariable One CSS custom property of a theme.
+type ThemeVariable struct {
+	// The custom property, including the leading `--` (e.g. `--color-background`).
+	Name string `json:"name,omitempty"`
+	// Any CSS colour or value accepted by the property.
+	Value string `json:"value,omitempty"`
 }
 
 type UnfollowAccountOutput struct {

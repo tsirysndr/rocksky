@@ -44,7 +44,7 @@ impl Method {
     }
 }
 
-/// Every method, sorted by NSID. 149 of them.
+/// Every method, sorted by NSID. 151 of them.
 pub const METHODS: &[Method] = &[
     // Get albums for an actor
     Method {
@@ -1235,6 +1235,22 @@ pub const METHODS: &[Method] = &[
         kind: MethodKind::Query,
         has_parameters: true,
         has_input: false,
+        has_output: true,
+    },
+    // Get a user's appearance settings: the theme in use and their custom themes. If `did` is provided the request is public; otherwise an auth token is required and the caller's own settings are returned.
+    Method {
+        nsid: "app.rocksky.theme.getThemeSettings",
+        kind: MethodKind::Query,
+        has_parameters: true,
+        has_input: false,
+        has_output: true,
+    },
+    // Upsert the authenticated user's appearance settings. Only provided fields are replaced; omitted fields are left unchanged.
+    Method {
+        nsid: "app.rocksky.theme.putThemeSettings",
+        kind: MethodKind::Procedure,
+        has_parameters: false,
+        has_input: true,
         has_output: true,
     },
 ];

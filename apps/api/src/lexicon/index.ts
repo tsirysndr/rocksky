@@ -158,6 +158,8 @@ import type * as AppRockskySpotifySeek from "./types/app/rocksky/spotify/seek";
 import type * as AppRockskyStatsGetGlobalStats from "./types/app/rocksky/stats/getGlobalStats";
 import type * as AppRockskyStatsGetStats from "./types/app/rocksky/stats/getStats";
 import type * as AppRockskyStatsGetWrapped from "./types/app/rocksky/stats/getWrapped";
+import type * as AppRockskyThemeGetThemeSettings from "./types/app/rocksky/theme/getThemeSettings";
+import type * as AppRockskyThemePutThemeSettings from "./types/app/rocksky/theme/putThemeSettings";
 import type * as FmTealAlphaActorGetProfile from "./types/fm/teal/alpha/actor/getProfile";
 import type * as FmTealAlphaActorGetProfiles from "./types/fm/teal/alpha/actor/getProfiles";
 import type * as FmTealAlphaActorSearchActors from "./types/fm/teal/alpha/actor/searchActors";
@@ -233,6 +235,7 @@ export class AppRockskyNS {
   song: AppRockskySongNS;
   spotify: AppRockskySpotifyNS;
   stats: AppRockskyStatsNS;
+  theme: AppRockskyThemeNS;
 
   constructor(server: Server) {
     this._server = server;
@@ -257,6 +260,7 @@ export class AppRockskyNS {
     this.song = new AppRockskySongNS(server);
     this.spotify = new AppRockskySpotifyNS(server);
     this.stats = new AppRockskyStatsNS(server);
+    this.theme = new AppRockskyThemeNS(server);
   }
 }
 
@@ -2073,6 +2077,36 @@ export class AppRockskyStatsNS {
     >,
   ) {
     const nsid = "app.rocksky.stats.getWrapped"; // @ts-ignore
+    return this._server.xrpc.method(nsid, cfg);
+  }
+}
+
+export class AppRockskyThemeNS {
+  _server: Server;
+
+  constructor(server: Server) {
+    this._server = server;
+  }
+
+  getThemeSettings<AV extends AuthVerifier>(
+    cfg: ConfigOf<
+      AV,
+      AppRockskyThemeGetThemeSettings.Handler<ExtractAuth<AV>>,
+      AppRockskyThemeGetThemeSettings.HandlerReqCtx<ExtractAuth<AV>>
+    >,
+  ) {
+    const nsid = "app.rocksky.theme.getThemeSettings"; // @ts-ignore
+    return this._server.xrpc.method(nsid, cfg);
+  }
+
+  putThemeSettings<AV extends AuthVerifier>(
+    cfg: ConfigOf<
+      AV,
+      AppRockskyThemePutThemeSettings.Handler<ExtractAuth<AV>>,
+      AppRockskyThemePutThemeSettings.HandlerReqCtx<ExtractAuth<AV>>
+    >,
+  ) {
+    const nsid = "app.rocksky.theme.putThemeSettings"; // @ts-ignore
     return this._server.xrpc.method(nsid, cfg);
   }
 }

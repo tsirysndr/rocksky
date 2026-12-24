@@ -343,6 +343,14 @@ class ArtistViewDetailed(RockskyModel):
     genres: list[str] | None = Field(default=None, alias="genres")
     xata_version: int | None = Field(default=None, alias="xataVersion")
 
+class AudioSettingsRecord(RockskyModel):
+    crossfade: RockboxCrossfadeSettings | None = Field(default=None, alias="crossfade")
+    equalizer: RockboxEqualizerSettings | None = Field(default=None, alias="equalizer")
+    replay_gain: RockboxReplayGainSettings | None = Field(default=None, alias="replayGain")
+    tone: RockboxToneSettings | None = Field(default=None, alias="tone")
+    created_at: str = Field(alias="createdAt")
+    updated_at: str | None = Field(default=None, alias="updatedAt")
+
 class ChartsDecadeViewBasic(RockskyModel):
     decade: int | None = Field(default=None, alias="decade")
     scrobbles: int | None = Field(default=None, alias="scrobbles")
@@ -879,6 +887,9 @@ class GetAlbumsParams(RockskyModel):
     offset: int | None = Field(default=None, alias="offset")
     genre: str | None = Field(default=None, alias="genre")
     filter: str | None = Field(default=None, alias="filter")
+    start_date: str | None = Field(default=None, alias="startDate")
+    end_date: str | None = Field(default=None, alias="endDate")
+    sort_by: str | None = Field(default=None, alias="sortBy")
 
 class GetAlbumTracksOutput(RockskyModel):
     tracks: list[SongViewBasic] | None = Field(default=None, alias="tracks")
@@ -1317,6 +1328,9 @@ class GetStreamUrlParams(RockskyModel):
     id: str = Field(alias="id")
     max_bit_rate: int | None = Field(default=None, alias="maxBitRate")
     format: str | None = Field(default=None, alias="format")
+
+class GetThemeSettingsParams(RockskyModel):
+    did: str | None = Field(default=None, alias="did")
 
 class GetTopArtistsOutput(RockskyModel):
     artists: list[ArtistViewBasic] | None = Field(default=None, alias="artists")
@@ -1791,6 +1805,10 @@ class PutRsvpOutput(RockskyModel):
     uri: str = Field(alias="uri")
     status: str = Field(alias="status")
 
+class PutThemeSettingsInput(RockskyModel):
+    current_theme: str | None = Field(default=None, alias="currentTheme")
+    themes: list[ThemeCustomTheme] | None = Field(default=None, alias="themes")
+
 class RadioRecord(RockskyModel):
     name: str = Field(alias="name")
     url: str = Field(alias="url")
@@ -2022,14 +2040,6 @@ class ScrobbleViewDetailed(RockskyModel):
     xata_version: int | None = Field(default=None, alias="xataVersion")
     mbid: str | None = Field(default=None, alias="mbid")
     bpm: float | None = Field(default=None, alias="bpm")
-
-class SettingsRecord(RockskyModel):
-    crossfade: RockboxCrossfadeSettings | None = Field(default=None, alias="crossfade")
-    equalizer: RockboxEqualizerSettings | None = Field(default=None, alias="equalizer")
-    replay_gain: RockboxReplayGainSettings | None = Field(default=None, alias="replayGain")
-    tone: RockboxToneSettings | None = Field(default=None, alias="tone")
-    created_at: str = Field(alias="createdAt")
-    updated_at: str | None = Field(default=None, alias="updatedAt")
 
 class ShoutAuthor(RockskyModel):
     id: str | None = Field(default=None, alias="id")
@@ -2356,6 +2366,28 @@ class StrongRef(RockskyModel):
     uri: str = Field(alias="uri")
     cid: str = Field(alias="cid")
 
+class ThemeCustomTheme(RockskyModel):
+    id: str = Field(alias="id")
+    name: str = Field(alias="name")
+    base: str = Field(alias="base")
+    variables: list[ThemeVariable] = Field(alias="variables")
+
+class ThemeSettingsRecord(RockskyModel):
+    current_theme: str | None = Field(default=None, alias="currentTheme")
+    themes: list[ThemeCustomTheme] = Field(alias="themes")
+    created_at: str = Field(alias="createdAt")
+    updated_at: str | None = Field(default=None, alias="updatedAt")
+
+class ThemeSettingsView(RockskyModel):
+    current_theme: str | None = Field(default=None, alias="currentTheme")
+    themes: list[ThemeCustomTheme] = Field(alias="themes")
+    created_at: str = Field(alias="createdAt")
+    updated_at: str | None = Field(default=None, alias="updatedAt")
+
+class ThemeVariable(RockskyModel):
+    name: str = Field(alias="name")
+    value: str = Field(alias="value")
+
 class UnfollowAccountOutput(RockskyModel):
     subject: ActorProfileViewBasic = Field(alias="subject")
     followers: list[ActorProfileViewBasic] = Field(alias="followers")
@@ -2431,6 +2463,7 @@ ArtistRecord.model_rebuild()
 ArtistSongViewBasic.model_rebuild()
 ArtistViewBasic.model_rebuild()
 ArtistViewDetailed.model_rebuild()
+AudioSettingsRecord.model_rebuild()
 ChartsDecadeViewBasic.model_rebuild()
 ChartsScrobblerViewBasic.model_rebuild()
 ChartsScrobbleViewBasic.model_rebuild()
@@ -2601,6 +2634,7 @@ GetStatsParams.model_rebuild()
 GetStoriesParams.model_rebuild()
 GetStreamUrlOutput.model_rebuild()
 GetStreamUrlParams.model_rebuild()
+GetThemeSettingsParams.model_rebuild()
 GetTopArtistsOutput.model_rebuild()
 GetTopArtistsParams.model_rebuild()
 GetTopScrobblersOutput.model_rebuild()
@@ -2682,6 +2716,7 @@ PutMirrorSourceInput.model_rebuild()
 PutPresetInput.model_rebuild()
 PutRsvpInput.model_rebuild()
 PutRsvpOutput.model_rebuild()
+PutThemeSettingsInput.model_rebuild()
 RadioRecord.model_rebuild()
 RadioViewBasic.model_rebuild()
 RadioViewDetailed.model_rebuild()
@@ -2706,7 +2741,6 @@ ScrobbleOutput.model_rebuild()
 ScrobbleRecord.model_rebuild()
 ScrobbleViewBasic.model_rebuild()
 ScrobbleViewDetailed.model_rebuild()
-SettingsRecord.model_rebuild()
 ShoutAuthor.model_rebuild()
 ShoutGif.model_rebuild()
 ShoutMention.model_rebuild()
@@ -2740,6 +2774,10 @@ StatsWrappedTrack.model_rebuild()
 StatsWrappedView.model_rebuild()
 StatusRecord.model_rebuild()
 StrongRef.model_rebuild()
+ThemeCustomTheme.model_rebuild()
+ThemeSettingsRecord.model_rebuild()
+ThemeSettingsView.model_rebuild()
+ThemeVariable.model_rebuild()
 UnfollowAccountOutput.model_rebuild()
 UnfollowAccountParams.model_rebuild()
 UnstarInput.model_rebuild()

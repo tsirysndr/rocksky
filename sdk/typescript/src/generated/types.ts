@@ -569,6 +569,21 @@ export interface ArtistViewDetailed {
   xataVersion?: number;
 }
 
+export interface AudioSettingsRecord {
+  /** Crossfade settings */
+  crossfade?: RockboxCrossfadeSettings;
+  /** Equalizer settings */
+  equalizer?: RockboxEqualizerSettings;
+  /** Replay gain settings */
+  replayGain?: RockboxReplayGainSettings;
+  /** Tone control settings (bass, treble, balance, channels) */
+  tone?: RockboxToneSettings;
+  /** When this settings record was first created. */
+  createdAt: DateTime;
+  /** When this settings record was last updated. */
+  updatedAt?: DateTime;
+}
+
 export interface ChartsDecadeViewBasic {
   /** The first year of the decade, e.g. 1990. */
   decade?: number;
@@ -1403,9 +1418,6 @@ export interface GetAlbumsOutput {
 }
 
 export interface GetAlbumsParams {
-  sortBy?: "plays" | "listeners";
-  startDate?: string;
-  endDate?: string;
   /** The maximum number of albums to return */
   limit?: number;
   /** The offset for pagination */
@@ -1414,6 +1426,12 @@ export interface GetAlbumsParams {
   genre?: string;
   /** RSQL filter expression, e.g. `artist=="Daft Punk";year=ge=2000`. Supports ==, !=, <, <=, >, >=, =in=, =out=, and `;`/`and`, `,`/`or` combinators, `*` wildcards in string values. Filterable fields: title, artist, year, releaseDate, sha256, uri, artistUri, createdAt */
   filter?: string;
+  /** The earliest listening timestamp for album rankings (inclusive) */
+  startDate?: DateTime;
+  /** The latest listening timestamp for album rankings (inclusive) */
+  endDate?: DateTime;
+  /** Rank albums by total plays or unique listeners. Defaults to plays. */
+  sortBy?: string;
 }
 
 export interface GetAlbumTracksOutput {
@@ -2072,6 +2090,11 @@ export interface GetStreamUrlParams {
   maxBitRate?: number;
   /** Preferred transcode format. */
   format?: string;
+}
+
+export interface GetThemeSettingsParams {
+  /** DID or handle of the user whose settings to fetch. Required for unauthenticated requests. */
+  did?: AtIdentifier;
 }
 
 export interface GetTopArtistsOutput {
@@ -2822,6 +2845,12 @@ export interface PutRsvpOutput {
   status: string;
 }
 
+export interface PutThemeSettingsInput {
+  /** Identifier of the theme to use. */
+  currentTheme?: string;
+  themes?: ThemeCustomTheme[];
+}
+
 export interface RadioRecord {
   /** The name of the radio station. */
   name: string;
@@ -3195,21 +3224,6 @@ export interface ScrobbleViewDetailed {
   acoustidFingerprint?: string;
   xataVersion?: number;
   mbid?: string;
-}
-
-export interface SettingsRecord {
-  /** Crossfade settings */
-  crossfade?: RockboxCrossfadeSettings;
-  /** Equalizer settings */
-  equalizer?: RockboxEqualizerSettings;
-  /** Replay gain settings */
-  replayGain?: RockboxReplayGainSettings;
-  /** Tone control settings (bass, treble, balance, channels) */
-  tone?: RockboxToneSettings;
-  /** When this settings record was first created. */
-  createdAt: DateTime;
-  /** When this settings record was last updated. */
-  updatedAt?: DateTime;
 }
 
 export interface ShoutAuthor {
@@ -3771,6 +3785,44 @@ export interface StrongRef {
   cid: Cid;
 }
 
+/** A theme the user wrote: a name, whether it is dark or light, and its variables. */
+export interface ThemeCustomTheme {
+  /** Stable identifier, unique within the user's themes. */
+  id: string;
+  name: string;
+  /** Whether the theme is dark or light, derived from its background. */
+  base: string;
+  variables: ThemeVariable[];
+}
+
+export interface ThemeSettingsRecord {
+  /** Identifier of the theme in use: a built-in preset id or one of `themes`. */
+  currentTheme?: string;
+  themes: ThemeCustomTheme[];
+  /** When this settings record was first created. */
+  createdAt: DateTime;
+  /** When this settings record was last updated. */
+  updatedAt?: DateTime;
+}
+
+export interface ThemeSettingsView {
+  /** Identifier of the theme in use: a built-in preset id or one of `themes`. */
+  currentTheme?: string;
+  themes: ThemeCustomTheme[];
+  /** When this settings record was first created. */
+  createdAt: DateTime;
+  /** When this settings record was last updated. */
+  updatedAt?: DateTime;
+}
+
+/** One CSS custom property of a theme. */
+export interface ThemeVariable {
+  /** The custom property, including the leading `--` (e.g. `--color-background`). */
+  name: string;
+  /** Any CSS colour or value accepted by the property. */
+  value: string;
+}
+
 export interface UnfollowAccountOutput {
   subject: ActorProfileViewBasic;
   followers: ActorProfileViewBasic[];
@@ -3987,4 +4039,6 @@ export interface Endpoints {
   "app.rocksky.stats.getGlobalStats": StatsGlobalStatsView;
   "app.rocksky.stats.getStats": StatsView;
   "app.rocksky.stats.getWrapped": StatsWrappedView;
+  "app.rocksky.theme.getThemeSettings": ThemeSettingsView;
+  "app.rocksky.theme.putThemeSettings": ThemeSettingsView;
 }

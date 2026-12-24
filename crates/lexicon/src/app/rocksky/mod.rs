@@ -23,3 +23,4 @@ pub mod shout;
 pub mod song;
 pub mod spotify;
 pub mod stats;
+pub mod theme;

@@ -744,4 +744,14 @@ defmodule Rocksky.Api do
   def stats_get_wrapped(client, params) do
     Rocksky.Xrpc.request(client, :get, "app.rocksky.stats.getWrapped", Rocksky.Models.GetWrappedParams.encode(params), nil, {:record, Rocksky.Models.StatsWrappedView})
   end
+
+  @spec theme_get_theme_settings(Rocksky.Xrpc.t(), Rocksky.Models.GetThemeSettingsParams.t()) :: {:ok, Rocksky.Models.ThemeSettingsView.t()} | {:error, term()}
+  def theme_get_theme_settings(client, params) do
+    Rocksky.Xrpc.request(client, :get, "app.rocksky.theme.getThemeSettings", Rocksky.Models.GetThemeSettingsParams.encode(params), nil, {:record, Rocksky.Models.ThemeSettingsView})
+  end
+
+  @spec theme_put_theme_settings(Rocksky.Xrpc.t(), Rocksky.Models.PutThemeSettingsInput.t()) :: {:ok, Rocksky.Models.ThemeSettingsView.t()} | {:error, term()}
+  def theme_put_theme_settings(client, input) do
+    Rocksky.Xrpc.request(client, :post, "app.rocksky.theme.putThemeSettings", %{}, Rocksky.Models.PutThemeSettingsInput.encode(input), {:record, Rocksky.Models.ThemeSettingsView})
+  end
 end

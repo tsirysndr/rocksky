@@ -1451,24 +1451,6 @@ export const schemaDict = {
         parameters: {
           type: "params",
           properties: {
-            sortBy: {
-              type: "string",
-              enum: ["plays", "listeners"],
-              description:
-                "Rank albums by total plays or unique listeners. Defaults to plays.",
-            },
-            startDate: {
-              type: "string",
-              format: "datetime",
-              description:
-                "The earliest listening timestamp for album rankings (inclusive)",
-            },
-            endDate: {
-              type: "string",
-              format: "datetime",
-              description:
-                "The latest listening timestamp for album rankings (inclusive)",
-            },
             limit: {
               type: "integer",
               description: "The maximum number of albums to return",
@@ -1488,6 +1470,24 @@ export const schemaDict = {
               description:
                 'RSQL filter expression, e.g. `artist=="Daft Punk";year=ge=2000`. Supports ==, !=, <, <=, >, >=, =in=, =out=, and `;`/`and`, `,`/`or` combinators, `*` wildcards in string values. Filterable fields: title, artist, year, releaseDate, sha256, uri, artistUri, createdAt',
               maxLength: 2048,
+            },
+            startDate: {
+              type: "string",
+              format: "datetime",
+              description:
+                "The earliest listening timestamp for album rankings (inclusive)",
+            },
+            endDate: {
+              type: "string",
+              format: "datetime",
+              description:
+                "The latest listening timestamp for album rankings (inclusive)",
+            },
+            sortBy: {
+              type: "string",
+              enum: ["plays", "listeners"],
+              description:
+                "Rank albums by total plays or unique listeners. Defaults to plays.",
             },
           },
         },
@@ -12258,6 +12258,198 @@ export const schemaDict = {
       },
     },
   },
+  AppRockskyThemeDefs: {
+    lexicon: 1,
+    id: "app.rocksky.theme.defs",
+    defs: {
+      variable: {
+        type: "object",
+        description: "One CSS custom property of a theme.",
+        required: ["name", "value"],
+        properties: {
+          name: {
+            type: "string",
+            description:
+              "The custom property, including the leading `--` (e.g. `--color-background`).",
+            maxLength: 64,
+          },
+          value: {
+            type: "string",
+            description: "Any CSS colour or value accepted by the property.",
+            maxLength: 512,
+          },
+        },
+      },
+      customTheme: {
+        type: "object",
+        description:
+          "A theme the user wrote: a name, whether it is dark or light, and its variables.",
+        required: ["id", "name", "base", "variables"],
+        properties: {
+          id: {
+            type: "string",
+            description: "Stable identifier, unique within the user's themes.",
+            maxLength: 64,
+          },
+          name: {
+            type: "string",
+            maxGraphemes: 48,
+            maxLength: 64,
+          },
+          base: {
+            type: "string",
+            description:
+              "Whether the theme is dark or light, derived from its background.",
+            knownValues: ["dark", "light"],
+          },
+          variables: {
+            type: "array",
+            items: {
+              type: "ref",
+              ref: "lex:app.rocksky.theme.defs#variable",
+            },
+          },
+        },
+      },
+      settingsView: {
+        type: "object",
+        required: ["themes", "createdAt"],
+        properties: {
+          currentTheme: {
+            type: "string",
+            description:
+              "Identifier of the theme in use: a built-in preset id or one of `themes`.",
+            maxLength: 64,
+          },
+          themes: {
+            type: "array",
+            items: {
+              type: "ref",
+              ref: "lex:app.rocksky.theme.defs#customTheme",
+            },
+          },
+          createdAt: {
+            type: "string",
+            description: "When this settings record was first created.",
+            format: "datetime",
+          },
+          updatedAt: {
+            type: "string",
+            description: "When this settings record was last updated.",
+            format: "datetime",
+          },
+        },
+      },
+    },
+  },
+  AppRockskyThemeGetThemeSettings: {
+    lexicon: 1,
+    id: "app.rocksky.theme.getThemeSettings",
+    defs: {
+      main: {
+        type: "query",
+        description:
+          "Get a user's appearance settings: the theme in use and their custom themes. If `did` is provided the request is public; otherwise an auth token is required and the caller's own settings are returned.",
+        parameters: {
+          type: "params",
+          properties: {
+            did: {
+              type: "string",
+              description:
+                "DID or handle of the user whose settings to fetch. Required for unauthenticated requests.",
+              format: "at-identifier",
+            },
+          },
+        },
+        output: {
+          encoding: "application/json",
+          schema: {
+            type: "ref",
+            ref: "lex:app.rocksky.theme.defs#settingsView",
+          },
+        },
+      },
+    },
+  },
+  AppRockskyThemePutThemeSettings: {
+    lexicon: 1,
+    id: "app.rocksky.theme.putThemeSettings",
+    defs: {
+      main: {
+        type: "procedure",
+        description:
+          "Upsert the authenticated user's appearance settings. Only provided fields are replaced; omitted fields are left unchanged.",
+        input: {
+          encoding: "application/json",
+          schema: {
+            type: "object",
+            properties: {
+              currentTheme: {
+                type: "string",
+                description: "Identifier of the theme to use.",
+                maxLength: 64,
+              },
+              themes: {
+                type: "array",
+                items: {
+                  type: "ref",
+                  ref: "lex:app.rocksky.theme.defs#customTheme",
+                },
+              },
+            },
+          },
+        },
+        output: {
+          encoding: "application/json",
+          schema: {
+            type: "ref",
+            ref: "lex:app.rocksky.theme.defs#settingsView",
+          },
+        },
+      },
+    },
+  },
+  AppRockskyThemeSettings: {
+    lexicon: 1,
+    id: "app.rocksky.theme.settings",
+    defs: {
+      main: {
+        type: "record",
+        description:
+          "A user's appearance settings: the theme in use and the themes they wrote. One record per user (rkey: self).",
+        key: "literal:self",
+        record: {
+          type: "object",
+          required: ["themes", "createdAt"],
+          properties: {
+            currentTheme: {
+              type: "string",
+              description:
+                "Identifier of the theme in use: a built-in preset id or one of `themes`.",
+              maxLength: 64,
+            },
+            themes: {
+              type: "array",
+              items: {
+                type: "ref",
+                ref: "lex:app.rocksky.theme.defs#customTheme",
+              },
+            },
+            createdAt: {
+              type: "string",
+              description: "When this settings record was first created.",
+              format: "datetime",
+            },
+            updatedAt: {
+              type: "string",
+              description: "When this settings record was last updated.",
+              format: "datetime",
+            },
+          },
+        },
+      },
+    },
+  },
   FmTealAlphaActorDefs: {
     lexicon: 1,
     id: "fm.teal.alpha.actor.defs",
@@ -13363,6 +13555,10 @@ export const ids = {
   AppRockskyStatsGetStats: "app.rocksky.stats.getStats",
   AppRockskyStatsGetWrapped: "app.rocksky.stats.getWrapped",
   ComAtprotoRepoStrongRef: "com.atproto.repo.strongRef",
+  AppRockskyThemeDefs: "app.rocksky.theme.defs",
+  AppRockskyThemeGetThemeSettings: "app.rocksky.theme.getThemeSettings",
+  AppRockskyThemePutThemeSettings: "app.rocksky.theme.putThemeSettings",
+  AppRockskyThemeSettings: "app.rocksky.theme.settings",
   FmTealAlphaActorDefs: "fm.teal.alpha.actor.defs",
   FmTealAlphaActorGetProfile: "fm.teal.alpha.actor.getProfile",
   FmTealAlphaActorGetProfiles: "fm.teal.alpha.actor.getProfiles",

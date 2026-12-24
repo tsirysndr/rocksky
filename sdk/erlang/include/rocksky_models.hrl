@@ -74,6 +74,8 @@
 -type artist_view_basic() :: #artist_view_basic{}.
 -record(artist_view_detailed, {'id' = undefined :: binary() | undefined, 'uri' = undefined :: binary() | undefined, 'name' = undefined :: binary() | undefined, 'picture' = undefined :: binary() | undefined, 'sha256' = undefined :: binary() | undefined, 'play_count' = undefined :: integer() | undefined, 'unique_listeners' = undefined :: integer() | undefined, 'tags' = undefined :: [binary()] | undefined, 'created_at' = undefined :: binary() | undefined, 'updated_at' = undefined :: binary() | undefined, 'biography' = undefined :: binary() | undefined, 'born' = undefined :: binary() | undefined, 'born_in' = undefined :: binary() | undefined, 'died' = undefined :: binary() | undefined, 'apple_music_link' = undefined :: binary() | undefined, 'spotify_link' = undefined :: binary() | undefined, 'tidal_link' = undefined :: binary() | undefined, 'youtube_link' = undefined :: binary() | undefined, 'genres' = undefined :: [binary()] | undefined, 'xata_version' = undefined :: integer() | undefined}).
 -type artist_view_detailed() :: #artist_view_detailed{}.
+-record(audio_settings_record, {'crossfade' = undefined :: rockbox_crossfade_settings() | undefined, 'equalizer' = undefined :: rockbox_equalizer_settings() | undefined, 'replay_gain' = undefined :: rockbox_replay_gain_settings() | undefined, 'tone' = undefined :: rockbox_tone_settings() | undefined, 'created_at' = undefined :: binary() | undefined, 'updated_at' = undefined :: binary() | undefined}).
+-type audio_settings_record() :: #audio_settings_record{}.
 -record(charts_decade_view_basic, {'decade' = undefined :: integer() | undefined, 'scrobbles' = undefined :: integer() | undefined, 'unique_albums' = undefined :: integer() | undefined}).
 -type charts_decade_view_basic() :: #charts_decade_view_basic{}.
 -record(charts_scrobbler_view_basic, {'id' = undefined :: binary() | undefined, 'did' = undefined :: binary() | undefined, 'handle' = undefined :: binary() | undefined, 'display_name' = undefined :: binary() | undefined, 'avatar' = undefined :: binary() | undefined, 'scrobbles' = undefined :: integer() | undefined, 'unique_artists' = undefined :: integer() | undefined, 'unique_tracks' = undefined :: integer() | undefined}).
@@ -226,7 +228,7 @@
 -type get_album_shouts_params() :: #get_album_shouts_params{}.
 -record(get_albums_output, {'albums' = undefined :: [album_view_basic()] | undefined}).
 -type get_albums_output() :: #get_albums_output{}.
--record(get_albums_params, {'limit' = undefined :: integer() | undefined, 'offset' = undefined :: integer() | undefined, 'genre' = undefined :: binary() | undefined, 'filter' = undefined :: binary() | undefined}).
+-record(get_albums_params, {'limit' = undefined :: integer() | undefined, 'offset' = undefined :: integer() | undefined, 'genre' = undefined :: binary() | undefined, 'filter' = undefined :: binary() | undefined, 'start_date' = undefined :: binary() | undefined, 'end_date' = undefined :: binary() | undefined, 'sort_by' = undefined :: binary() | undefined}).
 -type get_albums_params() :: #get_albums_params{}.
 -record(get_album_tracks_output, {'tracks' = undefined :: [song_view_basic()] | undefined}).
 -type get_album_tracks_output() :: #get_album_tracks_output{}.
@@ -414,6 +416,8 @@
 -type get_stream_url_output() :: #get_stream_url_output{}.
 -record(get_stream_url_params, {'id' = undefined :: binary() | undefined, 'max_bit_rate' = undefined :: integer() | undefined, 'format' = undefined :: binary() | undefined}).
 -type get_stream_url_params() :: #get_stream_url_params{}.
+-record(get_theme_settings_params, {'did' = undefined :: binary() | undefined}).
+-type get_theme_settings_params() :: #get_theme_settings_params{}.
 -record(get_top_artists_output, {'artists' = undefined :: [artist_view_basic()] | undefined}).
 -type get_top_artists_output() :: #get_top_artists_output{}.
 -record(get_top_artists_params, {'did' = undefined :: binary() | undefined, 'limit' = undefined :: integer() | undefined, 'offset' = undefined :: integer() | undefined, 'start_date' = undefined :: binary() | undefined, 'end_date' = undefined :: binary() | undefined}).
@@ -576,6 +580,8 @@
 -type put_rsvp_input() :: #put_rsvp_input{}.
 -record(put_rsvp_output, {'uri' = undefined :: binary() | undefined, 'status' = undefined :: binary() | undefined}).
 -type put_rsvp_output() :: #put_rsvp_output{}.
+-record(put_theme_settings_input, {'current_theme' = undefined :: binary() | undefined, 'themes' = undefined :: [theme_custom_theme()] | undefined}).
+-type put_theme_settings_input() :: #put_theme_settings_input{}.
 -record(radio_record, {'name' = undefined :: binary() | undefined, 'url' = undefined :: binary() | undefined, 'description' = undefined :: binary() | undefined, 'genre' = undefined :: binary() | undefined, 'logo' = undefined :: blob_ref() | undefined, 'website' = undefined :: binary() | undefined, 'created_at' = undefined :: binary() | undefined}).
 -type radio_record() :: #radio_record{}.
 -record(radio_view_basic, {'id' = undefined :: binary() | undefined, 'name' = undefined :: binary() | undefined, 'description' = undefined :: binary() | undefined, 'created_at' = undefined :: binary() | undefined}).
@@ -624,8 +630,6 @@
 -type scrobble_view_basic() :: #scrobble_view_basic{}.
 -record(scrobble_view_detailed, {'id' = undefined :: binary() | undefined, 'user' = undefined :: binary() | undefined, 'title' = undefined :: binary() | undefined, 'artist' = undefined :: binary() | undefined, 'artist_uri' = undefined :: binary() | undefined, 'album' = undefined :: binary() | undefined, 'album_uri' = undefined :: binary() | undefined, 'cover' = undefined :: binary() | undefined, 'date' = undefined :: binary() | undefined, 'uri' = undefined :: binary() | undefined, 'sha256' = undefined :: binary() | undefined, 'liked' = undefined :: boolean() | undefined, 'track_uri' = undefined :: binary() | undefined, 'likes_count' = undefined :: integer() | undefined, 'listeners' = undefined :: integer() | undefined, 'scrobbles' = undefined :: integer() | undefined, 'artists' = undefined :: [artist_view_basic()] | undefined, 'first_scrobble' = undefined :: scrobble_first_scrobble_view() | undefined, 'mb_id' = undefined :: binary() | undefined, 'isrc' = undefined :: binary() | undefined, 'tags' = undefined :: [binary()] | undefined, 'created_at' = undefined :: binary() | undefined, 'updated_at' = undefined :: binary() | undefined, 'album_artist' = undefined :: binary() | undefined, 'track_number' = undefined :: integer() | undefined, 'duration' = undefined :: integer() | undefined, 'youtube_link' = undefined :: binary() | undefined, 'spotify_link' = undefined :: binary() | undefined, 'apple_music_link' = undefined :: binary() | undefined, 'tidal_link' = undefined :: binary() | undefined, 'disc_number' = undefined :: integer() | undefined, 'lyrics' = undefined :: binary() | undefined, 'composer' = undefined :: binary() | undefined, 'genre' = undefined :: binary() | undefined, 'label' = undefined :: binary() | undefined, 'copyright_message' = undefined :: binary() | undefined, 'key' = undefined :: binary() | undefined, 'acoustid_fingerprint' = undefined :: binary() | undefined, 'xata_version' = undefined :: integer() | undefined, 'mbid' = undefined :: binary() | undefined, 'bpm' = undefined :: float() | undefined}).
 -type scrobble_view_detailed() :: #scrobble_view_detailed{}.
--record(settings_record, {'crossfade' = undefined :: rockbox_crossfade_settings() | undefined, 'equalizer' = undefined :: rockbox_equalizer_settings() | undefined, 'replay_gain' = undefined :: rockbox_replay_gain_settings() | undefined, 'tone' = undefined :: rockbox_tone_settings() | undefined, 'created_at' = undefined :: binary() | undefined, 'updated_at' = undefined :: binary() | undefined}).
--type settings_record() :: #settings_record{}.
 -record(shout_author, {'id' = undefined :: binary() | undefined, 'did' = undefined :: binary() | undefined, 'handle' = undefined :: binary() | undefined, 'display_name' = undefined :: binary() | undefined, 'avatar' = undefined :: binary() | undefined}).
 -type shout_author() :: #shout_author{}.
 -record(shout_gif, {'url' = undefined :: binary() | undefined, 'preview_url' = undefined :: binary() | undefined, 'alt' = undefined :: binary() | undefined, 'width' = undefined :: integer() | undefined, 'height' = undefined :: integer() | undefined}).
@@ -692,6 +696,14 @@
 -type status_record() :: #status_record{}.
 -record(strong_ref, {'uri' = undefined :: binary() | undefined, 'cid' = undefined :: binary() | undefined}).
 -type strong_ref() :: #strong_ref{}.
+-record(theme_custom_theme, {'id' = undefined :: binary() | undefined, 'name' = undefined :: binary() | undefined, 'base' = undefined :: binary() | undefined, 'variables' = undefined :: [theme_variable()] | undefined}).
+-type theme_custom_theme() :: #theme_custom_theme{}.
+-record(theme_settings_record, {'current_theme' = undefined :: binary() | undefined, 'themes' = undefined :: [theme_custom_theme()] | undefined, 'created_at' = undefined :: binary() | undefined, 'updated_at' = undefined :: binary() | undefined}).
+-type theme_settings_record() :: #theme_settings_record{}.
+-record(theme_settings_view, {'current_theme' = undefined :: binary() | undefined, 'themes' = undefined :: [theme_custom_theme()] | undefined, 'created_at' = undefined :: binary() | undefined, 'updated_at' = undefined :: binary() | undefined}).
+-type theme_settings_view() :: #theme_settings_view{}.
+-record(theme_variable, {'name' = undefined :: binary() | undefined, 'value' = undefined :: binary() | undefined}).
+-type theme_variable() :: #theme_variable{}.
 -record(unfollow_account_output, {'subject' = undefined :: actor_profile_view_basic() | undefined, 'followers' = undefined :: [actor_profile_view_basic()] | undefined, 'cursor' = undefined :: binary() | undefined}).
 -type unfollow_account_output() :: #unfollow_account_output{}.
 -record(unfollow_account_params, {'account' = undefined :: binary() | undefined}).

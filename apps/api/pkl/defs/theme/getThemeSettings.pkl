@@ -1,0 +1,27 @@
+amends "../../schema/lexicon.pkl"
+
+lexicon = 1
+id = "app.rocksky.theme.getThemeSettings"
+defs = new Mapping<String, Query> {
+  ["main"] {
+    type = "query"
+    description = "Get a user's appearance settings: the theme in use and their custom themes. If `did` is provided the request is public; otherwise an auth token is required and the caller's own settings are returned."
+    parameters {
+      type = "params"
+      properties {
+        ["did"] = new StringType {
+          type = "string"
+          format = "at-identifier"
+          description = "DID or handle of the user whose settings to fetch. Required for unauthenticated requests."
+        }
+      }
+    }
+    output {
+      encoding = "application/json"
+      schema = new Ref {
+        type = "ref"
+        ref = "app.rocksky.theme.defs#settingsView"
+      }
+    }
+  }
+}

@@ -861,6 +861,28 @@ pub struct ArtistViewDetailed {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct AudioSettingsRecord {
+    /// Crossfade settings
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crossfade: Option<RockboxCrossfadeSettings>,
+    /// Equalizer settings
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equalizer: Option<RockboxEqualizerSettings>,
+    /// Replay gain settings
+    #[serde(rename = "replayGain", default, skip_serializing_if = "Option::is_none")]
+    pub replay_gain: Option<RockboxReplayGainSettings>,
+    /// Tone control settings (bass, treble, balance, channels)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tone: Option<RockboxToneSettings>,
+    /// When this settings record was first created.
+    #[serde(rename = "createdAt")]
+    pub created_at: DateTime<Utc>,
+    /// When this settings record was last updated.
+    #[serde(rename = "updatedAt", default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ChartsDecadeViewBasic {
     /// The first year of the decade, e.g. 1990.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2099,6 +2121,15 @@ pub struct GetAlbumsParams {
     /// RSQL filter expression, e.g. `artist=="Daft Punk";year=ge=2000`. Supports ==, !=, <, <=, >, >=, =in=, =out=, and `;`/`and`, `,`/`or` combinators, `*` wildcards in string values. Filterable fields: title, artist, year, releaseDate, sha256, uri, artistUri, createdAt
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter: Option<String>,
+    /// The earliest listening timestamp for album rankings (inclusive)
+    #[serde(rename = "startDate", default, skip_serializing_if = "Option::is_none")]
+    pub start_date: Option<DateTime<Utc>>,
+    /// The latest listening timestamp for album rankings (inclusive)
+    #[serde(rename = "endDate", default, skip_serializing_if = "Option::is_none")]
+    pub end_date: Option<DateTime<Utc>>,
+    /// Rank albums by total plays or unique listeners. Defaults to plays.
+    #[serde(rename = "sortBy", default, skip_serializing_if = "Option::is_none")]
+    pub sort_by: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -3039,6 +3070,13 @@ pub struct GetStreamUrlParams {
     /// Preferred transcode format.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct GetThemeSettingsParams {
+    /// DID or handle of the user whose settings to fetch. Required for unauthenticated requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub did: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -4122,6 +4160,15 @@ pub struct PutRsvpOutput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct PutThemeSettingsInput {
+    /// Identifier of the theme to use.
+    #[serde(rename = "currentTheme", default, skip_serializing_if = "Option::is_none")]
+    pub current_theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub themes: Vec<ThemeCustomTheme>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct RadioRecord {
     /// The name of the radio station.
     pub name: String,
@@ -4682,28 +4729,6 @@ pub struct ScrobbleViewDetailed {
     pub xata_version: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mbid: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct SettingsRecord {
-    /// Crossfade settings
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub crossfade: Option<RockboxCrossfadeSettings>,
-    /// Equalizer settings
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub equalizer: Option<RockboxEqualizerSettings>,
-    /// Replay gain settings
-    #[serde(rename = "replayGain", default, skip_serializing_if = "Option::is_none")]
-    pub replay_gain: Option<RockboxReplayGainSettings>,
-    /// Tone control settings (bass, treble, balance, channels)
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tone: Option<RockboxToneSettings>,
-    /// When this settings record was first created.
-    #[serde(rename = "createdAt")]
-    pub created_at: DateTime<Utc>,
-    /// When this settings record was last updated.
-    #[serde(rename = "updatedAt", default, skip_serializing_if = "Option::is_none")]
-    pub updated_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -5538,6 +5563,54 @@ pub struct StatusRecord {
 pub struct StrongRef {
     pub uri: String,
     pub cid: String,
+}
+
+/// A theme the user wrote: a name, whether it is dark or light, and its variables.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ThemeCustomTheme {
+    /// Stable identifier, unique within the user's themes.
+    pub id: String,
+    pub name: String,
+    /// Whether the theme is dark or light, derived from its background.
+    pub base: String,
+    pub variables: Vec<ThemeVariable>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ThemeSettingsRecord {
+    /// Identifier of the theme in use: a built-in preset id or one of `themes`.
+    #[serde(rename = "currentTheme", default, skip_serializing_if = "Option::is_none")]
+    pub current_theme: Option<String>,
+    pub themes: Vec<ThemeCustomTheme>,
+    /// When this settings record was first created.
+    #[serde(rename = "createdAt")]
+    pub created_at: DateTime<Utc>,
+    /// When this settings record was last updated.
+    #[serde(rename = "updatedAt", default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ThemeSettingsView {
+    /// Identifier of the theme in use: a built-in preset id or one of `themes`.
+    #[serde(rename = "currentTheme", default, skip_serializing_if = "Option::is_none")]
+    pub current_theme: Option<String>,
+    pub themes: Vec<ThemeCustomTheme>,
+    /// When this settings record was first created.
+    #[serde(rename = "createdAt")]
+    pub created_at: DateTime<Utc>,
+    /// When this settings record was last updated.
+    #[serde(rename = "updatedAt", default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<DateTime<Utc>>,
+}
+
+/// One CSS custom property of a theme.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct ThemeVariable {
+    /// The custom property, including the leading `--` (e.g. `--color-background`).
+    pub name: String,
+    /// Any CSS colour or value accepted by the property.
+    pub value: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

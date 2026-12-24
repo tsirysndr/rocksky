@@ -1,0 +1,80 @@
+amends "../../schema/lexicon.pkl"
+
+lexicon = 1
+id = "app.rocksky.theme.defs"
+defs = new Mapping<String, ObjectType> {
+  ["variable"] {
+    type = "object"
+    description = "One CSS custom property of a theme."
+    required = List("name", "value")
+    properties {
+      ["name"] = new StringType {
+        type = "string"
+        maxLength = 64
+        description = "The custom property, including the leading `--` (e.g. `--color-background`)."
+      }
+      ["value"] = new StringType {
+        type = "string"
+        maxLength = 512
+        description = "Any CSS colour or value accepted by the property."
+      }
+    }
+  }
+  ["customTheme"] {
+    type = "object"
+    description = "A theme the user wrote: a name, whether it is dark or light, and its variables."
+    required = List("id", "name", "base", "variables")
+    properties {
+      ["id"] = new StringType {
+        type = "string"
+        maxLength = 64
+        description = "Stable identifier, unique within the user's themes."
+      }
+      ["name"] = new StringType {
+        type = "string"
+        maxLength = 64
+        maxGraphemes = 48
+      }
+      ["base"] = new StringType {
+        type = "string"
+        knownValues = List("dark", "light")
+        description = "Whether the theme is dark or light, derived from its background."
+      }
+      ["variables"] = new Array {
+        type = "array"
+        items = new Ref {
+          type = "ref"
+          ref = "app.rocksky.theme.defs#variable"
+        }
+      }
+    }
+  }
+  ["settingsView"] {
+    type = "object"
+    required = List("themes", "createdAt")
+    properties {
+      ["currentTheme"] = new StringType {
+        type = "string"
+        maxLength = 64
+        description = "Identifier of the theme in use: a built-in preset id or one of `themes`."
+      }
+      ["themes"] = new Array {
+        type = "array"
+        items = new Ref {
+          type = "ref"
+          ref = "app.rocksky.theme.defs#customTheme"
+        }
+      }
+      ["createdAt"] = new StringType {
+        type = "string"
+        format = "datetime"
+        description = "When this settings record was first created."
+      }
+      ["updatedAt"] = new StringType {
+        type = "string"
+        format = "datetime"
+        description = "When this settings record was last updated."
+      }
+    }
+  }
+}

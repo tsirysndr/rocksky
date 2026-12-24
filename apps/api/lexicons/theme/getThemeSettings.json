@@ -1,0 +1,27 @@
+{
+  "lexicon": 1,
+  "id": "app.rocksky.theme.getThemeSettings",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "Get a user's appearance settings: the theme in use and their custom themes. If `did` is provided the request is public; otherwise an auth token is required and the caller's own settings are returned.",
+      "parameters": {
+        "type": "params",
+        "properties": {
+          "did": {
+            "type": "string",
+            "description": "DID or handle of the user whose settings to fetch. Required for unauthenticated requests.",
+            "format": "at-identifier"
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "ref",
+          "ref": "app.rocksky.theme.defs#settingsView"
+        }
+      }
+    }
+  }
+}
