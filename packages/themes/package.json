@@ -1,0 +1,19 @@
+{
+  "name": "@rocksky/themes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rocksky colour themes: tokens, presets, the CSS editor format, custom theme storage and application to the document",
+  "type": "module",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vitest": "^3.0.4"
+  }
+}

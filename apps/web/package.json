@@ -28,6 +28,7 @@
     "@hookform/resolvers": "^4.0.0",
     "@iconify-json/teenyicons": "^1.2.2",
     "@rocksky/sdk": "workspace:*",
+    "@rocksky/themes": "workspace:*",
     "@styled-icons/bootstrap": "^10.47.0",
     "@styled-icons/boxicons-logos": "^10.47.0",
     "@styled-icons/boxicons-regular": "^10.47.0",

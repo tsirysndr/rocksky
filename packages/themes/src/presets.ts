@@ -27,6 +27,45 @@ type Palette = {
   warning: string;
 };
 
+/// Relative luminance of a hex or rgb() colour, or null for anything else.
+export function luminance(color: string): number | null {
+  const hex = color.trim().match(/^#([0-9a-f]{3,8})$/i)?.[1];
+  let rgb: number[] | null = null;
+  if (hex) {
+    const digits =
+      hex.length <= 4 ? [...hex].map((c) => c + c).join("") : hex;
+    rgb = [0, 2, 4].map((i) => Number.parseInt(digits.slice(i, i + 2), 16));
+  } else {
+    const m = color.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i);
+    if (m) rgb = [Number(m[1]), Number(m[2]), Number(m[3])];
+  }
+  if (!rgb || rgb.some((c) => Number.isNaN(c))) return null;
+  const [r, g, b] = rgb.map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/// WCAG contrast ratio between two colours, when both are parseable.
+export function contrast(a: string, b: string): number | null {
+  const la = luminance(a);
+  const lb = luminance(b);
+  if (la === null || lb === null) return null;
+  const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/// The text colour that reads better on a filled surface: white or near
+/// black, whichever has the higher contrast ratio. Pastel, yellow and hot
+/// pink primaries all end up with the dark text.
+export function contrastText(fill: string, fallback = "#ffffff"): string {
+  const light = contrast(fill, "#ffffff");
+  const dark = contrast(fill, "#111111");
+  if (light === null || dark === null) return fallback;
+  return dark > light ? "#111111" : "#ffffff";
+}
+
 function derive(base: ThemeBase, p: Palette): TokenValues {
   const dark = base === "dark";
   return {
@@ -43,8 +82,8 @@ function derive(base: ThemeBase, p: Palette): TokenValues {
     "--color-text-muted": p.textMuted,
     "--color-placeholder": `color-mix(in srgb, ${p.text} 70%, transparent)`,
     "--color-clear-input": p.text,
-    "--color-button-text": dark ? "#000000" : "#ffffff",
-    "--color-on-primary": "#ffffff",
+    "--color-button-text": contrastText(dark ? p.primary : p.surface, dark ? "#ffffff" : "#111111"),
+    "--color-on-primary": contrastText(p.primary),
     "--color-primary": p.primary,
     "--color-purple": p.purple,
     "--color-blue": p.blue,
@@ -100,6 +139,8 @@ const rockskyDark = theme(
   },
   {
     "--color-default-button": "rgba(255, 255, 255, 0.06)",
+    "--color-button-text": "#000000",
+    "--color-on-primary": "#ffffff",
     "--color-placeholder": "#ffffffb4",
     "--color-clear-input": "#ffffff",
     "--color-bar": "rgb(255, 129, 175)",
@@ -132,6 +173,8 @@ const rockskyLight = theme(
   },
   {
     "--color-default-button": "rgba(0, 0, 0, 0.05)",
+    "--color-button-text": "#ffffff",
+    "--color-on-primary": "#ffffff",
     "--color-placeholder": "#3b3b3bb4",
     "--color-clear-input": "#000000",
     "--color-bar": "rgba(255, 40, 118, 0.1)",

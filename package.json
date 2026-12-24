@@ -53,7 +53,8 @@
     "apps/spotify-proxy",
     "apps/uploads",
     "apps/xata-proxy",
-    "apps/cast"
+    "apps/cast",
+    "packages/themes"
   ],
   "overrides": {
     "react": "^18.3.1",
