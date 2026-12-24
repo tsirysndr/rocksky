@@ -36,7 +36,7 @@ export const getModalStyles = (albumArt?: string) => ({
     },
     Bar: {
       style: () => ({
-        backgroundColor: "rgba(177, 178, 181, 0.218)",
+        backgroundColor: "color-mix(in srgb, var(--color-text) 22%, transparent)",
       }),
     },
   },
@@ -74,7 +74,7 @@ export default {
     },
     Bar: {
       style: () => ({
-        backgroundColor: "rgba(177, 178, 181, 0.218)",
+        backgroundColor: "color-mix(in srgb, var(--color-text) 22%, transparent)",
       }),
     },
   },

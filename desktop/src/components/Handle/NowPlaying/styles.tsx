@@ -8,12 +8,12 @@ export const styles = {
     },
     BarProgress: {
       style: () => ({
-        backgroundColor: "rgb(254, 9, 156)",
+        backgroundColor: "var(--color-primary)",
       }),
     },
     Bar: {
       style: () => ({
-        backgroundColor: "rgba(177, 178, 181, 0.218)",
+        backgroundColor: "color-mix(in srgb, var(--color-text) 22%, transparent)",
       }),
     },
   },
