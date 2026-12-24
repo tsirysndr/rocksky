@@ -67,6 +67,18 @@ matching client source = do
     # Container.withExec [ "cargo", "test", "--release", "--locked", "-p", "rocksky-matching", "--jobs", "2" ]
   pure "Matching regression tests passed"
 
+uploads :: Client -> Directory -> Aff String
+uploads client source = do
+  void $ Container.sync $ rust client "uploads"
+    # Container.withDirectoryWith "/src" source
+        (Container.defaultWithDirectoryOpts
+          { include = Just [ "Cargo.toml", "Cargo.lock", "crates/**" ]
+          , exclude = Just [ "**/target", "**/.env", "**/.env.*" ]
+          })
+    # Container.withExec [ "cargo", "clippy", "--locked", "-p", "rocksky-uploads", "--all-targets", "--no-deps", "--", "-D", "warnings" ]
+    # Container.withExec [ "cargo", "test", "--release", "--locked", "-p", "rocksky-uploads", "--jobs", "2" ]
+  pure "Upload service tests passed"
+
 submissions :: Client -> Directory -> Aff String
 submissions client source = do
   let
@@ -274,6 +286,8 @@ definitions =
           (Module.argument "source") tracklist
       , Module.function "matching" "Run the full matching regression suite with SQLite and mock providers."
           (Module.argument "source") matching
+      , Module.function "uploads" "Lint and test the upload service against in-memory stand-ins and audio fixtures."
+          (Module.argument "source") uploads
       , Module.function "submissions" "Check the dashboard and worker backends, ingestion, and crash recovery with PostgreSQL."
           (Module.argument "source") submissions
       , Module.function "riff" "Check Riff formatting, Clippy, tests, and its real HTTP binary with static DuckDB."

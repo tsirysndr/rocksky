@@ -26,6 +26,7 @@ jobs:
       remote_ws: ${{ steps.filter.outputs.remote_ws }}
       submissions: ${{ steps.filter.outputs.submissions }}
       matching: ${{ steps.filter.outputs.matching }}
+      uploads: ${{ steps.filter.outputs.uploads }}
       musicbrainz: ${{ steps.filter.outputs.musicbrainz }}
     steps:
     - uses: actions/checkout@v4
@@ -118,6 +119,17 @@ jobs:
             - 'Cargo.toml'
             - 'Cargo.lock'
             - '.github/workflows/tests.yml'
+          uploads:
+            - '.fluentci/**'
+            - '.github/actions/**'
+            - 'fluentci.toml'
+            - '.github/workflows/fluentci-modules.yml'
+            - 'crates/uploads/**'
+            - 'crates/audio/**'
+            - 'crates/analysis/**'
+            - 'Cargo.toml'
+            - 'Cargo.lock'
+            - '.github/workflows/tests.yml'
     needs:
     - fluentci-modules
   api-contracts:
@@ -170,6 +182,23 @@ jobs:
       with:
         module: rust
         function: matching
+        arguments: '{"source":"."}'
+  uploads:
+    needs:
+    - fluentci-modules
+    - changes
+    if: needs.changes.outputs.uploads == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up FluentCI
+      uses: ./.github/actions/setup-fluentci
+    - name: Upload service lint and tests (PureScript FluentCI)
+      uses: ./.github/actions/fluentci
+      with:
+        module: rust
+        function: uploads
         arguments: '{"source":"."}'
   cli:
     needs:
