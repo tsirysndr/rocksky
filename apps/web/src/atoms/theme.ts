@@ -63,6 +63,16 @@ export const randomThemeAtom = atom(null, (get, set) => {
   return apply((v) => set(baseThemeAtom, v), next);
 });
 
+/// Replaces the whole custom list (what the account record holds) without
+/// changing the selection.
+export const replaceCustomThemesAtom = atom(
+  null,
+  (_get, set, themes: Theme[]) => {
+    storeCustomThemes(themes);
+    set(baseCustomThemesAtom, themes);
+  },
+);
+
 /// Adds or replaces a custom theme and makes it the current one.
 export const saveCustomThemeAtom = atom(null, (get, set, theme: Theme) => {
   const others = get(baseCustomThemesAtom).filter((t) => t.id !== theme.id);

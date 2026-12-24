@@ -33,7 +33,7 @@ function isTheme(value: unknown): value is Theme {
 
 /// Fills any token a stored theme lacks (added after it was saved) from the
 /// stock theme of the same base, so old saves keep rendering completely.
-function complete(theme: Theme): Theme {
+export function completeTheme(theme: Theme): Theme {
   const fallback = findPreset(
     theme.base === "dark" ? "rocksky-dark" : "rocksky-light",
   )!;
@@ -50,7 +50,7 @@ export function loadCustomThemes(): Theme[] {
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isTheme).map(complete);
+    return parsed.filter(isTheme).map(completeTheme);
   } catch {
     return [];
   }

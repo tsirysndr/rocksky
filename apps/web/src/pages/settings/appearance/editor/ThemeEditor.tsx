@@ -267,8 +267,18 @@ export function ThemeEditor() {
   );
   const [text, setText] = useState(() => themeToCss(source));
   const [live, setLive] = useState(false);
+  const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  // Started from the current theme (no `from`), the editor follows it as it
+  // changes elsewhere (shortcuts, the menu switch), but never over unsaved
+  // edits.
+  useEffect(() => {
+    if (editing || search.from || dirty) return;
+    setName(`${source.name} (custom)`);
+    setText(themeToCss(source));
+  }, [editing, search.from, dirty, source]);
 
   const parsed = useMemo(() => parseThemeCss(text), [text]);
   // Dark or light follows from the background colour, so there is nothing to
@@ -343,6 +353,7 @@ export function ThemeEditor() {
     const header = readHeader(imported);
     if (header) setName(header.name);
     setText(imported);
+    setDirty(true);
   };
 
   return (
@@ -368,7 +379,10 @@ export function ThemeEditor() {
                 Name
                 <input
                   value={name}
-                  onChange={(e) => setName(e.target.value)}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setDirty(true);
+                  }}
                   placeholder="My theme"
                   maxLength={48}
                 />
@@ -380,7 +394,10 @@ export function ThemeEditor() {
                 height="520px"
                 theme={darkMode ? "dark" : "light"}
                 extensions={extensions}
-                onChange={setText}
+                onChange={(value) => {
+                  setText(value);
+                  setDirty(true);
+                }}
                 basicSetup={{
                   lineNumbers: true,
                   foldGutter: false,
@@ -424,7 +441,14 @@ export function ThemeEditor() {
               >
                 {editing ? "Save changes" : "Save theme"}
               </Action>
-              <Action onClick={() => setText(themeToCss(source))}>Reset</Action>
+              <Action
+                onClick={() => {
+                  setText(themeToCss(source));
+                  setDirty(false);
+                }}
+              >
+                Reset
+              </Action>
               <Action
                 onClick={() =>
                   download(

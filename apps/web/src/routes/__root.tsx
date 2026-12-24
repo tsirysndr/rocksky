@@ -15,6 +15,7 @@ import StickyPlayer from "../components/StickyPlayer";
 import LibrarySearchModal from "../layouts/Search/LibrarySearchModal";
 import SearchModal from "../layouts/Search/SearchModal";
 import { useLiveScrobbleUpdates } from "../hooks/useLiveScrobbleUpdates";
+import { useThemeSync } from "../hooks/useThemeSync";
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -22,6 +23,7 @@ export const Route = createRootRoute({
 
 function RootComponent() {
   useLiveScrobbleUpdates();
+  useThemeSync();
   const { themeId } = useAtomValue(themeAtom);
 
   // Variables go on <html>, so baseui's portals (mounted on document.body,
