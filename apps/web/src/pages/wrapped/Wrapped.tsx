@@ -1034,7 +1034,7 @@ export default function WrappedPage() {
                   <button
                     onClick={handleDownload}
                     disabled={downloading}
-                    className="flex items-center gap-2 px-6 py-3 rounded-full font-bold text-[var(--color-text)] transition-opacity"
+                    className="flex items-center gap-2 px-6 py-3 rounded-full font-bold text-[var(--color-on-primary)] transition-opacity"
                     style={{
                       background: "linear-gradient(135deg, var(--color-primary), var(--color-purple))",
                       opacity: downloading ? 0.6 : 1,

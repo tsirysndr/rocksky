@@ -608,7 +608,7 @@ export default function WrappedPage() {
                       <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "var(--color-purple)", fontFamily: "'Syne', sans-serif" }}>
                         #1 Artist
                       </span>
-                      <p className="text-xl font-black text-white truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <p className="text-xl font-black text-[var(--color-text)] truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.topArtists[0].name}
                       </p>
                       <p className="text-sm m-0" style={{ color: "color-mix(in srgb, var(--color-text) 50%, transparent)" }}>
@@ -638,7 +638,7 @@ export default function WrappedPage() {
                           </div>
                         )}
                       </div>
-                      <p className="text-white font-semibold flex-1 truncate text-sm m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <p className="text-[var(--color-text)] font-semibold flex-1 truncate text-sm m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {artist.name}
                       </p>
                       <p className="text-xs shrink-0 m-0" style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)" }}>
@@ -684,7 +684,7 @@ export default function WrappedPage() {
                       <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "var(--color-primary)", fontFamily: "'Syne', sans-serif" }}>
                         #1 Track
                       </span>
-                      <p className="text-xl font-black text-white truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <p className="text-xl font-black text-[var(--color-text)] truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.topTracks[0].title}
                       </p>
                       <p className="text-sm m-0" style={{ color: "color-mix(in srgb, var(--color-text) 50%, transparent)" }}>
@@ -715,7 +715,7 @@ export default function WrappedPage() {
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <p className="text-white font-semibold text-sm truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                        <p className="text-[var(--color-text)] font-semibold text-sm truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                           {track.title}
                         </p>
                         <p className="text-xs truncate m-0" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)" }}>
@@ -754,7 +754,7 @@ export default function WrappedPage() {
                         <span className="text-[10px] font-bold" style={{ color: i === 0 ? "var(--color-primary)" : "color-mix(in srgb, var(--color-text) 30%, transparent)" }}>
                           #{i + 1}
                         </span>
-                        <p className="text-white text-xs font-semibold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                        <p className="text-[var(--color-text)] text-xs font-semibold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                           {album.title}
                         </p>
                         <p className="text-[10px] truncate m-0" style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)" }}>
@@ -852,7 +852,7 @@ export default function WrappedPage() {
                         <IconSparkles size={13} color="var(--color-warning)" />
                         <SectionLabel>First scrobble of {scope}</SectionLabel>
                       </div>
-                      <p className="text-white font-bold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <p className="text-[var(--color-text)] font-bold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.firstScrobble.trackTitle}
                       </p>
                       <p className="text-sm truncate m-0 mt-0.5" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)" }}>
@@ -871,7 +871,7 @@ export default function WrappedPage() {
                         <IconSparkles size={13} color="var(--color-purple)" />
                         <SectionLabel>Last scrobble of {scope}</SectionLabel>
                       </div>
-                      <p className="text-white font-bold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <p className="text-[var(--color-text)] font-bold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.lastScrobble.trackTitle}
                       </p>
                       <p className="text-sm truncate m-0 mt-0.5" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)" }}>
@@ -914,7 +914,7 @@ export default function WrappedPage() {
                 <button
                   onClick={handleDownload}
                   disabled={downloading}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold text-white border-none cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold text-[var(--color-on-primary)] border-none cursor-pointer"
                   style={{
                     background: "linear-gradient(135deg, var(--color-primary), var(--color-purple))",
                     opacity: downloading ? 0.6 : 1,
@@ -929,7 +929,7 @@ export default function WrappedPage() {
                 <button
                   onClick={handleCopyAltText}
                   title="Copy the alt text describing this card"
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold text-white cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold text-[var(--color-text)] cursor-pointer"
                   style={{
                     background: "color-mix(in srgb, var(--color-text) 8%, transparent)",
                     border: "1px solid color-mix(in srgb, var(--color-text) 14%, transparent)",
