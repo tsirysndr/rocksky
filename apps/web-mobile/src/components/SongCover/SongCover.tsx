@@ -1,3 +1,4 @@
+import { IconMusic } from "@tabler/icons-react";
 import { css } from "@emotion/react";
 import styled from "@emotion/styled";
 
@@ -94,10 +95,9 @@ function SongCover(props: SongCoverProps) {
             alignItems: "center",
             justifyContent: "center",
             color: "var(--color-text-muted)",
-            fontSize: sizePx > 100 ? 48 : 24,
           }}
         >
-          ♪
+          <IconMusic size={sizePx > 100 ? 48 : 24} stroke={1.5} />
         </div>
       )}
       <Metadata>

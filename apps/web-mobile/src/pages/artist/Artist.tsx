@@ -1,3 +1,4 @@
+import { IconMusic } from "@tabler/icons-react";
 import OnTour from "../../components/OnTour";
 import { useParams, Link } from "react-router-dom";
 import ContentLoader from "react-content-loader";
@@ -150,7 +151,7 @@ export default function Artist() {
                           /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
                           <img src={((track as any).albumArt || (track as any).album_art || track.cover) as string} alt={track.title as string} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+                          <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">

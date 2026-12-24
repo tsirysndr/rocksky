@@ -1,4 +1,4 @@
-import { IconSearch } from "@tabler/icons-react";
+import { IconMusic, IconSearch } from "@tabler/icons-react";
 import { useMutation } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -38,7 +38,7 @@ function ResultItem({ item }: { item: Record<string, unknown> }) {
           <img src={cover} alt={title} className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <span className="text-xl opacity-20">{indexUid === "artists" ? "♬" : "♪"}</span>
+            {indexUid === "artists" ? <span className="text-xl opacity-20">♬</span> : <IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" />}
           </div>
         )}
       </div>

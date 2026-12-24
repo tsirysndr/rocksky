@@ -1,6 +1,6 @@
 import { useState, type ImgHTMLAttributes } from "react";
 
-import { PLACEHOLDER_ALBUM_ART } from "../lib/albumArt";
+import { isPlaceholderAlbumArt, PLACEHOLDER_ALBUM_ART } from "../lib/albumArt";
 
 type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   src?: string | null;
@@ -17,10 +17,10 @@ type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
  */
 export default function AlbumArt({ src, alt = "", onError, ...rest }: Props) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const broken = !src || failedSrc === src;
+  const broken = isPlaceholderAlbumArt(src) || failedSrc === src;
   return (
     <img
-      src={broken ? PLACEHOLDER_ALBUM_ART : src}
+      src={broken || !src ? PLACEHOLDER_ALBUM_ART : src}
       alt={alt}
       onError={(e) => {
         if (src) setFailedSrc(src);

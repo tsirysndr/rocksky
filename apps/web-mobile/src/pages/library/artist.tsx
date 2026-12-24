@@ -2,8 +2,8 @@ import { shuffled } from "../../lib/shuffle";
 import {
   IconArrowLeft,
   IconArrowsShuffle,
+  IconMusic,
   IconPlayerPlay,
-  IconVinyl,
 } from "@tabler/icons-react";
 import { useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -143,7 +143,7 @@ export default function LibraryArtistPage() {
                       {artUrl ? (
                         <img src={artUrl} alt={alb.name} className="w-full h-full object-cover" />
                       ) : (
-                        <IconVinyl size={36} color="var(--color-text-muted)" />
+                        <IconMusic size={36} color="var(--color-text-muted)" />
                       )}
                     </div>
                     <p className="text-sm font-semibold truncate m-0" style={{ color: "var(--color-text)" }}>{alb.name}</p>

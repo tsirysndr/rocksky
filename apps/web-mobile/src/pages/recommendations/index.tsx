@@ -1,3 +1,4 @@
+import { IconMusic } from "@tabler/icons-react";
 import ContentLoader from "react-content-loader";
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
@@ -150,7 +151,7 @@ function TrackRow({ item, index }: { item: TrackRecommendation; index: number })
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">
-            <span className="opacity-20">♪</span>
+            <IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" />
           </div>
         )}
       </div>

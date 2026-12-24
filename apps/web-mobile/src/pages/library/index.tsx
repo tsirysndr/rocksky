@@ -12,7 +12,6 @@ import {
   IconTrash,
   IconUpload,
   IconUser,
-  IconVinyl,
   IconX,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -392,7 +391,7 @@ export default function LibraryPage() {
           {tracksLoading && Array.from({ length: 8 }).map((_, i) => <TrackSkeleton key={i} />)}
           {!tracksLoading && allSongs.length === 0 && (
             <div className="flex flex-col items-center py-20 gap-4 px-4">
-              <IconVinyl size={48} color="var(--color-text-muted)" />
+              <IconMusic size={48} color="var(--color-text-muted)" />
               <p className="text-center m-0" style={{ color: "var(--color-text-muted)" }}>
                 {searchQuery ? `No results for "${searchQuery}"` : "Your library is empty. Upload music to get started."}
               </p>
@@ -478,7 +477,7 @@ export default function LibraryPage() {
           )}
           {!albumsQuery.isLoading && creds && albums.length === 0 && (
             <div className="flex flex-col items-center py-20 gap-3">
-              <IconVinyl size={48} color="var(--color-text-muted)" />
+              <IconMusic size={48} color="var(--color-text-muted)" />
               <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }}>
                 {searchQuery ? `No results for "${searchQuery}"` : "No albums yet"}
               </p>
@@ -501,7 +500,7 @@ export default function LibraryPage() {
                       {art ? (
                         <img src={art} alt={alb.name} className="w-full h-full object-cover" />
                       ) : (
-                        <IconVinyl size={40} color="var(--color-text-muted)" />
+                        <IconMusic size={40} color="var(--color-text-muted)" />
                       )}
                       <button
                         className="absolute bottom-2 right-2 w-9 h-9 rounded-full border-none flex items-center justify-center cursor-pointer"
@@ -813,7 +812,7 @@ export default function LibraryPage() {
               <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 flex items-center justify-center" style={{ backgroundColor: "var(--color-menu-hover)" }}>
                 {coverUrl(sheetAlbum)
                   ? <img src={coverUrl(sheetAlbum)!} alt="" className="w-full h-full object-cover" />
-                  : <IconVinyl size={16} color="var(--color-text-muted)" />}
+                  : <IconMusic size={16} color="var(--color-text-muted)" />}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold truncate m-0" style={{ color: "var(--color-text)" }}>{sheetAlbum.name}</p>

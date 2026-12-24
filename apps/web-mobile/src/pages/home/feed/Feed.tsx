@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import ContentLoader from "react-content-loader";
 import { Link } from "react-router-dom";
 import { feedGeneratorUriAtom, followingFeedAtom } from "../../../atoms/feed";
-import { IconUser } from "@tabler/icons-react";
+import { IconMusic, IconUser } from "@tabler/icons-react";
 import {
   useFeedInfiniteQuery,
   useScrobbleInfiniteQuery,
@@ -72,7 +72,7 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
     <img src={cover} alt={title} className="w-full h-full object-cover" />
   ) : (
     <div className="w-full h-full flex items-center justify-center">
-      <span className="text-5xl opacity-20">♪</span>
+      <IconMusic size={48} stroke={1.5} color="var(--color-text-muted)" />
     </div>
   );
 
@@ -239,7 +239,7 @@ export default function Feed() {
 
       {!loading && allSongs.length === 0 && (
         <div className="flex flex-col items-center justify-center py-24 px-8 text-center">
-          <span className="text-6xl mb-4 opacity-20">♪</span>
+          <IconMusic size={60} stroke={1.5} color="var(--color-text-muted)" className="mb-4" />
           <p className="text-sm m-0" style={{ color: "var(--color-text-muted)" }}>
             {followingFeed
               ? "No scrobbles from people you follow yet. Start following users!"

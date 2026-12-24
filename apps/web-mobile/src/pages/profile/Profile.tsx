@@ -1,9 +1,4 @@
-import {
-  IconCheck,
-  IconHeart,
-  IconPlus,
-  IconUser,
-} from "@tabler/icons-react";
+import { IconCheck, IconHeart, IconMusic, IconPlus, IconUser } from "@tabler/icons-react";
 import styled from "@emotion/styled";
 import { Avatar } from "baseui/avatar";
 import ContentLoader from "react-content-loader";
@@ -344,7 +339,7 @@ function OverviewTab({ did }: { did: string }) {
             <div key={String(track.id || i)} className="flex items-center gap-3 py-2.5 border-b" style={{ borderColor: "var(--color-border)" }}>
               <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0" style={{ backgroundColor: "var(--color-surface-2)" }}>
                 {cover ? <img src={cover} alt={title} className="w-full h-full object-cover" /> : (
-                  <div className="w-full h-full flex items-center justify-center"><span className="text-lg opacity-20">♪</span></div>
+                  <div className="w-full h-full flex items-center justify-center"><IconMusic size={18} stroke={1.5} color="var(--color-text-muted)" /></div>
                 )}
               </div>
               <div className="flex-1 min-w-0">
@@ -501,7 +496,7 @@ function OverviewTab({ did }: { did: string }) {
                 <span className="text-xs w-5 text-center opacity-40 shrink-0" style={{ color: "var(--color-text)" }}>{i + 1}</span>
                 <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0" style={{ backgroundColor: "var(--color-surface-2)" }}>
                   {art ? <img src={art} alt={t.title} className="w-full h-full object-cover" /> : (
-                    <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+                    <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -622,7 +617,7 @@ function LibraryTab({ did }: { did: string }) {
               <div key={String(t.id || i)} className="flex items-center gap-3 py-2.5 border-b" style={{ borderColor: "var(--color-border)" }}>
                 <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0" style={{ backgroundColor: "var(--color-surface-2)" }}>
                   {cover ? <img src={cover} alt={title} className="w-full h-full object-cover" /> : (
-                    <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+                    <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -721,7 +716,7 @@ function LibraryTab({ did }: { did: string }) {
                 <span className="text-xs w-6 text-center opacity-40 shrink-0" style={{ color: "var(--color-text)" }}>{(trackPage - 1) * TRACK_PAGE + i + 1}</span>
                 <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0" style={{ backgroundColor: "var(--color-surface-2)" }}>
                   {art ? <img src={art} alt={t.title} className="w-full h-full object-cover" /> : (
-                    <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+                    <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
                   )}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -908,11 +903,11 @@ function LovedTracksTab({ did }: { did: string }) {
               {albumHref ? (
                 <Link to={albumHref} className="block w-full h-full">
                   {art ? <img src={art} alt={title} className="w-full h-full object-cover" /> : (
-                    <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+                    <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
                   )}
                 </Link>
               ) : art ? <img src={art} alt={title} className="w-full h-full object-cover" /> : (
-                <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+                <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
               )}
             </div>
             <div className="flex-1 min-w-0">
@@ -978,14 +973,14 @@ function TopTrackBadge({ did }: { did: string }) {
         <Link to={albumHref} className="no-underline shrink-0">
           <div className="w-12 h-12 rounded-lg overflow-hidden" style={{ backgroundColor: "var(--color-surface-3, var(--color-surface-2))" }}>
             {art ? <img src={art} alt={track.title} className="w-full h-full object-cover" /> : (
-              <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+              <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
             )}
           </div>
         </Link>
       ) : (
         <div className="w-12 h-12 rounded-lg overflow-hidden shrink-0" style={{ backgroundColor: "var(--color-surface-3, var(--color-surface-2))" }}>
           {art ? <img src={art} alt={track.title} className="w-full h-full object-cover" /> : (
-            <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+            <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
           )}
         </div>
       )}

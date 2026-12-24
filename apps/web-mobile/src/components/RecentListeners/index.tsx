@@ -1,3 +1,4 @@
+import { IconMusic } from "@tabler/icons-react";
 import { Link } from "react-router-dom";
 import ContentLoader from "react-content-loader";
 import dayjs from "dayjs";
@@ -79,7 +80,7 @@ export default function RecentListeners(props: RecentListenersProps) {
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center">
-                        <span className="opacity-20 text-2xl">♪</span>
+                        <IconMusic size={28} stroke={1.5} color="var(--color-text-muted)" />
                       </div>
                     )}
                   </div>

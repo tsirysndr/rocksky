@@ -8,7 +8,6 @@ import {
   IconPlayerPlay,
   IconPlaylist,
   IconTrash,
-  IconVinyl,
 } from "@tabler/icons-react";
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -164,7 +163,7 @@ export default function LibraryAlbumPage() {
             {albumArt ? (
               <img src={albumArt} alt={album.name} className="w-full h-full object-cover" />
             ) : (
-              <IconVinyl size={56} color="var(--color-text-muted)" />
+              <IconMusic size={56} color="var(--color-text-muted)" />
             )}
           </div>
           <div className="flex-1 min-w-0 pb-1">

@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import ContentLoader from "react-content-loader";
 import dayjs from "dayjs";
 import numeral from "numeral";
-import { IconBrandSpotify } from "@tabler/icons-react";
+import { IconBrandSpotify, IconMusic } from "@tabler/icons-react";
 import { useArtistAlbumsQuery, useArtistTracksQuery, useSongByUriQuery, useSongRecentListenersQuery } from "../../hooks/useLibrary";
 import { useScrobbleByUriQuery } from "../../hooks/useScrobble";
 import Main from "../../layouts/Main";
@@ -83,7 +83,7 @@ export default function Song() {
                       className="w-56 h-56 rounded-2xl flex items-center justify-center"
                       style={{ backgroundColor: "var(--color-surface-2)" }}
                     >
-                      <span className="text-7xl opacity-20">♪</span>
+                      <IconMusic size={72} stroke={1.5} color="var(--color-text-muted)" />
                     </div>
                   )}
                 </Link>
@@ -91,7 +91,7 @@ export default function Song() {
                 <img src={song.cover} alt={song.title} className="w-56 h-56 rounded-2xl shadow-2xl object-cover" />
               ) : (
                 <div className="w-56 h-56 rounded-2xl flex items-center justify-center" style={{ backgroundColor: "var(--color-surface-2)" }}>
-                  <span className="text-7xl opacity-20">♪</span>
+                  <IconMusic size={72} stroke={1.5} color="var(--color-text-muted)" />
                 </div>
               )}
             </div>
@@ -244,7 +244,7 @@ export default function Song() {
                         {(track.albumArt || track.album_art) ? (
                           <img src={track.albumArt || track.album_art} alt={track.title} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center"><span className="opacity-20">♪</span></div>
+                          <div className="w-full h-full flex items-center justify-center"><IconMusic size={22} stroke={1.5} color="var(--color-text-muted)" /></div>
                         )}
                       </div>
                       <div className="flex-1 min-w-0">
@@ -301,7 +301,7 @@ export default function Song() {
 
         {!isLoading && !song && (
           <div className="flex flex-col items-center py-20 text-center">
-            <span className="text-6xl mb-4 opacity-20">♪</span>
+            <IconMusic size={60} stroke={1.5} color="var(--color-text-muted)" className="mb-4" />
             <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>Song not found</p>
           </div>
         )}

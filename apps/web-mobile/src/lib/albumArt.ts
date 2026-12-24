@@ -1,8 +1,14 @@
-// The Last.fm "no album art" placeholder. The backend already coerces
-// null/undefined art to this before persisting; the runtime fallback below
-// covers the other case — a URL that is present but dead.
-export const PLACEHOLDER_ALBUM_ART =
-  "https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png";
+// The album art placeholder: Tabler's music icon, inlined so a plain <img>
+// can show it. The backend coerces missing art to a Last.fm star image; that
+// hash is swapped for this glyph as soon as it loads (see below).
+const LASTFM_PLACEHOLDER_HASH = "2a96cbd8b46e442fc41c2b86b821562f";
+
+const PLACEHOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 40 40" fill="none" stroke="#9a94a6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M9 17v-13h10v13"/><path d="M9 8h10"/></svg>`;
+
+export const PLACEHOLDER_ALBUM_ART = `data:image/svg+xml;utf8,${encodeURIComponent(PLACEHOLDER_SVG)}`;
+
+export const isPlaceholderAlbumArt = (src: string | null | undefined) =>
+  !src || src === PLACEHOLDER_ALBUM_ART || src.includes(LASTFM_PLACEHOLDER_HASH);
 
 const isLastFmImage = (src: string) => {
   try {
@@ -26,14 +32,27 @@ const isLastFmImage = (src: string) => {
  * turn into a Last.fm star.
  */
 export function installAlbumArtFallback() {
+  const swap = (img: HTMLImageElement) => {
+    img.removeAttribute("srcset");
+    img.src = PLACEHOLDER_ALBUM_ART;
+  };
   document.addEventListener(
     "error",
     (event) => {
       const img = event.target;
       if (!(img instanceof HTMLImageElement)) return;
       if (img.src === PLACEHOLDER_ALBUM_ART || !isLastFmImage(img.src)) return;
-      img.removeAttribute("srcset");
-      img.src = PLACEHOLDER_ALBUM_ART;
+      swap(img);
+    },
+    true,
+  );
+  // The Last.fm star loads fine; it is still not album art.
+  document.addEventListener(
+    "load",
+    (event) => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      if (img.src.includes(LASTFM_PLACEHOLDER_HASH)) swap(img);
     },
     true,
   );

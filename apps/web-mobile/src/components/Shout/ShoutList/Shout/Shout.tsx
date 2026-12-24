@@ -1,3 +1,4 @@
+import { IconUser } from "@tabler/icons-react";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import dayjs from "dayjs";
 import { useAtomValue } from "jotai";
@@ -101,7 +102,7 @@ function Shout({ shout, refetch }: ShoutProps) {
           <img src={shout.user.avatar} className="block h-11 w-11 rounded-full" />
         ) : (
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--color-avatar-background)]">
-            <span className="text-lg text-white">♪</span>
+            <IconUser size={20} color="var(--color-on-avatar)" />
           </div>
         )}
       </Link>
