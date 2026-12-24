@@ -551,7 +551,9 @@ function StickyPlayer(props: StickyPlayerProps) {
             <div className="h-[45px] min-w-[43px]"></div>
             <LabelSmall
               style={{
-                color: embedded ? "rgba(255,255,255,0.8)" : undefined,
+                color: embedded
+                  ? "color-mix(in srgb, var(--color-text) 80%, transparent)"
+                  : undefined,
                 fontFamily: "var(--font-mono)",
               }}
               className={
@@ -675,10 +677,12 @@ function StickyPlayer(props: StickyPlayerProps) {
             <div className="h-[45px]"></div>
             <LabelSmall
               style={{
-                color: embedded ? "rgba(255,255,255,0.8)" : undefined,
+                color: embedded
+                  ? "color-mix(in srgb, var(--color-text) 80%, transparent)"
+                  : undefined,
                 fontFamily: "var(--font-mono)",
               }}
-              className={embedded ? "" : "!text-[var(--color-text)]"}
+              className="!text-[var(--color-text)]"
             >
               {formatTime(nowPlaying?.duration || 0)}
             </LabelSmall>
