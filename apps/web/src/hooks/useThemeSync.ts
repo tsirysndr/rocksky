@@ -1,10 +1,8 @@
-import { DURATION, useSnackbar } from "baseui/snackbar";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef } from "react";
 import {
   fromRecord,
   getThemeSettings,
-  isScopeError,
   putThemeSettings,
   toRecord,
 } from "../api/theme-settings";
@@ -17,9 +15,9 @@ import {
 } from "../atoms/theme";
 import { findTheme, type Theme } from "../themes";
 
-// Keeps the account's theme record and this browser in step.
+// Keeps the account's theme settings and this browser in step.
 //
-// On sign-in the record wins: its custom themes replace the local list and
+// On sign-in the account wins: its custom themes replace the local list and
 // its current theme is selected. A browser that has themes but no record yet
 // uploads them once. After that every change made here (selecting, cycling,
 // saving or deleting a theme) is written back, debounced, so another device
@@ -47,12 +45,10 @@ export function useThemeSync() {
   const customThemes = useAtomValue(customThemesAtom);
   const select = useSetAtom(selectThemeAtom);
   const replace = useSetAtom(replaceCustomThemesAtom);
-  const { enqueue } = useSnackbar();
 
   // What the record held the last time we read or wrote it; null until the
   // first load, during which nothing is written.
   const synced = useRef<Snapshot | null>(null);
-  const warned = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const did = profile?.did ?? null;
 
@@ -98,23 +94,9 @@ export function useThemeSync() {
         });
         synced.current = next;
       } catch (e) {
-        if (isScopeError(e) && !warned.current) {
-          warned.current = true;
-          enqueue(
-            {
-              message:
-                "Themes stay on this browser until you sign in again, which lets Rocksky save them to your account.",
-            },
-            DURATION.long,
-          );
-        } else if (!isScopeError(e)) {
-          console.warn(
-            "[themes] could not save the account's theme settings",
-            e,
-          );
-        }
+        console.warn("[themes] could not save the account's theme settings", e);
       }
     }, DEBOUNCE_MS);
     return () => window.clearTimeout(timer.current);
-  }, [did, themeId, customThemes, enqueue]);
+  }, [did, themeId, customThemes]);
 }

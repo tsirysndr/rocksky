@@ -10,8 +10,8 @@ import {
 } from "../themes";
 
 // Wraps app.rocksky.theme.{getThemeSettings,putThemeSettings}, which persist
-// the selected theme and the user's custom themes to their atproto record
-// (app.rocksky.theme.settings, rkey:self): the cross-device source of truth.
+// the selected theme and the user's custom themes in the API's database: the
+// cross-device source of truth.
 
 export type ThemeVariable = { name: string; value: string };
 
@@ -76,17 +76,4 @@ export async function putThemeSettings(
     body: patch,
   });
   return res as ThemeSettingsView;
-}
-
-/// Whether a failed write means the session predates the theme scope, so
-/// signing in again is the fix.
-export function isScopeError(e: unknown): boolean {
-  if (!(e instanceof RockskyError)) return false;
-  const text = `${e.message}`.toLowerCase();
-  return (
-    e.status === 403 ||
-    text.includes("scope") ||
-    text.includes("insufficient") ||
-    text.includes("permission")
-  );
 }
