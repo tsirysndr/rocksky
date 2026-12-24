@@ -218,7 +218,7 @@ function Stories() {
                       setIsOpen(true);
                     }}
                   >
-                    <div className="rounded-full border-2 border-[rgb(255,40,118)] p-[2px]">
+                    <div className="rounded-full border-2 border-[var(--color-primary)] p-[2px]">
                       <UserAvatar
                         src={item.avatar}
                         name={item.handle}

@@ -176,6 +176,15 @@ td > div {
     color 0.1s ease;
 }
 
+/* While a theme is being applied every element would start its own 0.1 s
+   transition at once; under load the compositor drops some of them and leaves
+   patches in the old colours. Switch instantly, then let transitions back. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
 button {
   font-family: RockfordSansMedium;
   color: inherit;

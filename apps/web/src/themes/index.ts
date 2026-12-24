@@ -74,6 +74,9 @@ export function presetsByBase(base: ThemeBase): Theme[] {
 /// browser chrome colour.
 export function applyTheme(theme: Theme) {
   const html = document.documentElement;
+  // No per-element transitions during the swap (see index.css), and a forced
+  // style flush so every dependent value is recomputed in one pass.
+  html.classList.add("theme-switching");
   for (const token of TOKENS) {
     html.style.setProperty(token, theme.colors[token]);
   }
@@ -87,7 +90,9 @@ export function applyTheme(theme: Theme) {
   html.style.colorScheme = theme.base;
 
   const background = theme.colors["--color-background"];
-  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  let meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
   if (!meta) {
     meta = document.createElement("meta");
     meta.name = "theme-color";
@@ -97,4 +102,11 @@ export function applyTheme(theme: Theme) {
   // html/body sit outside #root and show through on overscroll.
   html.style.backgroundColor = background;
   document.body.style.backgroundColor = background;
+
+  void html.offsetWidth;
+  // Two frames: the first paints the new colours, the second re-enables the
+  // transitions so nothing animates from a half-applied state.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => html.classList.remove("theme-switching"));
+  });
 }
