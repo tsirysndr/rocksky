@@ -488,9 +488,9 @@ export default function PlayerScreen({
               }}
             >
               {nowPlaying.isPlaying ? (
-                <IconPlayerPauseFilled size={32} color="#fff" />
+                <IconPlayerPauseFilled size={32} color="var(--color-on-primary)" />
               ) : (
-                <IconPlayerPlayFilled size={32} color="#fff" />
+                <IconPlayerPlayFilled size={32} color="var(--color-on-primary)" />
               )}
             </button>
 

@@ -64,10 +64,10 @@ function ActionSheet({ open, onClose, children }: { open: boolean; onClose: () =
 }
 
 function SheetItem({ label, onClick, icon, danger, disabled }: { label: string; onClick: () => void; icon?: React.ReactNode; danger?: boolean; disabled?: boolean }) {
-  const color = danger ? "#e55" : "var(--color-text)";
+  const color = danger ? "var(--color-danger)" : "var(--color-text)";
   return (
     <button onClick={onClick} disabled={disabled} className="w-full flex items-center gap-3 px-5 py-3.5 border-none bg-transparent cursor-pointer text-left text-sm font-medium disabled:opacity-50" style={{ color }}>
-      {icon && <span style={{ color: danger ? "#e55" : "var(--color-text-muted)" }}>{icon}</span>}
+      {icon && <span style={{ color: danger ? "var(--color-danger)" : "var(--color-text-muted)" }}>{icon}</span>}
       {label}
     </button>
   );
@@ -212,7 +212,7 @@ export default function LibraryAlbumPage() {
                   deleteAlbum.mutate(album.id, { onSuccess: () => navigate("/library") });
                 }}
                 className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
-                style={{ color: "#e55" }}
+                style={{ color: "var(--color-danger)" }}
               >
                 <IconTrash size={14} /> Delete
               </button>

@@ -7,7 +7,7 @@ import { songAtom } from "../../atoms/song";
 
 const Link = styled.a`
   text-decoration: none;
-  color: #000;
+  color: var(--color-text);
   &:hover {
     text-decoration: underline;
   }

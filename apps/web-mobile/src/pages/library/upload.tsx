@@ -213,9 +213,9 @@ export default function UploadPage() {
                       }}
                     >
                       {s.state === "done" ? (
-                        <IconCheck size={15} color="#4caf50" />
+                        <IconCheck size={15} color="var(--color-success)" />
                       ) : s.state === "error" ? (
-                        <IconX size={15} color="#e55" />
+                        <IconX size={15} color="var(--color-danger)" />
                       ) : (
                         <IconMusic size={15} color="var(--color-primary)" />
                       )}
@@ -242,7 +242,7 @@ export default function UploadPage() {
                         </p>
                       )}
                       {s.state === "error" && (
-                        <p className="text-xs truncate m-0" style={{ color: "#e55" }}>
+                        <p className="text-xs truncate m-0" style={{ color: "var(--color-danger)" }}>
                           {(s as { message: string }).message}
                         </p>
                       )}
@@ -253,7 +253,7 @@ export default function UploadPage() {
                       <span
                         className="text-xs px-2.5 py-0.5 rounded-full shrink-0"
                         style={{
-                          color: s.state === "done" ? "#4caf50" : s.state === "error" ? "#e55" : "var(--color-primary)",
+                          color: s.state === "done" ? "var(--color-success)" : s.state === "error" ? "var(--color-danger)" : "var(--color-primary)",
                           backgroundColor: s.state === "done" ? "rgba(76,175,80,0.1)" : s.state === "error" ? "rgba(238,85,85,0.1)" : "color-mix(in srgb, var(--color-primary) 10%, transparent)",
                         }}
                       >
@@ -279,9 +279,9 @@ export default function UploadPage() {
         {/* Summary */}
         {(doneCount > 0 || errorCount > 0) && (
           <p className="text-xs mt-3 mb-0" style={{ color: "var(--color-text-muted)" }}>
-            {doneCount > 0 && <span style={{ color: "#4caf50" }}>{doneCount} uploaded</span>}
+            {doneCount > 0 && <span style={{ color: "var(--color-success)" }}>{doneCount} uploaded</span>}
             {doneCount > 0 && errorCount > 0 && " · "}
-            {errorCount > 0 && <span style={{ color: "#e55" }}>{errorCount} rejected</span>}
+            {errorCount > 0 && <span style={{ color: "var(--color-danger)" }}>{errorCount} rejected</span>}
           </p>
         )}
 
@@ -292,7 +292,7 @@ export default function UploadPage() {
               onClick={() => processQueue(queue)}
               disabled={isProcessing}
               className="flex items-center gap-2 px-5 py-3 rounded-xl border-none cursor-pointer text-sm font-semibold disabled:opacity-50"
-              style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
+              style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
             >
               <IconCloudUpload size={15} />
               {isProcessing ? "Uploading…" : `Upload ${pendingItems.length} file${pendingItems.length !== 1 ? "s" : ""}`}

@@ -142,7 +142,7 @@ export default function Charts() {
               className="text-sm font-medium px-4 py-1.5 rounded-full border-none cursor-pointer capitalize"
               style={{
                 backgroundColor: tab === t ? "var(--color-primary)" : "var(--color-surface-2)",
-                color: tab === t ? "#fff" : "var(--color-text-muted)",
+                color: tab === t ? "var(--color-on-primary)" : "var(--color-text-muted)",
               }}
             >
               {t}

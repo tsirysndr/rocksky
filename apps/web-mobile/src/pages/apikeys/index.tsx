@@ -116,7 +116,7 @@ function ApiKeyRow({ row, onEnable, onDisable, onDelete }: {
           <div className="flex items-center gap-2 mt-1">
             <code
               className="text-xs rounded px-2 py-1 flex-1 truncate"
-              style={{ backgroundColor: "#000", color: "#fff" }}
+              style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
             >
               {row.apiKey}
             </code>
@@ -136,7 +136,7 @@ function ApiKeyRow({ row, onEnable, onDisable, onDelete }: {
           <div className="flex items-center gap-2 mt-1">
             <code
               className="text-xs rounded px-2 py-1 flex-1 truncate"
-              style={{ backgroundColor: "#000", color: "#fff" }}
+              style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
             >
               {row.sharedSecret}
             </code>

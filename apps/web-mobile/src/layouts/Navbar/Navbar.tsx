@@ -65,7 +65,7 @@ function Navbar() {
                 className="w-8 h-8 rounded-full flex items-center justify-center"
                 style={{ backgroundColor: "var(--color-avatar-background)" }}
               >
-                <IconUser size={16} color="#fff" />
+                <IconUser size={16} color="var(--color-on-primary)" />
               </div>
             )}
           </button>
@@ -73,7 +73,7 @@ function Navbar() {
           <button
             onClick={() => redirectToSignIn()}
             className="text-sm font-semibold px-4 py-1.5 rounded-full border-none cursor-pointer"
-            style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
+            style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
           >
             Sign in
           </button>
@@ -108,7 +108,7 @@ function Navbar() {
                   className="w-14 h-14 rounded-full flex items-center justify-center"
                   style={{ backgroundColor: "var(--color-avatar-background)" }}
                 >
-                  <IconUser size={28} color="#fff" />
+                  <IconUser size={28} color="var(--color-on-primary)" />
                 </div>
               )}
               <div className="min-w-0">
@@ -205,6 +205,14 @@ function Navbar() {
                   Storage
                 </Link>
               )}
+              <Link
+                to="/settings/appearance"
+                className="py-3.5 px-2 no-underline font-medium text-base block"
+                style={{ color: "var(--color-text)" }}
+                onClick={() => setMenuOpen(false)}
+              >
+                Appearance
+              </Link>
               <button
                 onClick={onLogout}
                 className="py-3.5 px-2 border-none bg-transparent cursor-pointer text-base font-medium text-left w-full"

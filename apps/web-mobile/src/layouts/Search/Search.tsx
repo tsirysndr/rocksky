@@ -447,13 +447,13 @@ function Search() {
         overrides={{
           Body: {
             style: {
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-on-primary)",
               width: "300px",
             },
           },
           Inner: {
             style: {
-              backgroundColor: "#fff",
+              backgroundColor: "var(--color-on-primary)",
             },
           },
         }}

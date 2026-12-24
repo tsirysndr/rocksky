@@ -986,9 +986,9 @@ export default function MiniPlayer() {
               style={{ backgroundColor: "var(--color-primary)" }}
             >
               {nowPlaying?.isPlaying ? (
-                <IconPlayerPauseFilled size={18} color="#fff" />
+                <IconPlayerPauseFilled size={18} color="var(--color-on-primary)" />
               ) : (
-                <IconPlayerPlayFilled size={18} color="#fff" />
+                <IconPlayerPlayFilled size={18} color="var(--color-on-primary)" />
               )}
             </button>
 

@@ -31,7 +31,7 @@ const Cover = styled.img<{ size?: number; maxWith?: boolean }>`
 `;
 
 const SongTitle = styled.div`
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 18px;
   text-decoration-color: rgb(255, 255, 255);
   text-decoration-line: none;
@@ -43,13 +43,13 @@ const SongTitle = styled.div`
   text-shadow: rgba(0, 0, 0, 1) 0px 0px 12px;
 `;
 const Artist = styled.div`
-  color: #000;
+  color: var(--color-background);
   font-size: 14px;
   text-decoration-color: rgb(255, 255, 255);
   text-decoration-line: none;
   text-decoration-style: solid;
   text-decoration-thickness: auto;
-  background-color: #00fff3;
+  background-color: var(--color-blue);
   text-size-adjust: 100%;
   font-family: RockfordSansRegular;
   width: fit-content;

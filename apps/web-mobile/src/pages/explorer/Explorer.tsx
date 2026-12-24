@@ -65,7 +65,7 @@ const TabButton = styled.button<{ active: boolean }>`
     ${({ active }) => (active ? "transparent" : "var(--color-border)")};
   background: ${({ active }) =>
     active ? "var(--explorer-tab)" : "transparent"};
-  color: ${({ active }) => (active ? "#fff" : "var(--color-text-muted)")};
+  color: ${({ active }) => (active ? "var(--color-on-primary)" : "var(--color-text-muted)")};
   font-family: RockfordSansMedium;
   font-size: 0.8125rem;
   cursor: pointer;
@@ -84,7 +84,7 @@ const RunButton = styled.button`
   border: none;
   border-radius: 999px;
   background: var(--explorer-run);
-  color: #fff;
+  color: var(--color-on-primary);
   font-family: RockfordSansMedium;
   font-size: 0.875rem;
   cursor: pointer;

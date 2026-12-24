@@ -26,6 +26,9 @@ import SongPage from "./pages/song";
 import TosPage from "./pages/tos";
 import ShoutEditor from "./pages/shout-editor";
 import WrappedPage from "./pages/wrapped";
+import SettingsAppearance from "./pages/settings/appearance";
+import ThemeEditor from "./pages/settings/appearance/editor";
+import { ThemeBoot } from "./components/ThemeBoot";
 
 function HomeRoute() {
   const { hash } = useLocation();
@@ -35,6 +38,7 @@ function HomeRoute() {
 function App() {
   return (
     <BrowserRouter>
+      <ThemeBoot />
       <Routes>
         <Route path="/" element={<HomeRoute />} />
         <Route path="/charts" element={<Charts />} />
@@ -51,6 +55,8 @@ function App() {
         <Route path="/apikeys" element={<ApiKeysPage />} />
         <Route path="/access-tokens" element={<AccessTokensPage />} />
         <Route path="/storage" element={<StoragePage />} />
+        <Route path="/settings/appearance" element={<SettingsAppearance />} />
+        <Route path="/settings/appearance/editor" element={<ThemeEditor />} />
         <Route path="/mirrors" element={<MirrorsPage />} />
         <Route path="/library" element={<LibraryPage />} />
         <Route path="/library/upload" element={<UploadPage />} />

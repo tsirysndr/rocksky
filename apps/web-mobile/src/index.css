@@ -61,7 +61,7 @@
     url(./assets/fonts/JetBrainsMono-Bold.woff2) format("woff2");
 }
 
-/* Always dark */
+/* Rocksky Dark by default; the selected theme is applied on <html> at runtime. */
 :root {
   --font-mono: "JetBrainsMono", ui-monospace, "SFMono-Regular", Menlo, Consolas,
     monospace;
@@ -86,9 +86,18 @@
   --color-skeleton-foreground: #2b1a4c;
   --color-genre: #00f1f3;
   --color-avatar-background: #8d2dffed;
-  --color-surface: #1a0f35;
-  --color-surface-2: #221538;
-  --color-surface-3: #2b1a4c;
+  --color-on-primary: #ffffff;
+  --color-success: #4caf50;
+  --color-danger: #ee5555;
+  --color-warning: #ffd700;
+  --detail-header-text-muted: #f1e9f5;
+  --detail-header-text-shadow: 0 2px 3px #000c, 0 4px 14px #000a;
+  --detail-header-artwork-opacity: 0.2;
+  /* Surfaces step from the background towards the input background, so they
+     follow whatever theme is applied. */
+  --color-surface: color-mix(in srgb, var(--color-background) 55%, var(--color-input-background));
+  --color-surface-2: var(--color-input-background);
+  --color-surface-3: var(--color-skeleton-foreground);
   --nav-height: 64px;
   --player-height: 72px;
 }
@@ -112,6 +121,14 @@ body {
 
 ::placeholder {
   color: var(--color-text-muted) !important;
+}
+
+/* While a theme is being applied, no per-element transitions: under load the
+   compositor drops some and leaves patches in the old colours. */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
 }
 
 button {

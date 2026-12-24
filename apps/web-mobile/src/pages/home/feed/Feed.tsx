@@ -98,9 +98,9 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
           pointerEvents: "all",
         }}
       >
-        {liked ? <Heart color="#fff" size={18} /> : <HeartOutline color="#fff" size={18} />}
+        {liked ? <Heart color="var(--color-on-primary)" size={18} /> : <HeartOutline color="var(--color-on-primary)" size={18} />}
         {likesCount > 0 && (
-          <span style={{ color: "#fff", fontSize: "11px", lineHeight: 1 }}>{likesCount}</span>
+          <span style={{ color: "var(--color-on-primary)", fontSize: "11px", lineHeight: 1 }}>{likesCount}</span>
         )}
       </button>
     </div>
@@ -146,7 +146,7 @@ function SongCard({ song }: { song: Record<string, unknown> }) {
           <Avatar src={userAvatar} name={userDisplayName} size="14px" />
         ) : (
           <div className="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--color-avatar-background)" }}>
-            <IconUser size={7} color="#fff" />
+            <IconUser size={7} color="var(--color-on-primary)" />
           </div>
         )}
         <Link to={`/profile/${user}`} className="text-[10px] no-underline truncate" style={{ color: "var(--color-primary)" }}>

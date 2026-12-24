@@ -27,7 +27,7 @@ export default function ShareOnBluesky({ text, className = "", variant = "full" 
           rel="noopener noreferrer"
           onClick={onClick}
           className={`flex items-center gap-1.5 px-5 py-2 rounded-full no-underline font-semibold text-sm !text-white ${className}`}
-          style={{ backgroundColor: "var(--color-surface-2)", color: "#fff" }}
+          style={{ backgroundColor: "var(--color-surface-2)", color: "var(--color-text)" }}
         >
           <IconShare3 size={14} />
           Share
@@ -39,7 +39,7 @@ export default function ShareOnBluesky({ text, className = "", variant = "full" 
           rel="noopener noreferrer"
           onClick={onClick}
           className={`flex items-center justify-center gap-2 py-3 rounded-2xl no-underline font-semibold text-sm !text-white ${className}`}
-          style={{ backgroundColor: "var(--color-surface-2)", color: "#fff" }}
+          style={{ backgroundColor: "var(--color-surface-2)", color: "var(--color-text)" }}
         >
           <IconShare3 size={16} />
           Share on Bluesky

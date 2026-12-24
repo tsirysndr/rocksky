@@ -74,7 +74,7 @@ function ScrobblesAreaChart() {
     <AreaChart width={320} height={100} data={data} margin={{ top: 5, right: 0, left: 0, bottom: 5 }}>
       <XAxis dataKey="date" axisLine={{ stroke: "var(--color-border)" }} tick={{ fontSize: 9, fill: "var(--color-text-muted)" }} tickFormatter={formatXAxis} />
       <Tooltip content={<CustomTooltip />} labelFormatter={(label) => dayjs(label).format("YYYY-MM-DD")} />
-      <Area type="monotone" dataKey="count" stroke="#710de4" fill="#9754e463" />
+      <Area type="monotone" dataKey="count" stroke="var(--color-purple)" fill="var(--color-bar)" />
     </AreaChart>
   );
 }

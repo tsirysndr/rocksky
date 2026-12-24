@@ -147,7 +147,7 @@ function EqCurve({ bands, enabled }: { bands: EqBandSetting[]; enabled: boolean 
   }, [points]);
 
   const fillD = `${d} L ${W} ${H} L 0 ${H} Z`;
-  const color = enabled ? "var(--color-primary)" : "#555";
+  const color = enabled ? "var(--color-primary)" : "var(--color-text-muted)";
 
   return (
     <svg
@@ -235,7 +235,7 @@ export default function EqualizerSheet({ open, onClose }: Props) {
                     position: "absolute", top: 2,
                     left: enabled ? 16 : 2,
                     width: 14, height: 14,
-                    borderRadius: "50%", background: "#fff",
+                    borderRadius: "50%", background: "var(--color-on-primary)",
                     transition: "left 0.2s",
                   }}
                 />
@@ -337,7 +337,7 @@ export default function EqualizerSheet({ open, onClose }: Props) {
                   position: "absolute", top: 2,
                   left: crossfadeEnabled ? 16 : 2,
                   width: 14, height: 14,
-                  borderRadius: "50%", background: "#fff",
+                  borderRadius: "50%", background: "var(--color-on-primary)",
                   transition: "left 0.2s",
                 }}
               />

@@ -140,7 +140,7 @@ function SheetItem({
   danger?: boolean;
   disabled?: boolean;
 }) {
-  const color = danger ? "#e55" : "var(--color-text)";
+  const color = danger ? "var(--color-danger)" : "var(--color-text)";
   return (
     <button
       onClick={onClick}
@@ -148,7 +148,7 @@ function SheetItem({
       className="w-full flex items-center gap-3 px-5 py-3.5 border-none bg-transparent cursor-pointer text-left text-sm font-medium disabled:opacity-50"
       style={{ color }}
     >
-      {icon && <span style={{ color: danger ? "#e55" : "var(--color-text-muted)" }}>{icon}</span>}
+      {icon && <span style={{ color: danger ? "var(--color-danger)" : "var(--color-text-muted)" }}>{icon}</span>}
       {label}
     </button>
   );
@@ -400,7 +400,7 @@ export default function LibraryPage() {
                 <Link
                   to="/library/upload"
                   className="px-5 py-2.5 rounded-xl text-sm font-semibold no-underline"
-                  style={{ backgroundColor: "var(--color-primary)", color: "#fff" }}
+                  style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
                 >
                   Upload music
                 </Link>
@@ -508,7 +508,7 @@ export default function LibraryPage() {
                         style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
                         onClick={(e) => { e.stopPropagation(); setSheetAlbum(alb); }}
                       >
-                        <IconDots size={16} color="#fff" />
+                        <IconDots size={16} color="var(--color-on-primary)" />
                       </button>
                     </div>
                     <p className="text-sm font-semibold truncate m-0" style={{ color: "var(--color-text)" }}>{alb.name}</p>

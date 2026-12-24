@@ -294,7 +294,7 @@ export default function AccessTokensPage() {
             <div className="flex items-center gap-2">
               <code
                 className="text-xs rounded px-2 py-1 flex-1 break-all"
-                style={{ backgroundColor: "#000", color: "#fff" }}
+                style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
               >
                 {created.token}
               </code>
