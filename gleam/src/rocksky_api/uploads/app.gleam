@@ -57,6 +57,7 @@ fn deleted(n) {
 pub fn app(ctx: Context) {
   hono.new()
   |> hono.post("/track", ingest.upload(ctx, _))
+  |> hono.post("/catalogue", ingest.catalogue(ctx, _))
   |> hono.get("/", fn(c) {
     let work = {
       use user <- task.then(auth.user(ctx, c))

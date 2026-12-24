@@ -24,6 +24,7 @@ import rocksky_api/node/files
 import rocksky_api/node/hono
 import rocksky_api/node/music_metadata
 import rocksky_api/node/s3
+import rocksky_api/schema/tracks as track_rows
 import rocksky_api/schema/users.{type User}
 import rocksky_api/storage/app as storage
 import rocksky_api/task
@@ -134,30 +135,12 @@ fn ingest(
       ))
     None -> {
       let input = metadata.to_track(meta, None)
-      let hash = crypto.sha256_hex(track.identity(input))
-      let tracks = tr.table()
-      use existing <- task.then(
-        from(tracks) |> where(eq(tr.sha256(tracks), hash)) |> one(ctx.db),
-      )
       use art <- task.then(cover(ctx, meta))
-      use _ <- task.then(case existing {
-        Some(_) -> task.ok(Nil)
-        None -> {
-          use agent <- task.then(agent.require(ctx, user.did))
-          use _ <- task.then(service.save_track(
-            ctx,
-            track.Track(..input, album_art: art),
-            agent,
-          ))
-          task.sleep(3000) |> promise.map(fn(_) { Ok(Nil) })
-        }
-      })
-      use track <- task.then(
-        from(tracks)
-        |> where(eq(tr.sha256(tracks), hash))
-        |> one(ctx.db)
-        |> task.require_task("Uploaded track was not indexed"),
-      )
+      use track <- task.then(ensure_catalogue(
+        ctx,
+        user,
+        track.Track(..input, album_art: art),
+      ))
       use provider <- task.then(storage.resolve_storage_client(
         ctx,
         user.id,
@@ -351,6 +334,65 @@ pub fn upload(ctx: Context, c: hono.Context) {
           Some(file) -> parse_and_ingest(ctx, c, user, form, file)
         }
     }
+  }
+  respond.with(c, work, fn(r) { r })
+}
+
+/// The indexed `tracks` row for an upload, publishing the song, album and
+/// artist records first when the track is new. Shared by the upload route and
+/// `POST /uploads/catalogue`, which the standalone upload service calls.
+fn ensure_catalogue(ctx: Context, user: User, input: track.Track) {
+  let hash = crypto.sha256_hex(track.identity(input))
+  let tracks = tr.table()
+  use existing <- task.then(
+    from(tracks) |> where(eq(tr.sha256(tracks), hash)) |> one(ctx.db),
+  )
+  use _ <- task.then(case existing {
+    Some(_) -> task.ok(Nil)
+    None -> {
+      use agent <- task.then(agent.require(ctx, user.did))
+      use _ <- task.then(service.save_track(ctx, input, agent))
+      task.sleep(3000) |> promise.map(fn(_) { Ok(Nil) })
+    }
+  })
+  from(tracks)
+  |> where(eq(tr.sha256(tracks), hash))
+  |> one(ctx.db)
+  |> task.require_task("Uploaded track was not indexed")
+}
+
+fn catalogue_json(t: track_rows.Track) -> json.Json {
+  json.object([
+    #("id", json.string(t.id)),
+    #("title", json.string(t.title)),
+    #("artist", json.string(t.artist)),
+    #("album", json.string(t.album)),
+    #("albumArtist", json.string(t.album_artist)),
+    #("duration", json.int(t.duration)),
+    #("genre", json.nullable(t.genre, json.string)),
+    #("composer", json.nullable(t.composer, json.string)),
+    #("mbId", json.nullable(t.mb_id, json.string)),
+    #("trackNumber", json.nullable(t.track_number, json.int)),
+    #("discNumber", json.nullable(t.disc_number, json.int)),
+    #("albumArt", json.nullable(t.album_art, json.string)),
+    #("key", json.nullable(t.key, json.string)),
+    #("bpm", json.nullable(t.bpm, json.float)),
+    #("acoustidFingerprint", json.nullable(t.acoustid_fingerprint, json.string)),
+  ])
+}
+
+/// `POST /uploads/catalogue`: a `Track` payload in, the indexed row out.
+pub fn catalogue(ctx: Context, c: hono.Context) {
+  let work = {
+    use user <- task.then(auth.user(ctx, c))
+    use raw <- task.then(
+      hono.json_body(c)
+      |> task.attempt_result
+      |> task.map_error(fn(_) { error.InvalidRequest("Invalid JSON") }),
+    )
+    use input <- task.then(track.parse(raw) |> task.from_result)
+    use row <- task.map(ensure_catalogue(ctx, user, input))
+    hono.json(c, catalogue_json(row), 200)
   }
   respond.with(c, work, fn(r) { r })
 }
