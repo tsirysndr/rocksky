@@ -508,7 +508,7 @@ export default function LibraryPage() {
                         style={{ backgroundColor: "rgba(0,0,0,0.6)" }}
                         onClick={(e) => { e.stopPropagation(); setSheetAlbum(alb); }}
                       >
-                        <IconDots size={16} color="var(--color-on-primary)" />
+                        <IconDots size={16} color="#fff" />
                       </button>
                     </div>
                     <p className="text-sm font-semibold truncate m-0" style={{ color: "var(--color-text)" }}>{alb.name}</p>
