@@ -80,6 +80,18 @@ function corsHeaders(origin: string | null): Record<string, string> {
 	};
 }
 
+// Hashed build assets. The Pages projects answer a missing file with the SPA
+// index as a 200, and a service worker precaching that stores the HTML as the
+// stylesheet for good (the browser cache being cleared does not touch it). An
+// asset that comes back as HTML is a miss and must say so.
+const ASSET_PATH = /\.(css|js|mjs|map|json|wasm|woff2?|ttf|png|jpe?g|gif|svg|ico|webmanifest)$/i;
+
+function assetMissAs404(request: Request, response: Response): Response {
+	const pathname = new URL(request.url).pathname;
+	if (!ASSET_PATH.test(pathname) || !isHtmlResponse(response)) return response;
+	return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+}
+
 function withCors(response: Response, origin: string | null): Response {
 	const headers = new Headers(response.headers);
 	for (const [k, v] of Object.entries(corsHeaders(origin))) headers.set(k, v);
@@ -190,7 +202,7 @@ const proxy = {
 			const mobileUrl = new URL(request.url);
 			mobileUrl.host = 'm.rocksky.app';
 			mobileUrl.hostname = 'm.rocksky.app';
-			const htmlRes = await fetch(mobileUrl, request);
+			const htmlRes = assetMissAs404(request, await fetch(mobileUrl, request));
 			if (!htmlRes.ok || !isHtmlResponse(htmlRes)) {
 				return withCors(htmlRes, origin);
 			}
@@ -212,7 +224,7 @@ const proxy = {
 		const proxyUrl = new URL(request.url);
 		proxyUrl.host = 'rocksky.pages.dev';
 		proxyUrl.hostname = 'rocksky.pages.dev';
-		const htmlRes = await fetch(proxyUrl, request);
+		const htmlRes = assetMissAs404(request, await fetch(proxyUrl, request));
 		if (!htmlRes.ok || !isHtmlResponse(htmlRes)) {
 			return withCors(htmlRes, origin);
 		}
