@@ -483,7 +483,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                       }}
                       className={
                         embedded
-                          ? "!text-[rgba(255,255,255,0.7)]"
+                          ? "!text-[var(--color-text-muted)]"
                           : "!text-[var(--color-text-muted)]"
                       }
                       onClick={exitFullscreenOnNavigate}
@@ -498,7 +498,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                       }}
                       className={
                         embedded
-                          ? "text-[rgba(255,255,255,0.7)]"
+                          ? "text-[var(--color-text-muted)]"
                           : "text-[var(--color-text-muted)]"
                       }
                     >
@@ -514,10 +514,10 @@ function StickyPlayer(props: StickyPlayerProps) {
                   {(() => {
                     const albumPath = atUriToPath(nowPlaying?.albumUri);
                     const linkClass = embedded
-                      ? "!text-[rgba(255,255,255,0.55)]"
+                      ? "!text-[var(--color-text-muted)]"
                       : "!text-[var(--color-text-muted)]";
                     const mutedClass = embedded
-                      ? "text-[rgba(255,255,255,0.55)]"
+                      ? "text-[var(--color-text-muted)]"
                       : "text-[var(--color-text-muted)]";
                     const inner = (
                       <span
@@ -586,7 +586,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                       shuffle
                         ? "var(--color-primary)"
                         : embedded
-                          ? "rgba(255,255,255,0.5)"
+                          ? "color-mix(in srgb, var(--color-text) 50%, transparent)"
                           : "var(--color-text-muted)"
                     }
                   />
@@ -603,7 +603,10 @@ function StickyPlayer(props: StickyPlayerProps) {
                   onClick={onPlay}
                   style={
                     embedded
-                      ? { backgroundColor: "rgba(255,255,255,0.15)" }
+                      ? {
+                          backgroundColor:
+                            "color-mix(in srgb, var(--color-text) 15%, transparent)",
+                        }
                       : undefined
                   }
                 >
@@ -617,7 +620,10 @@ function StickyPlayer(props: StickyPlayerProps) {
                   onClick={onPause}
                   style={
                     embedded
-                      ? { backgroundColor: "rgba(255,255,255,0.15)" }
+                      ? {
+                          backgroundColor:
+                            "color-mix(in srgb, var(--color-text) 15%, transparent)",
+                        }
                       : undefined
                   }
                 >
@@ -652,7 +658,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                         repeatMode === "all"
                           ? "var(--color-primary)"
                           : embedded
-                            ? "rgba(255,255,255,0.5)"
+                            ? "color-mix(in srgb, var(--color-text) 50%, transparent)"
                             : "var(--color-text-muted)"
                       }
                     />
@@ -734,7 +740,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                       size={18}
                       color={
                         embedded
-                          ? "rgba(255,255,255,0.7)"
+                          ? "color-mix(in srgb, var(--color-text) 70%, transparent)"
                           : "var(--color-text-muted)"
                       }
                     />
@@ -743,7 +749,7 @@ function StickyPlayer(props: StickyPlayerProps) {
                       size={18}
                       color={
                         embedded
-                          ? "rgba(255,255,255,0.7)"
+                          ? "color-mix(in srgb, var(--color-text) 70%, transparent)"
                           : "var(--color-text-muted)"
                       }
                     />
