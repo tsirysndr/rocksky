@@ -75,6 +75,7 @@ uploads client source = do
           { include = Just [ "Cargo.toml", "Cargo.lock", "crates/**" ]
           , exclude = Just [ "**/target", "**/.env", "**/.env.*" ]
           })
+    # Container.withExec [ "rustup", "component", "add", "clippy" ]
     # Container.withExec [ "cargo", "clippy", "--locked", "-p", "rocksky-uploads", "--all-targets", "--no-deps", "--", "-D", "warnings" ]
     # Container.withExec [ "cargo", "test", "--release", "--locked", "-p", "rocksky-uploads", "--jobs", "2" ]
   pure "Upload service tests passed"
