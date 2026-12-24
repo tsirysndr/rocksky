@@ -1,6 +1,7 @@
 import styled from "@emotion/styled";
 import { useNavigate } from "@tanstack/react-router";
 import { Modal, ModalBody, ModalHeader } from "baseui/modal";
+import { DURATION, useSnackbar } from "baseui/snackbar";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef } from "react";
 import { createPlaylistModalOpenAtom } from "../../atoms/createPlaylist";
@@ -17,7 +18,12 @@ import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { rightPaneHiddenAtom } from "../../atoms/rightPane";
 import { shortcutsHelpOpenAtom } from "../../atoms/shortcuts";
-import { themeAtom, toggleDarkAtom } from "../../atoms/theme";
+import {
+  cycleThemeAtom,
+  randomThemeAtom,
+  themeAtom,
+  toggleDarkAtom,
+} from "../../atoms/theme";
 
 // ── Shortcut catalogue (also drives the help modal) ─────────────────────────
 
@@ -48,6 +54,9 @@ const GROUPS: Group[] = [
       { keys: ["?"], label: "Show this help" },
       { keys: ["Esc"], label: "Close dialog / search" },
       { keys: ["t"], label: "Toggle light / dark theme" },
+      { keys: ["]"], label: "Next theme" },
+      { keys: ["["], label: "Previous theme" },
+      { keys: ["⇧", "T"], label: "Random theme" },
       { keys: ["\\"], label: "Show / hide the side panel" },
       { keys: ["f"], label: "Toggle the fullscreen player" },
       { keys: ["⇧", "F"], label: "Album Cover Flow" },
@@ -184,6 +193,9 @@ function KeyboardShortcuts() {
   const controls = useAtomValue(playerControlsAtom);
   const { darkMode } = useAtomValue(themeAtom);
   const toggleDark = useSetAtom(toggleDarkAtom);
+  const cycleTheme = useSetAtom(cycleThemeAtom);
+  const randomTheme = useSetAtom(randomThemeAtom);
+  const { enqueue: announce } = useSnackbar();
   const [helpOpen, setHelpOpen] = useAtom(shortcutsHelpOpenAtom);
   const [paneHidden, setPaneHidden] = useAtom(rightPaneHiddenAtom);
   const [fullscreenOpen, setFullscreenOpen] = useAtom(fullscreenPlayerAtom);
@@ -206,6 +218,9 @@ function KeyboardShortcuts() {
     controls,
     darkMode,
     toggleDark,
+    cycleTheme,
+    randomTheme,
+    announce,
     helpOpen,
     setHelpOpen,
     paneHidden,
@@ -228,6 +243,9 @@ function KeyboardShortcuts() {
     controls,
     darkMode,
     toggleDark,
+    cycleTheme,
+    randomTheme,
+    announce,
     helpOpen,
     setHelpOpen,
     paneHidden,
@@ -250,6 +268,12 @@ function KeyboardShortcuts() {
     let pendingGoAt = 0;
 
     const toggleTheme = () => stateRef.current.toggleDark();
+    // The name matters more than the colours flashing past when cycling.
+    const announceTheme = (theme: { name: string }) =>
+      stateRef.current.announce(
+        { message: `Theme: ${theme.name}` },
+        DURATION.short,
+      );
 
     const onKeyDown = (e: KeyboardEvent) => {
       const s = stateRef.current;
@@ -334,6 +358,19 @@ function KeyboardShortcuts() {
         case "t":
           e.preventDefault();
           toggleTheme();
+          break;
+        case "]":
+          e.preventDefault();
+          announceTheme(s.cycleTheme(1));
+          break;
+        case "[":
+          e.preventDefault();
+          announceTheme(s.cycleTheme(-1));
+          break;
+        // Shift+T → a random theme.
+        case "T":
+          e.preventDefault();
+          announceTheme(s.randomTheme());
           break;
         case "\\":
           e.preventDefault();
