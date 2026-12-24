@@ -1,14 +1,13 @@
 import type { HandlerAuth } from "@atproto/xrpc-server";
 import { consola } from "consola";
 import type { Context } from "context";
+import { eq } from "drizzle-orm";
 import { Effect, pipe } from "effect";
 import type { Server } from "lexicon";
 import type { SettingsView } from "lexicon/types/app/rocksky/theme/defs";
 import type { InputSchema } from "lexicon/types/app/rocksky/theme/putThemeSettings";
-import * as ThemeSettings from "lexicon/types/app/rocksky/theme/settings";
-import { createAgent } from "lib/agent";
-
-const COLLECTION = "app.rocksky.theme.settings";
+import tables from "schema";
+import type { StoredTheme } from "schema/user-theme-settings";
 
 export default function (server: Server, ctx: Context) {
   const putThemeSettings = (input: InputSchema, auth: HandlerAuth) =>
@@ -45,48 +44,41 @@ const upsert = ({
   Effect.tryPromise({
     try: async () => {
       if (!did) throw new Error("Unauthorized");
-      const agent = await createAgent(ctx.oauthClient, did);
-      if (!agent) throw new Error("Could not create agent");
+      const [user] = await ctx.db
+        .select({ id: tables.users.id })
+        .from(tables.users)
+        .where(eq(tables.users.did, did))
+        .limit(1);
+      if (!user) throw new Error("Unauthorized");
 
-      let existing: ThemeSettings.Record | undefined;
-      let swapRecord: string | undefined;
-      try {
-        const { data } = await agent.com.atproto.repo.getRecord({
-          repo: did,
-          collection: COLLECTION,
-          rkey: "self",
-        });
-        swapRecord = data.cid;
-        if (ThemeSettings.isRecord(data.value)) existing = data.value;
-      } catch (err: unknown) {
-        const status = (err as { status?: number })?.status;
-        if (status !== 400 && status !== 404) throw err;
-      }
+      const [existing] = await ctx.db
+        .select()
+        .from(tables.userThemeSettings)
+        .where(eq(tables.userThemeSettings.userId, user.id))
+        .limit(1);
 
       // Fields the client sent replace the stored ones; the rest stay.
-      const now = new Date().toISOString();
-      const record: ThemeSettings.Record = {
-        $type: COLLECTION,
-        currentTheme: input.currentTheme ?? existing?.currentTheme,
-        themes: input.themes ?? existing?.themes ?? [],
-        createdAt: existing?.createdAt ?? now,
-        updatedAt: now,
-      };
+      const themes =
+        (input.themes as StoredTheme[] | undefined) ?? existing?.themes ?? [];
+      const currentTheme = input.currentTheme ?? existing?.currentTheme ?? null;
+      const now = new Date();
 
-      await agent.com.atproto.repo.putRecord({
-        repo: agent.assertDid,
-        collection: COLLECTION,
-        rkey: "self",
-        record,
-        swapRecord,
-        validate: false,
-      });
+      const [row] = existing
+        ? await ctx.db
+            .update(tables.userThemeSettings)
+            .set({ currentTheme, themes, updatedAt: now })
+            .where(eq(tables.userThemeSettings.userId, user.id))
+            .returning()
+        : await ctx.db
+            .insert(tables.userThemeSettings)
+            .values({ userId: user.id, currentTheme, themes })
+            .returning();
 
       return {
-        currentTheme: record.currentTheme,
-        themes: record.themes,
-        createdAt: record.createdAt,
-        updatedAt: record.updatedAt,
+        currentTheme: row.currentTheme ?? undefined,
+        themes: row.themes,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
       } satisfies SettingsView;
     },
     catch: (error) => new Error(`Failed to upsert theme settings: ${error}`),

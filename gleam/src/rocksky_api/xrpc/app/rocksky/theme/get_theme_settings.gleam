@@ -2,13 +2,13 @@ import gleam/javascript/promise
 import gleam/option.{None, Some}
 import rocksky_api/context.{type Context}
 import rocksky_api/lexicon/models
+import rocksky_api/lib/auth as users
 import rocksky_api/lib/repo_settings as repo
 import rocksky_api/node/xrpc_server.{type Server}
 import rocksky_api/task
+import rocksky_api/xrpc/app/rocksky/theme/settings
 import rocksky_api/xrpc/auth
 import rocksky_api/xrpc/handler
-
-const collection = "app.rocksky.theme.settings"
 
 pub fn register(server: Server, ctx: Context) -> Nil {
   xrpc_server.method(
@@ -26,7 +26,7 @@ pub fn register(server: Server, ctx: Context) -> Nil {
                 "AuthRequired",
                 "Provide a `did` param for public access or include an auth token.",
               ))
-            _, _ -> {
+            requested, caller -> {
               let empty = models.new_theme_settings_view([], repo.now())
               let options =
                 handler.options("getThemeSettings")
@@ -35,21 +35,13 @@ pub fn register(server: Server, ctx: Context) -> Nil {
                   handler.Fallback(models.encode_theme_settings_view(empty)),
                 )
               use <- handler.run(options)
-              use did <- task.then(repo.actor(
-                ctx,
-                params.did,
-                handler.caller(req),
-              ))
-              use agent <- task.then(repo.reader(ctx, did))
-              use existing <- task.map(repo.existing(
-                agent,
-                did,
-                collection,
-                "self",
-              ))
-              repo.decoded(existing, models.theme_settings_view_decoder())
-              |> option.unwrap(empty)
-              |> models.encode_theme_settings_view
+              let actor = option.unwrap(option.or(requested, caller), "")
+              use user <- task.then(users.user_by_did_or_handle(ctx, actor))
+              use view <- task.map(case user {
+                None -> task.ok(empty)
+                Some(user) -> settings.load(ctx, user.id)
+              })
+              models.encode_theme_settings_view(view)
             }
           }
       }
