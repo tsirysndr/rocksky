@@ -78,11 +78,12 @@ export function applyTheme(theme: Theme) {
     html.style.setProperty(token, theme.colors[token]);
   }
   html.dataset.theme = theme.id;
-  const root = document.getElementById("root");
-  for (const el of [html, root]) {
-    if (theme.base === "dark") el?.classList.add("dark");
-    else el?.classList.remove("dark");
-  }
+  // The class lives on <html> only. The stylesheet's `.dark` block declares the
+  // same variables, so on #root it would shadow the inline values above for
+  // everything inside the app and every dark theme would look like the stock
+  // one.
+  html.classList.toggle("dark", theme.base === "dark");
+  document.getElementById("root")?.classList.remove("dark");
   html.style.colorScheme = theme.base;
 
   const background = theme.colors["--color-background"];
