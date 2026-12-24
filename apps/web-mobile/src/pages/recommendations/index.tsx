@@ -337,12 +337,27 @@ export default function Recommendations() {
   const [tab, setTab] = useState<"tracks" | "artists" | "albums">("tracks");
 
   const did = profile?.did;
-  const { data: tracks, isLoading: tracksLoading, isFetching: tracksFetching } =
-    useTrackRecommendationsQuery(did);
-  const { data: artists, isLoading: artistsLoading, isFetching: artistsFetching } =
-    useArtistRecommendationsQuery(did);
-  const { data: albums, isLoading: albumsLoading, isFetching: albumsFetching } =
-    useAlbumRecommendationsQuery(did);
+  const {
+    data: tracks,
+    isLoading: tracksLoading,
+    isFetching: tracksFetching,
+    isError: tracksError,
+    refetch: refetchTracks,
+  } = useTrackRecommendationsQuery(did);
+  const {
+    data: artists,
+    isLoading: artistsLoading,
+    isFetching: artistsFetching,
+    isError: artistsError,
+    refetch: refetchArtists,
+  } = useArtistRecommendationsQuery(did);
+  const {
+    data: albums,
+    isLoading: albumsLoading,
+    isFetching: albumsFetching,
+    isError: albumsError,
+    refetch: refetchAlbums,
+  } = useAlbumRecommendationsQuery(did);
 
   const tracksReveal = useInfiniteReveal(tracks?.length ?? 0);
   const artistsReveal = useInfiniteReveal(artists?.length ?? 0);
@@ -353,7 +368,8 @@ export default function Recommendations() {
   // personalised.
   const ownStats = useProfileStatsByDidQuery(did);
   const noHistory =
-    ownStats.isFetched && ((ownStats.data?.scrobbles as number) ?? 0) === 0;
+    ownStats.isSuccess && ((ownStats.data?.scrobbles as number) ?? 0) === 0;
+  const statsPending = ownStats.isPending;
 
   if (!profile || !jwt) {
     return (
@@ -376,10 +392,24 @@ export default function Recommendations() {
   const loading =
     !noHistory &&
     (tab === "tracks"
-      ? tracksLoading || (tracksFetching && !tracks?.length)
+      ? tracksLoading ||
+        (tracksFetching && !tracks?.length) ||
+        (statsPending && !tracks?.length && !tracksError)
       : tab === "artists"
-        ? artistsLoading || (artistsFetching && !artists?.length)
-        : albumsLoading || (albumsFetching && !albums?.length));
+        ? artistsLoading ||
+          (artistsFetching && !artists?.length) ||
+          (statsPending && !artists?.length && !artistsError)
+        : albumsLoading ||
+          (albumsFetching && !albums?.length) ||
+          (statsPending && !albums?.length && !albumsError));
+
+  const retry = () => {
+    void (tab === "tracks"
+      ? refetchTracks()
+      : tab === "artists"
+        ? refetchArtists()
+        : refetchAlbums());
+  };
 
   const items = noHistory
     ? []
@@ -418,13 +448,31 @@ export default function Recommendations() {
 
         {loading && (tab === "artists" ? <ArtistSkeleton /> : <ListSkeleton />)}
 
-        {!loading && items.length === 0 && (
+        {!loading && items.length === 0 && noHistory && (
           <p
             className="px-4 text-sm py-8 text-center"
             style={{ color: "var(--color-text-muted)" }}
           >
             Scrobble more tracks to unlock personalised recommendations.
           </p>
+        )}
+
+        {/* The API answers a failed or timed-out pipeline with an empty list,
+            so for a user with history an empty tab means "try again". */}
+        {!loading && items.length === 0 && !noHistory && (
+          <div className="px-4 py-8 text-center">
+            <p className="text-sm m-0" style={{ color: "var(--color-text-muted)" }}>
+              Recommendations couldn't be loaded right now.
+            </p>
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-3 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold"
+              style={{ backgroundColor: "var(--color-primary)", color: "var(--color-on-primary)" }}
+            >
+              Retry
+            </button>
+          </div>
         )}
 
         {!loading && items.length > 0 && tab === "tracks" && (

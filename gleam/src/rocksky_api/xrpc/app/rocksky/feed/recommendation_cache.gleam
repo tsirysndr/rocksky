@@ -24,7 +24,7 @@ pub fn drift(base: String, path: String, actor: String, size: Int) {
   web_url.set_query(url, "did", actor)
   web_url.set_query(url, "limit", int.to_string(int.min(size, 100)))
   use response <- task.then(
-    http_fetch.get(web_url.href(url), [], abort.timeout(3000))
+    http_fetch.get(web_url.href(url), [], abort.timeout(10_000))
     |> task.attempt_result,
   )
   case http_fetch.status(response) >= 200 && http_fetch.status(response) < 300 {

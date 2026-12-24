@@ -203,6 +203,32 @@ type AlbumRow = AlbumRecommendation & { index: number };
 const EMPTY_MSG =
   "Scrobble more tracks to unlock personalised recommendations.";
 
+const RetryButton = styled.button`
+  margin-left: 6px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+`;
+
+// The API answers a failed or timed-out pipeline with an empty list, so for a
+// user who does have history an empty table means "try again", not "scrobble
+// more".
+function emptyMessageFor(noHistory: boolean, retry: () => void) {
+  if (noHistory) return EMPTY_MSG;
+  return (
+    <span>
+      Recommendations couldn't be loaded right now.
+      <RetryButton type="button" onClick={retry}>
+        Retry
+      </RetryButton>
+    </span>
+  );
+}
+
 const PAGE_SIZE = 25;
 
 // The API returns the whole precomputed list at once (up to 100 rows), so
@@ -245,16 +271,22 @@ function Recommendations() {
     data: tracks,
     isLoading: tracksLoading,
     isFetching: tracksFetching,
+    isError: tracksError,
+    refetch: refetchTracks,
   } = useTrackRecommendationsQuery(did);
   const {
     data: artists,
     isLoading: artistsLoading,
     isFetching: artistsFetching,
+    isError: artistsError,
+    refetch: refetchArtists,
   } = useArtistRecommendationsQuery(did);
   const {
     data: albums,
     isLoading: albumsLoading,
     isFetching: albumsFetching,
+    isError: albumsError,
+    refetch: refetchAlbums,
   } = useAlbumRecommendationsQuery(did);
 
   // A user with no listening history only gets chart-fallback rows —
@@ -262,14 +294,24 @@ function Recommendations() {
   // personalised.
   const ownStats = useProfileStatsByDidQuery(did ?? "");
   const noHistory =
-    ownStats.isFetched && ((ownStats.data?.scrobbles as number) ?? 0) === 0;
+    ownStats.isSuccess && ((ownStats.data?.scrobbles as number) ?? 0) === 0;
+  const statsPending = ownStats.isPending;
 
   const showTracksSkeleton =
-    !noHistory && (tracksLoading || (tracksFetching && !tracks?.length));
+    !noHistory &&
+    (tracksLoading ||
+      (tracksFetching && !tracks?.length) ||
+      (statsPending && !tracks?.length && !tracksError));
   const showArtistsSkeleton =
-    !noHistory && (artistsLoading || (artistsFetching && !artists?.length));
+    !noHistory &&
+    (artistsLoading ||
+      (artistsFetching && !artists?.length) ||
+      (statsPending && !artists?.length && !artistsError));
   const showAlbumsSkeleton =
-    !noHistory && (albumsLoading || (albumsFetching && !albums?.length));
+    !noHistory &&
+    (albumsLoading ||
+      (albumsFetching && !albums?.length) ||
+      (statsPending && !albums?.length && !albumsError));
 
   const tracksReveal = useInfiniteReveal(tracks?.length ?? 0);
   const artistsReveal = useInfiniteReveal(artists?.length ?? 0);
@@ -340,7 +382,7 @@ function Recommendations() {
             ) : (
               <TableBuilder
                 data={trackRows}
-                emptyMessage={EMPTY_MSG}
+                emptyMessage={emptyMessageFor(noHistory, () => void refetchTracks())}
                 divider="clean"
                 overrides={TABLE_OVERRIDES}
               >
@@ -416,7 +458,7 @@ function Recommendations() {
             ) : (
               <TableBuilder
                 data={artistRows}
-                emptyMessage={EMPTY_MSG}
+                emptyMessage={emptyMessageFor(noHistory, () => void refetchArtists())}
                 divider="clean"
                 overrides={TABLE_OVERRIDES}
               >
@@ -482,7 +524,7 @@ function Recommendations() {
             ) : (
               <TableBuilder
                 data={albumRows}
-                emptyMessage={EMPTY_MSG}
+                emptyMessage={emptyMessageFor(noHistory, () => void refetchAlbums())}
                 divider="clean"
                 overrides={TABLE_OVERRIDES}
               >
