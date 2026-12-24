@@ -27,6 +27,17 @@ const Overlay = styled.div`
     color-mix(in srgb, var(--color-purple) 70%, var(--color-background)) 80%,
     var(--color-purple) 100%
   );
+  /* Light themes: keep the wash pale, dark text over saturated purple reads
+     badly. */
+  html:not(.dark) & {
+    background: linear-gradient(
+      160deg,
+      var(--color-background) 0%,
+      color-mix(in srgb, var(--color-background) 92%, var(--color-purple)) 40%,
+      color-mix(in srgb, var(--color-background) 78%, var(--color-purple)) 75%,
+      color-mix(in srgb, var(--color-background) 62%, var(--color-purple)) 100%
+    );
+  }
 `;
 
 const Backdrop = styled.div`

@@ -72,14 +72,13 @@ const MiniPlayer = styled.div<{ embedded?: boolean }>`
   ${({ embedded }) =>
     embedded
       ? `
-    /* Frosted glass over the fullscreen backdrop: mostly transparent so the
-       blurred album art clearly shows through. The fullscreen player is
-       ALWAYS dark, so pin a dark glass tint — never the theme background
-       variable, which is white in light theme. */
-    background: rgba(19, 8, 37, 0.45);
+    /* Frosted glass over the fullscreen backdrop: a tint of the theme's own
+       background so the text (theme colour) stays readable on every theme,
+       while the blurred album art still shows through. */
+    background: color-mix(in srgb, var(--color-background) 72%, transparent);
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid color-mix(in srgb, var(--color-text) 14%, transparent);
     width: 1120px;
     border-radius: 16px;
     box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
