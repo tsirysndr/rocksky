@@ -45,7 +45,7 @@ const YEARS = Array.from({ length: 5 }, (_, i) => ({
 }));
 
 const GENRE_COLORS = [
-  "#ff2876", "#a855f7", "#06b6d4", "#f59e0b", "#10b981",
+  "var(--color-primary)", "var(--color-purple)", "var(--color-blue)", "var(--color-warning)", "var(--color-success)",
 ];
 
 function formatMinutes(mins: number): string {
@@ -114,11 +114,11 @@ function n(num: number): string {
 
 const SHARE_CARD_WIDTH = 600;
 const SHARE_CARD_HEIGHT = 900;
-const RANK_COLORS = ["#ff2876", "#a855f7", "#06b6d4"];
+const RANK_COLORS = ["var(--color-primary)", "var(--color-purple)", "var(--color-blue)"];
 
 function CardLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 11, letterSpacing: "0.18em", textTransform: "uppercase", margin: "0 0 10px", fontFamily: "'Syne', sans-serif" }}>
+    <p style={{ color: "color-mix(in srgb, var(--color-text) 35%, transparent)", fontSize: 11, letterSpacing: "0.18em", textTransform: "uppercase", margin: "0 0 10px", fontFamily: "'Syne', sans-serif" }}>
       {children}
     </p>
   );
@@ -158,44 +158,41 @@ function ShareCard({
       style={{
         width: SHARE_CARD_WIDTH,
         height: SHARE_CARD_HEIGHT,
-        background:
-          "linear-gradient(135deg, #0d0020 0%, #1a0035 40%, #0a001a 100%)",
+        background: "var(--color-background)",
         fontFamily: "'Space Grotesk', sans-serif",
         position: "relative",
         overflow: "hidden",
         flexShrink: 0,
       }}
     >
-      <div style={{ position: "absolute", top: -60, right: -60, width: 300, height: 300, borderRadius: "50%", background: "radial-gradient(circle, rgba(168,85,247,0.35) 0%, transparent 70%)", pointerEvents: "none" }} />
-      <div style={{ position: "absolute", bottom: -40, left: -40, width: 260, height: 260, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,40,118,0.3) 0%, transparent 70%)", pointerEvents: "none" }} />
 
       <div style={{ position: "relative", padding: 40, height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
-            <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase", margin: 0, fontFamily: "'Syne', sans-serif", whiteSpace: "nowrap" }}>
+            <p style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)", fontSize: 11, letterSpacing: "0.2em", textTransform: "uppercase", margin: 0, fontFamily: "'Syne', sans-serif", whiteSpace: "nowrap" }}>
               Rocksky Wrapped
             </p>
-            <p style={{ color: "#fff", fontSize: 34, fontWeight: 900, margin: 0, lineHeight: 1.1 }}>{title}</p>
+            <p style={{ color: "var(--color-text)", fontSize: 34, fontWeight: 900, margin: 0, lineHeight: 1.1 }}>{title}</p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             {avatar && !avatar.endsWith("/@jpeg") && (
               <img src={r(avatar)} style={{ width: 40, height: 40, borderRadius: "50%", objectFit: "cover" }} />
             )}
             <div>
-              <p style={{ color: "#fff", fontSize: 14, fontWeight: 700, margin: 0 }}>{displayName}</p>
-              <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 12, margin: 0 }}>@{handle}</p>
+              <p style={{ color: "var(--color-text)", fontSize: 14, fontWeight: 700, margin: 0 }}>{displayName}</p>
+              <p style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)", fontSize: 12, margin: 0 }}>@{handle}</p>
             </div>
           </div>
         </div>
 
         <div style={{ textAlign: "center" }}>
-          <p style={{ color: "rgba(255,255,255,0.35)", fontSize: 13, letterSpacing: "0.18em", textTransform: "uppercase", margin: "0 0 4px", fontFamily: "'Syne', sans-serif" }}>
+          <p style={{ color: "color-mix(in srgb, var(--color-text) 35%, transparent)", fontSize: 13, letterSpacing: "0.18em", textTransform: "uppercase", margin: "0 0 4px", fontFamily: "'Syne', sans-serif" }}>
             Total Scrobbles
           </p>
-          <p style={{ fontSize: 64, fontWeight: 900, margin: 0, lineHeight: 1, color: "#fff" }}>
+          <p style={{ fontSize: 64, fontWeight: 900, margin: 0, lineHeight: 1, color: "var(--color-text)" }}>
             {n(totalScrobbles)}
           </p>
-          <p style={{ color: "rgba(255,255,255,0.45)", fontSize: 14, margin: "6px 0 0", fontFamily: "'Syne', sans-serif" }}>
+          <p style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)", fontSize: 14, margin: "6px 0 0", fontFamily: "'Syne', sans-serif" }}>
             {formatMinutes(totalListeningTimeMinutes)} of music
           </p>
         </div>
@@ -212,12 +209,12 @@ function ShareCard({
                   {a.picture ? (
                     <img src={r(a.picture)} style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
                   ) : (
-                    <div style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(255,255,255,0.1)", flexShrink: 0 }} />
+                    <div style={{ width: 28, height: 28, borderRadius: "50%", background: "color-mix(in srgb, var(--color-text) 10%, transparent)", flexShrink: 0 }} />
                   )}
-                  <span style={{ color: "#fff", fontSize: 14, fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span style={{ color: "var(--color-text)", fontSize: 14, fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {a.name}
                   </span>
-                  <span style={{ color: "rgba(255,255,255,0.4)", fontSize: 12, flexShrink: 0 }}>
+                  <span style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)", fontSize: 12, flexShrink: 0 }}>
                     {n(a.playCount)} plays
                   </span>
                 </div>
@@ -235,9 +232,9 @@ function ShareCard({
                   {a.albumArt ? (
                     <img src={r(a.albumArt)} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 8, objectFit: "cover", display: "block" }} />
                   ) : (
-                    <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 8, background: "rgba(255,255,255,0.1)" }} />
+                    <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 8, background: "color-mix(in srgb, var(--color-text) 10%, transparent)" }} />
                   )}
-                  <p style={{ color: "#fff", fontSize: 10, fontWeight: 600, margin: "4px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <p style={{ color: "var(--color-text)", fontSize: 10, fontWeight: 600, margin: "4px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {a.title}
                   </p>
                 </div>
@@ -251,20 +248,20 @@ function ShareCard({
             <CardLabel>Top Tracks</CardLabel>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {topTracks.slice(0, 3).map((t, i) => (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: "rgba(255,255,255,0.06)", borderRadius: 12, border: "1px solid rgba(255,255,255,0.08)" }}>
+                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: "color-mix(in srgb, var(--color-text) 6%, transparent)", borderRadius: 12, border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)" }}>
                   <span style={{ color: RANK_COLORS[i], fontSize: 13, fontWeight: 700, width: 16, textAlign: "right", flexShrink: 0 }}>
                     {i + 1}
                   </span>
                   {t.albumArt ? (
                     <img src={r(t.albumArt)} style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flexShrink: 0 }} />
                   ) : (
-                    <div style={{ width: 36, height: 36, borderRadius: 6, background: "rgba(255,255,255,0.1)", flexShrink: 0 }} />
+                    <div style={{ width: 36, height: 36, borderRadius: 6, background: "color-mix(in srgb, var(--color-text) 10%, transparent)", flexShrink: 0 }} />
                   )}
                   <div style={{ flex: 1, overflow: "hidden" }}>
-                    <p style={{ color: "#fff", fontSize: 13, fontWeight: 700, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</p>
-                    <p style={{ color: "rgba(255,255,255,0.5)", fontSize: 12, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.artist}</p>
+                    <p style={{ color: "var(--color-text)", fontSize: 13, fontWeight: 700, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.title}</p>
+                    <p style={{ color: "color-mix(in srgb, var(--color-text) 50%, transparent)", fontSize: 12, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.artist}</p>
                   </div>
-                  <span style={{ color: "rgba(255,255,255,0.35)", fontSize: 12, flexShrink: 0 }}>
+                  <span style={{ color: "color-mix(in srgb, var(--color-text) 35%, transparent)", fontSize: 12, flexShrink: 0 }}>
                     {n(t.playCount)} plays
                   </span>
                 </div>
@@ -273,7 +270,7 @@ function ShareCard({
           </div>
         )}
 
-        <p style={{ color: "rgba(255,255,255,0.25)", fontSize: 11, margin: 0, textAlign: "center", letterSpacing: "0.1em", fontFamily: "'Syne', sans-serif" }}>
+        <p style={{ color: "color-mix(in srgb, var(--color-text) 25%, transparent)", fontSize: 11, margin: 0, textAlign: "center", letterSpacing: "0.1em", fontFamily: "'Syne', sans-serif" }}>
           rocksky.app
         </p>
       </div>
@@ -287,7 +284,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
     <p
       className="text-[10px] tracking-[0.22em] uppercase font-bold mb-3 m-0"
-      style={{ color: "rgba(255,255,255,0.4)", fontFamily: "'Syne', sans-serif" }}
+      style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)", fontFamily: "'Syne', sans-serif" }}
     >
       {children}
     </p>
@@ -298,7 +295,7 @@ function Card({ children, className = "" }: { children: React.ReactNode; classNa
   return (
     <div
       className={`rounded-2xl p-4 ${className}`}
-      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+      style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)" }}
     >
       {children}
     </div>
@@ -309,15 +306,15 @@ function StatPill({ icon, label, value, accent }: { icon: React.ReactNode; label
   return (
     <div
       className="rounded-2xl p-4 flex flex-col gap-2"
-      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+      style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)" }}
     >
       <div className="w-8 h-8 rounded-xl flex items-center justify-center" style={{ background: `${accent}22` }}>
         <span style={{ color: accent }}>{icon}</span>
       </div>
-      <p className="text-xl font-black leading-tight m-0" style={{ color: "#fff", fontFamily: "'Space Grotesk', sans-serif" }}>
+      <p className="text-xl font-black leading-tight m-0" style={{ color: "var(--color-text)", fontFamily: "'Space Grotesk', sans-serif" }}>
         {value}
       </p>
-      <p className="text-xs m-0" style={{ color: "rgba(255,255,255,0.45)", fontFamily: "'Syne', sans-serif" }}>
+      <p className="text-xs m-0" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)", fontFamily: "'Syne', sans-serif" }}>
         {label}
       </p>
     </div>
@@ -431,13 +428,13 @@ export default function WrappedPage() {
       <div className="px-4 pt-4 pb-28">
         {/* Header */}
         <div className="mb-6">
-          <p className="text-xs tracking-[0.22em] uppercase font-bold m-0 mb-1" style={{ color: "rgba(255,255,255,0.4)", fontFamily: "'Syne', sans-serif" }}>
+          <p className="text-xs tracking-[0.22em] uppercase font-bold m-0 mb-1" style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)", fontFamily: "'Syne', sans-serif" }}>
             Rocksky
           </p>
           <h1
             className="text-4xl font-black leading-none m-0"
             style={{
-              background: "linear-gradient(90deg, #ff2876 0%, #a855f7 50%, #06b6d4 100%)",
+              background: "linear-gradient(90deg, var(--color-primary) 0%, var(--color-purple) 50%, var(--color-blue) 100%)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
               fontFamily: "'Space Grotesk', sans-serif",
@@ -466,7 +463,7 @@ export default function WrappedPage() {
 
         {!profile && (
           <Card>
-            <p className="text-center m-0" style={{ color: "rgba(255,255,255,0.5)", fontFamily: "'Syne', sans-serif" }}>
+            <p className="text-center m-0" style={{ color: "color-mix(in srgb, var(--color-text) 50%, transparent)", fontFamily: "'Syne', sans-serif" }}>
               Sign in to see your Wrapped
             </p>
           </Card>
@@ -477,23 +474,23 @@ export default function WrappedPage() {
             {/* Hero stats */}
             <div
               className="rounded-3xl h-32"
-              style={{ background: "rgba(255,255,255,0.05)" }}
+              style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
             />
             {/* Top Artists */}
             <div className="space-y-2">
               <div
                 className="h-3 w-28 rounded-full"
-                style={{ background: "rgba(255,255,255,0.08)" }}
+                style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
               />
               <div
                 className="rounded-2xl h-20"
-                style={{ background: "rgba(255,255,255,0.05)" }}
+                style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
               />
               {[...Array(3)].map((_, i) => (
                 <div
                   key={i}
                   className="rounded-xl h-12"
-                  style={{ background: "rgba(255,255,255,0.04)" }}
+                  style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
                 />
               ))}
             </div>
@@ -501,17 +498,17 @@ export default function WrappedPage() {
             <div className="space-y-2">
               <div
                 className="h-3 w-28 rounded-full"
-                style={{ background: "rgba(255,255,255,0.08)" }}
+                style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
               />
               <div
                 className="rounded-2xl h-20"
-                style={{ background: "rgba(255,255,255,0.05)" }}
+                style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
               />
               {[...Array(3)].map((_, i) => (
                 <div
                   key={i}
                   className="rounded-xl h-12"
-                  style={{ background: "rgba(255,255,255,0.04)" }}
+                  style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
                 />
               ))}
             </div>
@@ -519,14 +516,14 @@ export default function WrappedPage() {
             <div className="space-y-2">
               <div
                 className="h-3 w-28 rounded-full"
-                style={{ background: "rgba(255,255,255,0.08)" }}
+                style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
               />
               <div className="grid grid-cols-3 gap-2">
                 {[...Array(3)].map((_, i) => (
                   <div
                     key={i}
                     className="rounded-xl aspect-square"
-                    style={{ background: "rgba(255,255,255,0.04)" }}
+                    style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
                   />
                 ))}
               </div>
@@ -540,12 +537,12 @@ export default function WrappedPage() {
             <div
               className="rounded-3xl p-5 relative overflow-hidden"
               style={{
-                background: "linear-gradient(135deg, #1a0035 0%, #0d001f 60%, #00050f 100%)",
-                border: "1px solid rgba(255,255,255,0.08)",
+                background: "linear-gradient(135deg, color-mix(in srgb, var(--color-background) 78%, var(--color-purple)) 0%, color-mix(in srgb, var(--color-background) 90%, var(--color-purple)) 60%, var(--color-background) 100%)",
+                border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
               }}
             >
-              <div style={{ position: "absolute", top: -60, right: -60, width: 240, height: 240, borderRadius: "50%", background: "radial-gradient(circle, rgba(168,85,247,0.25) 0%, transparent 70%)", pointerEvents: "none" }} />
-              <div style={{ position: "absolute", bottom: -40, left: -40, width: 200, height: 200, borderRadius: "50%", background: "radial-gradient(circle, rgba(255,40,118,0.2) 0%, transparent 70%)", pointerEvents: "none" }} />
+              <div style={{ position: "absolute", top: -60, right: -60, width: 240, height: 240, borderRadius: "50%", background: "radial-gradient(circle, color-mix(in srgb, var(--color-purple) 25%, transparent) 0%, transparent 70%)", pointerEvents: "none" }} />
+              <div style={{ position: "absolute", bottom: -40, left: -40, width: 200, height: 200, borderRadius: "50%", background: "radial-gradient(circle, color-mix(in srgb, var(--color-primary) 20%, transparent) 0%, transparent 70%)", pointerEvents: "none" }} />
 
               <div className="relative z-10 text-center mb-5">
                 <SectionLabel>Total scrobbles</SectionLabel>
@@ -553,7 +550,7 @@ export default function WrappedPage() {
                   className="font-black leading-none m-0 mb-1"
                   style={{
                     fontSize: "clamp(48px, 18vw, 80px)",
-                    background: "linear-gradient(90deg, #ff2876 0%, #a855f7 55%, #06b6d4 100%)",
+                    background: "linear-gradient(90deg, var(--color-primary) 0%, var(--color-purple) 55%, var(--color-blue) 100%)",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
                     fontFamily: "'Space Grotesk', sans-serif",
@@ -561,19 +558,19 @@ export default function WrappedPage() {
                 >
                   {n(data.totalScrobbles)}
                 </p>
-                <p className="m-0 text-sm" style={{ color: "rgba(255,255,255,0.5)", fontFamily: "'Syne', sans-serif" }}>
+                <p className="m-0 text-sm" style={{ color: "color-mix(in srgb, var(--color-text) 50%, transparent)", fontFamily: "'Syne', sans-serif" }}>
                   {formatMinutes(data.totalListeningTimeMinutes)} of music in {scope}
                 </p>
               </div>
 
               <div className="relative z-10 grid grid-cols-2 gap-3">
-                <StatPill icon={<IconMicrophone2 size={16} />} label="New artists" value={n(data.newArtistsCount)} accent="#a855f7" />
-                <StatPill icon={<IconFlame size={16} />} label="Longest streak" value={`${data.longestStreak}d`} accent="#ff2876" />
+                <StatPill icon={<IconMicrophone2 size={16} />} label="New artists" value={n(data.newArtistsCount)} accent="var(--color-purple)" />
+                <StatPill icon={<IconFlame size={16} />} label="Longest streak" value={`${data.longestStreak}d`} accent="var(--color-primary)" />
                 {data.mostActiveHour !== undefined && (
-                  <StatPill icon={<IconClock size={16} />} label="Peak hour" value={formatHour(data.mostActiveHour)} accent="#06b6d4" />
+                  <StatPill icon={<IconClock size={16} />} label="Peak hour" value={formatHour(data.mostActiveHour)} accent="var(--color-blue)" />
                 )}
                 {data.mostActiveDay && (
-                  <StatPill icon={<IconCalendar size={16} />} label="Best day" value={`${n(data.mostActiveDay.count)} plays`} accent="#f59e0b" />
+                  <StatPill icon={<IconCalendar size={16} />} label="Best day" value={`${n(data.mostActiveDay.count)} plays`} accent="var(--color-warning)" />
                 )}
               </div>
             </div>
@@ -588,8 +585,8 @@ export default function WrappedPage() {
                 <div
                   className="rounded-2xl p-4 mb-2 relative overflow-hidden flex items-center gap-4"
                   style={{
-                    background: "linear-gradient(135deg, rgba(168,85,247,0.2) 0%, rgba(255,40,118,0.1) 100%)",
-                    border: "1px solid rgba(168,85,247,0.25)",
+                    background: "linear-gradient(135deg, color-mix(in srgb, var(--color-purple) 20%, transparent) 0%, color-mix(in srgb, var(--color-primary) 10%, transparent) 100%)",
+                    border: "1px solid color-mix(in srgb, var(--color-purple) 25%, transparent)",
                   }}
                 >
                   {data.topArtists[0].picture && (
@@ -598,23 +595,23 @@ export default function WrappedPage() {
                     </div>
                   )}
                   <div className="relative z-10 flex items-center gap-4 flex-1 min-w-0">
-                    <div className="w-16 h-16 rounded-full overflow-hidden shrink-0" style={{ background: "rgba(255,255,255,0.1)" }}>
+                    <div className="w-16 h-16 rounded-full overflow-hidden shrink-0" style={{ background: "color-mix(in srgb, var(--color-text) 10%, transparent)" }}>
                       {data.topArtists[0].picture ? (
                         <img src={data.topArtists[0].picture} alt={data.topArtists[0].name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <IconUser size={28} color="rgba(255,255,255,0.4)" />
+                          <IconUser size={28} color="color-mix(in srgb, var(--color-text) 40%, transparent)" />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "#a855f7", fontFamily: "'Syne', sans-serif" }}>
+                      <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "var(--color-purple)", fontFamily: "'Syne', sans-serif" }}>
                         #1 Artist
                       </span>
                       <p className="text-xl font-black text-white truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.topArtists[0].name}
                       </p>
-                      <p className="text-sm m-0" style={{ color: "rgba(255,255,255,0.5)" }}>
+                      <p className="text-sm m-0" style={{ color: "color-mix(in srgb, var(--color-text) 50%, transparent)" }}>
                         {n(data.topArtists[0].playCount)} plays
                       </p>
                     </div>
@@ -627,24 +624,24 @@ export default function WrappedPage() {
                     <MaybeLink key={artist.id} uri={artist.uri}>
                     <div
                       className="rounded-xl px-3 py-2.5 flex items-center gap-3"
-                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                     >
-                      <span className="font-black text-sm w-5 text-right shrink-0" style={{ color: "rgba(255,255,255,0.25)" }}>
+                      <span className="font-black text-sm w-5 text-right shrink-0" style={{ color: "color-mix(in srgb, var(--color-text) 25%, transparent)" }}>
                         {i + 2}
                       </span>
-                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0" style={{ background: "rgba(255,255,255,0.08)" }}>
+                      <div className="w-10 h-10 rounded-full overflow-hidden shrink-0" style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}>
                         {artist.picture ? (
                           <img src={artist.picture} alt={artist.name} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center">
-                            <IconUser size={18} color="rgba(255,255,255,0.3)" />
+                            <IconUser size={18} color="color-mix(in srgb, var(--color-text) 30%, transparent)" />
                           </div>
                         )}
                       </div>
                       <p className="text-white font-semibold flex-1 truncate text-sm m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {artist.name}
                       </p>
-                      <p className="text-xs shrink-0 m-0" style={{ color: "rgba(255,255,255,0.4)" }}>
+                      <p className="text-xs shrink-0 m-0" style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)" }}>
                         {n(artist.playCount)}
                       </p>
                     </div>
@@ -664,8 +661,8 @@ export default function WrappedPage() {
                 <div
                   className="rounded-2xl p-4 mb-2 relative overflow-hidden flex items-center gap-4"
                   style={{
-                    background: "linear-gradient(135deg, rgba(255,40,118,0.18) 0%, rgba(168,85,247,0.1) 100%)",
-                    border: "1px solid rgba(255,40,118,0.25)",
+                    background: "linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 18%, transparent) 0%, color-mix(in srgb, var(--color-purple) 10%, transparent) 100%)",
+                    border: "1px solid color-mix(in srgb, var(--color-primary) 25%, transparent)",
                   }}
                 >
                   {data.topTracks[0].albumArt && (
@@ -674,23 +671,23 @@ export default function WrappedPage() {
                     </div>
                   )}
                   <div className="relative z-10 flex items-center gap-4 flex-1 min-w-0">
-                    <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0" style={{ background: "rgba(255,255,255,0.1)" }}>
+                    <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0" style={{ background: "color-mix(in srgb, var(--color-text) 10%, transparent)" }}>
                       {data.topTracks[0].albumArt ? (
                         <img src={data.topTracks[0].albumArt} alt={data.topTracks[0].title} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <IconMusic size={28} color="rgba(255,255,255,0.4)" />
+                          <IconMusic size={28} color="color-mix(in srgb, var(--color-text) 40%, transparent)" />
                         </div>
                       )}
                     </div>
                     <div className="min-w-0">
-                      <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "#ff2876", fontFamily: "'Syne', sans-serif" }}>
+                      <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: "var(--color-primary)", fontFamily: "'Syne', sans-serif" }}>
                         #1 Track
                       </span>
                       <p className="text-xl font-black text-white truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.topTracks[0].title}
                       </p>
-                      <p className="text-sm m-0" style={{ color: "rgba(255,255,255,0.5)" }}>
+                      <p className="text-sm m-0" style={{ color: "color-mix(in srgb, var(--color-text) 50%, transparent)" }}>
                         {data.topTracks[0].artist} · {n(data.topTracks[0].playCount)} plays
                       </p>
                     </div>
@@ -703,17 +700,17 @@ export default function WrappedPage() {
                     <MaybeLink key={track.id} uri={track.uri}>
                     <div
                       className="rounded-xl px-3 py-2.5 flex items-center gap-3"
-                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                     >
-                      <span className="font-black text-sm w-5 text-right shrink-0" style={{ color: "rgba(255,255,255,0.25)" }}>
+                      <span className="font-black text-sm w-5 text-right shrink-0" style={{ color: "color-mix(in srgb, var(--color-text) 25%, transparent)" }}>
                         {i + 2}
                       </span>
-                      <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0" style={{ background: "rgba(255,255,255,0.08)" }}>
+                      <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0" style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}>
                         {track.albumArt ? (
                           <img src={track.albumArt} alt={track.title} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center">
-                            <IconMusic size={18} color="rgba(255,255,255,0.3)" />
+                            <IconMusic size={18} color="color-mix(in srgb, var(--color-text) 30%, transparent)" />
                           </div>
                         )}
                       </div>
@@ -721,11 +718,11 @@ export default function WrappedPage() {
                         <p className="text-white font-semibold text-sm truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                           {track.title}
                         </p>
-                        <p className="text-xs truncate m-0" style={{ color: "rgba(255,255,255,0.45)" }}>
+                        <p className="text-xs truncate m-0" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)" }}>
                           {track.artist}
                         </p>
                       </div>
-                      <p className="text-xs shrink-0 m-0" style={{ color: "rgba(255,255,255,0.4)" }}>
+                      <p className="text-xs shrink-0 m-0" style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)" }}>
                         {n(track.playCount)}
                       </p>
                     </div>
@@ -744,23 +741,23 @@ export default function WrappedPage() {
                     <MaybeLink key={album.id} uri={album.uri}>
                     <div
                       className="rounded-xl overflow-hidden"
-                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                     >
                       {album.albumArt ? (
                         <img src={album.albumArt} alt={album.title} className="w-full aspect-square object-cover" />
                       ) : (
-                        <div className="w-full aspect-square flex items-center justify-center" style={{ background: "rgba(255,255,255,0.05)" }}>
-                          <IconMusic size={24} color="rgba(255,255,255,0.2)" />
+                        <div className="w-full aspect-square flex items-center justify-center" style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}>
+                          <IconMusic size={24} color="color-mix(in srgb, var(--color-text) 20%, transparent)" />
                         </div>
                       )}
                       <div className="p-2">
-                        <span className="text-[10px] font-bold" style={{ color: i === 0 ? "#ff2876" : "rgba(255,255,255,0.3)" }}>
+                        <span className="text-[10px] font-bold" style={{ color: i === 0 ? "var(--color-primary)" : "color-mix(in srgb, var(--color-text) 30%, transparent)" }}>
                           #{i + 1}
                         </span>
                         <p className="text-white text-xs font-semibold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                           {album.title}
                         </p>
-                        <p className="text-[10px] truncate m-0" style={{ color: "rgba(255,255,255,0.4)" }}>
+                        <p className="text-[10px] truncate m-0" style={{ color: "color-mix(in srgb, var(--color-text) 40%, transparent)" }}>
                           {album.artist}
                         </p>
                       </div>
@@ -779,7 +776,7 @@ export default function WrappedPage() {
                   <BarChart data={chartData} barSize={chartData.length > 14 ? undefined : 14}>
                     <XAxis
                       dataKey="label"
-                      tick={{ fill: "rgba(255,255,255,0.4)", fontSize: 9, fontFamily: "'Syne', sans-serif" }}
+                      tick={{ fill: "color-mix(in srgb, var(--color-text) 40%, transparent)", fontSize: 9, fontFamily: "'Syne', sans-serif" }}
                       axisLine={false}
                       tickLine={false}
                       interval="preserveStartEnd"
@@ -787,31 +784,31 @@ export default function WrappedPage() {
                     />
                     <YAxis hide />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
+                      cursor={{ fill: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
                       contentStyle={{
-                        background: "#1a0035",
-                        border: "1px solid rgba(168,85,247,0.4)",
+                        background: "var(--color-input-background)",
+                        border: "1px solid color-mix(in srgb, var(--color-purple) 40%, transparent)",
                         borderRadius: 10,
-                        color: "#fff",
+                        color: "var(--color-text)",
                         fontFamily: "'Space Grotesk', sans-serif",
                         fontSize: 12,
                       }}
-                      itemStyle={{ color: "#fff" }}
-                      labelStyle={{ color: "rgba(255,255,255,0.6)" }}
+                      itemStyle={{ color: "var(--color-text)" }}
+                      labelStyle={{ color: "color-mix(in srgb, var(--color-text) 60%, transparent)" }}
                       formatter={(v: number) => [`${n(v)} plays`, ""]}
                     />
                     <Bar dataKey="count" radius={[4, 4, 0, 0]}>
                       {chartData.map((entry, index) => (
                         <Cell
                           key={index}
-                          fill={entry.count === maxCount ? "url(#barGradientMobile)" : "rgba(168,85,247,0.35)"}
+                          fill={entry.count === maxCount ? "url(#barGradientMobile)" : "color-mix(in srgb, var(--color-purple) 35%, transparent)"}
                         />
                       ))}
                     </Bar>
                     <defs>
                       <linearGradient id="barGradientMobile" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#ff2876" />
-                        <stop offset="100%" stopColor="#a855f7" />
+                        <stop offset="0%" style={{ stopColor: "var(--color-primary)" }} />
+                        <stop offset="100%" style={{ stopColor: "var(--color-purple)" }} />
                       </linearGradient>
                     </defs>
                   </BarChart>
@@ -836,7 +833,7 @@ export default function WrappedPage() {
                       <span className="font-bold text-sm" style={{ color: GENRE_COLORS[i % GENRE_COLORS.length], fontFamily: "'Space Grotesk', sans-serif" }}>
                         {g.genre}
                       </span>
-                      <span className="text-xs" style={{ color: "rgba(255,255,255,0.35)" }}>
+                      <span className="text-xs" style={{ color: "color-mix(in srgb, var(--color-text) 35%, transparent)" }}>
                         {n(g.count)}
                       </span>
                     </div>
@@ -852,16 +849,16 @@ export default function WrappedPage() {
                   <MaybeLink uri={data.firstScrobble.trackUri}>
                     <Card>
                       <div className="flex items-center gap-2 mb-2">
-                        <IconSparkles size={13} color="#f59e0b" />
+                        <IconSparkles size={13} color="var(--color-warning)" />
                         <SectionLabel>First scrobble of {scope}</SectionLabel>
                       </div>
                       <p className="text-white font-bold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.firstScrobble.trackTitle}
                       </p>
-                      <p className="text-sm truncate m-0 mt-0.5" style={{ color: "rgba(255,255,255,0.45)" }}>
+                      <p className="text-sm truncate m-0 mt-0.5" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)" }}>
                         {data.firstScrobble.artistName}
                       </p>
-                      <p className="text-xs mt-1.5 m-0" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "'Syne', sans-serif" }}>
+                      <p className="text-xs mt-1.5 m-0" style={{ color: "color-mix(in srgb, var(--color-text) 30%, transparent)", fontFamily: "'Syne', sans-serif" }}>
                         {formatDate(data.firstScrobble.timestamp)}
                       </p>
                     </Card>
@@ -871,16 +868,16 @@ export default function WrappedPage() {
                   <MaybeLink uri={data.lastScrobble.trackUri}>
                     <Card>
                       <div className="flex items-center gap-2 mb-2">
-                        <IconSparkles size={13} color="#a855f7" />
+                        <IconSparkles size={13} color="var(--color-purple)" />
                         <SectionLabel>Last scrobble of {scope}</SectionLabel>
                       </div>
                       <p className="text-white font-bold truncate m-0" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                         {data.lastScrobble.trackTitle}
                       </p>
-                      <p className="text-sm truncate m-0 mt-0.5" style={{ color: "rgba(255,255,255,0.45)" }}>
+                      <p className="text-sm truncate m-0 mt-0.5" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)" }}>
                         {data.lastScrobble.artistName}
                       </p>
-                      <p className="text-xs mt-1.5 m-0" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "'Syne', sans-serif" }}>
+                      <p className="text-xs mt-1.5 m-0" style={{ color: "color-mix(in srgb, var(--color-text) 30%, transparent)", fontFamily: "'Syne', sans-serif" }}>
                         {formatDate(data.lastScrobble.timestamp)}
                       </p>
                     </Card>
@@ -892,7 +889,7 @@ export default function WrappedPage() {
             {/* Share Card */}
             <Card>
               <SectionLabel>Share your Wrapped</SectionLabel>
-              <p className="text-sm mb-4 m-0" style={{ color: "rgba(255,255,255,0.45)", fontFamily: "'Syne', sans-serif" }}>
+              <p className="text-sm mb-4 m-0" style={{ color: "color-mix(in srgb, var(--color-text) 45%, transparent)", fontFamily: "'Syne', sans-serif" }}>
                 Download your Wrapped card and share it anywhere.
               </p>
 
@@ -919,7 +916,7 @@ export default function WrappedPage() {
                   disabled={downloading}
                   className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold text-white border-none cursor-pointer"
                   style={{
-                    background: "linear-gradient(135deg, #ff2876, #a855f7)",
+                    background: "linear-gradient(135deg, var(--color-primary), var(--color-purple))",
                     opacity: downloading ? 0.6 : 1,
                     fontFamily: "'Space Grotesk', sans-serif",
                     fontSize: 15,
@@ -934,8 +931,8 @@ export default function WrappedPage() {
                   title="Copy the alt text describing this card"
                   className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full font-bold text-white cursor-pointer"
                   style={{
-                    background: "rgba(255,255,255,0.08)",
-                    border: "1px solid rgba(255,255,255,0.14)",
+                    background: "color-mix(in srgb, var(--color-text) 8%, transparent)",
+                    border: "1px solid color-mix(in srgb, var(--color-text) 14%, transparent)",
                     fontFamily: "'Space Grotesk', sans-serif",
                     fontSize: 15,
                   }}

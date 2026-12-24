@@ -25,7 +25,7 @@ const Select = styled.select`
   }
 
   &:focus-visible {
-    outline: 2px solid #a855f7;
+    outline: 2px solid var(--color-purple);
     outline-offset: 2px;
   }
 

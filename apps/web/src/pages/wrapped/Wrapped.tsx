@@ -12,7 +12,6 @@ import {
   Cell,
 } from "recharts";
 import { profileAtom } from "../../atoms/profile";
-import { themeAtom } from "../../atoms/theme";
 import { useWrappedQuery } from "../../hooks/useWrapped";
 import Main from "../../layouts/Main";
 import {
@@ -36,13 +35,13 @@ const YEARS = Array.from({ length: 5 }, (_, i) => ({
 }));
 
 const GENRE_COLORS = [
-  "#ff2876",
-  "#a855f7",
-  "#06b6d4",
-  "#f59e0b",
-  "#10b981",
-  "#f43f5e",
-  "#8b5cf6",
+  "var(--color-primary)",
+  "var(--color-purple)",
+  "var(--color-blue)",
+  "var(--color-warning)",
+  "var(--color-success)",
+  "var(--color-pink)",
+  "var(--color-genre)",
 ];
 
 function formatMinutes(mins: number): string {
@@ -182,7 +181,7 @@ function StatCard({
   return (
     <div
       className="rounded-2xl p-5 flex flex-col gap-3"
-      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+      style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)" }}
     >
       <div
         className="w-10 h-20 rounded-xl flex items-center justify-center"
@@ -209,7 +208,7 @@ function StatCard({
 
 const SHARE_CARD_WIDTH = 600;
 const SHARE_CARD_HEIGHT = 900;
-const RANK_COLORS = ["#ff2876", "#a855f7", "#06b6d4"];
+const RANK_COLORS = ["var(--color-primary)", "var(--color-purple)", "var(--color-blue)"];
 
 function CardLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -231,7 +230,6 @@ function ShareCard({
   topAlbums,
   topTracks,
   resolvedImages,
-  darkMode,
 }: {
   cardRef?: React.RefObject<HTMLDivElement>;
   title: string;
@@ -244,16 +242,10 @@ function ShareCard({
   topAlbums: WrappedAlbum[];
   topTracks: WrappedTrack[];
   resolvedImages?: Record<string, string>;
-  darkMode: boolean;
 }) {
   const r = (url?: string) => (url && resolvedImages?.[url]) ? resolvedImages[url] : url;
 
-  // Brand-purple gradient on dark theme; soft pastel wash on light theme so
-  // the (now-dark) text reads against it. Glow blobs use rgba accents that
-  // already work over both palettes.
-  const cardBg = darkMode
-    ? "linear-gradient(135deg, #0d0020 0%, #1a0035 40%, #0a001a 100%)"
-    : "linear-gradient(135deg, #fef3ff 0%, #ffe1ed 40%, #f5f0ff 100%)";
+  const cardBg = "var(--color-background)";
 
   return (
     <div
@@ -269,20 +261,6 @@ function ShareCard({
       }}
     >
       {/* Glow blobs */}
-      <div style={{
-        position: "absolute", top: -60, right: -60,
-        width: 300, height: 300,
-        borderRadius: "50%",
-        background: "radial-gradient(circle, rgba(168,85,247,0.35) 0%, transparent 70%)",
-        pointerEvents: "none",
-      }} />
-      <div style={{
-        position: "absolute", bottom: -40, left: -40,
-        width: 260, height: 260,
-        borderRadius: "50%",
-        background: "radial-gradient(circle, rgba(255,40,118,0.3) 0%, transparent 70%)",
-        pointerEvents: "none",
-      }} />
 
       <div style={{ position: "relative", padding: 40, height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
         {/* Header */}
@@ -336,7 +314,7 @@ function ShareCard({
                   {a.picture ? (
                     <img src={r(a.picture)} style={{ width: 28, height: 28, borderRadius: "50%", objectFit: "cover", flexShrink: 0 }} />
                   ) : (
-                    <div style={{ width: 28, height: 28, borderRadius: "50%", background: "rgba(255,255,255,0.1)", flexShrink: 0 }} />
+                    <div style={{ width: 28, height: 28, borderRadius: "50%", background: "color-mix(in srgb, var(--color-text) 10%, transparent)", flexShrink: 0 }} />
                   )}
                   <span style={{ color: "var(--color-text)", fontSize: 14, fontWeight: 600, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {a.name}
@@ -360,7 +338,7 @@ function ShareCard({
                   {a.albumArt ? (
                     <img src={r(a.albumArt)} style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 8, objectFit: "cover", display: "block" }} />
                   ) : (
-                    <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 8, background: "rgba(255,255,255,0.1)" }} />
+                    <div style={{ width: "100%", aspectRatio: "1 / 1", borderRadius: 8, background: "color-mix(in srgb, var(--color-text) 10%, transparent)" }} />
                   )}
                   <p style={{ color: "var(--color-text)", fontSize: 10, fontWeight: 600, margin: "4px 0 0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {a.title}
@@ -377,14 +355,14 @@ function ShareCard({
             <CardLabel>Top Tracks</CardLabel>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               {topTracks.slice(0, 3).map((t, i) => (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: "rgba(255,255,255,0.06)", borderRadius: 12, border: "1px solid rgba(255,255,255,0.08)" }}>
+                <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 12px", background: "color-mix(in srgb, var(--color-text) 6%, transparent)", borderRadius: 12, border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)" }}>
                   <span style={{ color: RANK_COLORS[i], fontSize: 13, fontWeight: 700, width: 16, textAlign: "right", flexShrink: 0 }}>
                     {i + 1}
                   </span>
                   {t.albumArt ? (
                     <img src={r(t.albumArt)} style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flexShrink: 0 }} />
                   ) : (
-                    <div style={{ width: 36, height: 36, borderRadius: 6, background: "rgba(255,255,255,0.1)", flexShrink: 0 }} />
+                    <div style={{ width: 36, height: 36, borderRadius: 6, background: "color-mix(in srgb, var(--color-text) 10%, transparent)", flexShrink: 0 }} />
                   )}
                   <div style={{ flex: 1, overflow: "hidden" }}>
                     <p style={{ color: "var(--color-text)", fontSize: 13, fontWeight: 700, margin: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -420,23 +398,23 @@ function WrappedSkeleton() {
       {/* Hero stats card */}
       <div
         className="rounded-3xl h-44 sm:h-52"
-        style={{ background: "rgba(255,255,255,0.05)" }}
+        style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
       />
       {/* Top Artists: section label + #1 hero + 4 rows */}
       <div className="space-y-3">
         <div
           className="h-3 w-32 rounded-full"
-          style={{ background: "rgba(255,255,255,0.08)" }}
+          style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
         />
         <div
           className="rounded-3xl h-24"
-          style={{ background: "rgba(255,255,255,0.05)" }}
+          style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
         />
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
             className="rounded-2xl h-14"
-            style={{ background: "rgba(255,255,255,0.04)" }}
+            style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
           />
         ))}
       </div>
@@ -444,17 +422,17 @@ function WrappedSkeleton() {
       <div className="space-y-3">
         <div
           className="h-3 w-28 rounded-full"
-          style={{ background: "rgba(255,255,255,0.08)" }}
+          style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
         />
         <div
           className="rounded-3xl h-24"
-          style={{ background: "rgba(255,255,255,0.05)" }}
+          style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
         />
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
             className="rounded-2xl h-14"
-            style={{ background: "rgba(255,255,255,0.04)" }}
+            style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
           />
         ))}
       </div>
@@ -462,14 +440,14 @@ function WrappedSkeleton() {
       <div className="space-y-3">
         <div
           className="h-3 w-28 rounded-full"
-          style={{ background: "rgba(255,255,255,0.08)" }}
+          style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
         />
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
           {[...Array(6)].map((_, i) => (
             <div
               key={i}
               className="rounded-2xl aspect-square"
-              style={{ background: "rgba(255,255,255,0.04)" }}
+              style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
             />
           ))}
         </div>
@@ -477,7 +455,7 @@ function WrappedSkeleton() {
       {/* Monthly chart placeholder */}
       <div
         className="rounded-3xl h-48"
-        style={{ background: "rgba(255,255,255,0.04)" }}
+        style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
       />
     </div>
   );
@@ -487,7 +465,6 @@ function WrappedSkeleton() {
 
 export default function WrappedPage() {
   const profile = useAtomValue(profileAtom);
-  const { darkMode } = useAtomValue(themeAtom);
   const [year, setYear] = useState(CURRENT_YEAR);
   const [period, setPeriod] = useState<WrappedPeriod>("year");
   const [downloading, setDownloading] = useState(false);
@@ -607,7 +584,7 @@ export default function WrappedPage() {
             <h1
               className="text-5xl sm:text-6xl font-black leading-none"
               style={{
-                background: "linear-gradient(90deg, #ff2876 0%, #a855f7 50%, #06b6d4 100%)",
+                background: "linear-gradient(90deg, var(--color-primary) 0%, var(--color-purple) 50%, var(--color-blue) 100%)",
                 WebkitBackgroundClip: "text",
                 WebkitTextFillColor: "transparent",
               }}
@@ -637,7 +614,7 @@ export default function WrappedPage() {
         {!profile && (
           <div
             className="wrapped-section rounded-2xl p-10 text-center"
-            style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}
+            style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)" }}
           >
             <p className="text-lg" style={{ color: "var(--color-text-muted)", fontFamily: "'Syne', sans-serif" }}>
               Sign in to see your Wrapped
@@ -653,24 +630,19 @@ export default function WrappedPage() {
             <div
               className="wrapped-section rounded-3xl p-8 sm:p-10 mb-6 relative overflow-hidden"
               style={{
-                // Match the ShareCard's theme-aware gradient (deep purple on
-                // dark, soft pastel on light) so the on-page hero and the
-                // shareable card stay visually consistent.
-                background: darkMode
-                  ? "linear-gradient(135deg, #1a0035 0%, #0d001f 60%, #00050f 100%)"
-                  : "linear-gradient(135deg, #fef3ff 0%, #ffe1ed 60%, #f5f0ff 100%)",
-                border: "1px solid rgba(255,255,255,0.08)",
+                background: "linear-gradient(135deg, color-mix(in srgb, var(--color-background) 78%, var(--color-purple)) 0%, color-mix(in srgb, var(--color-background) 90%, var(--color-purple)) 60%, var(--color-background) 100%)",
+                border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
               }}
             >
               {/* Glow blobs */}
               <div style={{
                 position: "absolute", top: -80, right: -80, width: 320, height: 320, borderRadius: "50%",
-                background: "radial-gradient(circle, rgba(168,85,247,0.25) 0%, transparent 70%)",
+                background: "radial-gradient(circle, color-mix(in srgb, var(--color-purple) 25%, transparent) 0%, transparent 70%)",
                 pointerEvents: "none",
               }} />
               <div style={{
                 position: "absolute", bottom: -60, left: -60, width: 280, height: 280, borderRadius: "50%",
-                background: "radial-gradient(circle, rgba(255,40,118,0.2) 0%, transparent 70%)",
+                background: "radial-gradient(circle, color-mix(in srgb, var(--color-primary) 20%, transparent) 0%, transparent 70%)",
                 pointerEvents: "none",
               }} />
 
@@ -681,7 +653,7 @@ export default function WrappedPage() {
                     className="font-black leading-none mb-2"
                     style={{
                       fontSize: "clamp(52px, 10vw, 88px)",
-                      background: "linear-gradient(90deg, #ff2876 0%, #a855f7 55%, #06b6d4 100%)",
+                      background: "linear-gradient(90deg, var(--color-primary) 0%, var(--color-purple) 55%, var(--color-blue) 100%)",
                       WebkitBackgroundClip: "text",
                       WebkitTextFillColor: "transparent",
                     }}
@@ -694,13 +666,13 @@ export default function WrappedPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 sm:min-w-[280px]">
-                  <StatCard icon={<IconMicrophone2 size={18} />} label="New artists" value={numberWithCommas(data.newArtistsCount)} accent="#a855f7" />
-                  <StatCard icon={<IconFlame size={18} />} label="Longest streak" value={`${data.longestStreak}d`} accent="#ff2876" />
+                  <StatCard icon={<IconMicrophone2 size={18} />} label="New artists" value={numberWithCommas(data.newArtistsCount)} accent="var(--color-purple)" />
+                  <StatCard icon={<IconFlame size={18} />} label="Longest streak" value={`${data.longestStreak}d`} accent="var(--color-primary)" />
                   {data.mostActiveHour !== undefined && (
-                    <StatCard icon={<IconClock size={18} />} label="Peak hour" value={formatHour(data.mostActiveHour)} accent="#06b6d4" />
+                    <StatCard icon={<IconClock size={18} />} label="Peak hour" value={formatHour(data.mostActiveHour)} accent="var(--color-blue)" />
                   )}
                   {data.mostActiveDay && (
-                    <StatCard icon={<IconCalendar size={18} />} label="Best day" value={numberWithCommas(data.mostActiveDay.count) + " plays"} accent="#f59e0b" />
+                    <StatCard icon={<IconCalendar size={18} />} label="Best day" value={numberWithCommas(data.mostActiveDay.count) + " plays"} accent="var(--color-warning)" />
                   )}
                 </div>
               </div>
@@ -716,8 +688,8 @@ export default function WrappedPage() {
                 <div
                   className="rounded-3xl p-[16px] mb-3 relative overflow-hidden flex items-center gap-6"
                   style={{
-                    background: "linear-gradient(135deg, rgba(168,85,247,0.2) 0%, rgba(255,40,118,0.1) 100%)",
-                    border: "1px solid rgba(168,85,247,0.25)",
+                    background: "linear-gradient(135deg, color-mix(in srgb, var(--color-purple) 20%, transparent) 0%, color-mix(in srgb, var(--color-primary) 10%, transparent) 100%)",
+                    border: "1px solid color-mix(in srgb, var(--color-purple) 25%, transparent)",
                   }}
                 >
                   {data.topArtists[0].picture && (
@@ -734,7 +706,7 @@ export default function WrappedPage() {
                     <div className="min-w-0 ms-[14px]">
                       <span
                         className="text-xs font-bold tracking-widest uppercase"
-                        style={{ color: "#a855f7", fontFamily: "'Syne', sans-serif" }}
+                        style={{ color: "var(--color-purple)", fontFamily: "'Syne', sans-serif" }}
                       >
                         #1 Artist
                       </span>
@@ -755,7 +727,7 @@ export default function WrappedPage() {
                     <MaybeLink key={artist.id} uri={artist.uri}>
                     <div
                       className="rounded-2xl px-[10px] py-[8px] flex items-center gap-4"
-                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                     >
                       <span
                         className="font-black text-base w-5 text-right flex-shrink-0 me-[8px]"
@@ -787,8 +759,8 @@ export default function WrappedPage() {
                 <div
                   className="rounded-3xl p-[15px] mb-3 relative overflow-hidden flex items-center gap-5"
                   style={{
-                    background: "linear-gradient(135deg, rgba(255,40,118,0.18) 0%, rgba(168,85,247,0.1) 100%)",
-                    border: "1px solid rgba(255,40,118,0.25)",
+                    background: "linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 18%, transparent) 0%, color-mix(in srgb, var(--color-purple) 10%, transparent) 100%)",
+                    border: "1px solid color-mix(in srgb, var(--color-primary) 25%, transparent)",
                   }}
                 >
                   {data.topTracks[0].albumArt && (
@@ -805,7 +777,7 @@ export default function WrappedPage() {
                     <div className="min-w-0 ms-[15px]">
                       <span
                         className="text-xs font-bold tracking-widest uppercase"
-                        style={{ color: "#ff2876", fontFamily: "'Syne', sans-serif" }}
+                        style={{ color: "var(--color-primary)", fontFamily: "'Syne', sans-serif" }}
                       >
                         #1 Track
                       </span>
@@ -825,7 +797,7 @@ export default function WrappedPage() {
                     <MaybeLink key={track.id} uri={track.uri}>
                     <div
                       className="rounded-2xl px-[10px] py-[10px] flex items-center gap-4"
-                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                     >
                       <span
                         className="font-black text-base w-5 text-right flex-shrink-0 me-[10px]"
@@ -861,7 +833,7 @@ export default function WrappedPage() {
                     <MaybeLink key={album.id} uri={album.uri}>
                     <div
                       className="rounded-2xl overflow-hidden group cursor-pointer"
-                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                      style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                     >
                       {album.albumArt ? (
                         <img
@@ -875,7 +847,7 @@ export default function WrappedPage() {
                         </div>
                       )}
                       <div className="p-[10px]">
-                        <span className="text-xs font-bold" style={{ color: i === 0 ? "#ff2876" : "var(--color-text-muted)" }}>
+                        <span className="text-xs font-bold" style={{ color: i === 0 ? "var(--color-primary)" : "var(--color-text-muted)" }}>
                           #{i + 1}
                         </span>
                         <p className="text-[var(--color-text)] text-sm font-semibold truncate m-[0px] mt-0.5" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
@@ -896,7 +868,7 @@ export default function WrappedPage() {
             {hasActivity && (
               <div
                 className="wrapped-section rounded-3xl p-[15px] sm:p-8 mt-[50px] mb-6"
-                style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
               >
                 <SectionLabel>{activityTitle(period, year)}</SectionLabel>
                 <ResponsiveContainer width="100%" height={180}>
@@ -911,10 +883,10 @@ export default function WrappedPage() {
                     />
                     <YAxis hide />
                     <Tooltip
-                      cursor={{ fill: "rgba(255,255,255,0.05)" }}
+                      cursor={{ fill: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
                       contentStyle={{
-                        background: "#1a0035",
-                        border: "1px solid rgba(168,85,247,0.4)",
+                        background: "var(--color-input-background)",
+                        border: "1px solid color-mix(in srgb, var(--color-purple) 40%, transparent)",
                         borderRadius: 10,
                         color: "var(--color-text)",
                         fontFamily: "'Space Grotesk', sans-serif",
@@ -931,15 +903,15 @@ export default function WrappedPage() {
                           fill={
                             entry.count === maxCount
                               ? "url(#barGradient)"
-                              : "rgba(168,85,247,0.35)"
+                              : "color-mix(in srgb, var(--color-purple) 35%, transparent)"
                           }
                         />
                       ))}
                     </Bar>
                     <defs>
                       <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#ff2876" />
-                        <stop offset="100%" stopColor="#a855f7" />
+                        <stop offset="0%" style={{ stopColor: "var(--color-primary)" }} />
+                        <stop offset="100%" style={{ stopColor: "var(--color-purple)" }} />
                       </linearGradient>
                     </defs>
                   </BarChart>
@@ -983,11 +955,11 @@ export default function WrappedPage() {
                   <MaybeLink uri={data.firstScrobble.trackUri}>
                   <div
                     className="rounded-2xl p-[15px]"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                    style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                   >
                     <div className="flex items-center gap-2 mb-3">
                       <div className="mr-[5px]">
-                        <IconSparkles size={14} color="#f59e0b" />
+                        <IconSparkles size={14} color="var(--color-warning)" />
                       </div>
                       <SectionLabel>First scrobble of {scope}</SectionLabel>
                     </div>
@@ -1007,11 +979,11 @@ export default function WrappedPage() {
                   <MaybeLink uri={data.lastScrobble.trackUri}>
                   <div
                     className="rounded-2xl p-[15px]"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+                    style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
                   >
                     <div className="flex items-center gap-2 mb-3">
                       <div className="mr-[5px]">
-                       <IconSparkles size={14} color="#a855f7" />
+                       <IconSparkles size={14} color="var(--color-purple)" />
                       </div>
                       <SectionLabel>Last scrobble of {scope}</SectionLabel>
                     </div>
@@ -1033,7 +1005,7 @@ export default function WrappedPage() {
             {/* ── Share card ── */}
             <div
               className="wrapped-section rounded-3xl p-[18px] sm:p-8"
-              style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.07)" }}
+              style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)", border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)" }}
             >
               <SectionLabel>Share your Wrapped</SectionLabel>
               <p className="text-sm mb-6" style={{ color: "var(--color-text-muted)", fontFamily: "'Syne', sans-serif" }}>
@@ -1054,7 +1026,6 @@ export default function WrappedPage() {
                       topArtists={data.topArtists}
                       topAlbums={data.topAlbums}
                       topTracks={data.topTracks}
-                      darkMode={darkMode}
                     />
                   </div>
                 </div>
@@ -1065,7 +1036,7 @@ export default function WrappedPage() {
                     disabled={downloading}
                     className="flex items-center gap-2 px-6 py-3 rounded-full font-bold text-[var(--color-text)] transition-opacity"
                     style={{
-                      background: "linear-gradient(135deg, #ff2876, #a855f7)",
+                      background: "linear-gradient(135deg, var(--color-primary), var(--color-purple))",
                       opacity: downloading ? 0.6 : 1,
                       cursor: downloading ? "not-allowed" : "pointer",
                       border: "none",
@@ -1110,7 +1081,6 @@ export default function WrappedPage() {
                 topAlbums={data.topAlbums}
                 topTracks={data.topTracks}
                 resolvedImages={resolvedImages}
-                darkMode={darkMode}
               />
             </div>
           </>
