@@ -10,6 +10,7 @@ import {
 import { TOKENS } from "./tokens";
 
 export * from "./css";
+export * from "./luminance";
 export * from "./custom";
 export * from "./presets";
 export * from "./tokens";

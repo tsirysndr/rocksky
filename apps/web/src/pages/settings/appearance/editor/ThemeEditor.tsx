@@ -24,6 +24,7 @@ import {
   newCustomId,
   parseThemeCss,
   readHeader,
+  inferBase,
   resolveTheme,
   themeToCss,
   TOKENS,
@@ -62,7 +63,7 @@ const Sticky = styled(Pane)`
 
 const Fields = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 `;
 
@@ -75,8 +76,7 @@ const Field = styled.label`
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-text-muted);
-  input,
-  select {
+  input {
     height: 40px;
     padding: 0 12px;
     border: none;
@@ -91,17 +91,6 @@ const Field = styled.label`
     &:focus {
       box-shadow: 0 0 0 2px var(--color-primary);
     }
-  }
-  select {
-    padding-right: 36px;
-    appearance: none;
-    background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
-      linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
-    background-position:
-      calc(100% - 18px) 50%,
-      calc(100% - 13px) 50%;
-    background-size: 5px 5px;
-    background-repeat: no-repeat;
   }
 `;
 
@@ -234,7 +223,7 @@ function download(filename: string, text: string) {
 export function ThemeEditor() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as { from?: string };
-  const { themeId } = useAtomValue(themeAtom);
+  const { themeId, darkMode } = useAtomValue(themeAtom);
   const save = useSetAtom(saveCustomThemeAtom);
   const remove = useSetAtom(deleteCustomThemeAtom);
 
@@ -276,13 +265,23 @@ export function ThemeEditor() {
   const [name, setName] = useState(
     editing ? source.name : `${source.name} (custom)`,
   );
-  const [base, setBase] = useState<ThemeBase>(source.base);
   const [text, setText] = useState(() => themeToCss(source));
   const [live, setLive] = useState(false);
   const [saved, setSaved] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const parsed = useMemo(() => parseThemeCss(text), [text]);
+  // Dark or light follows from the background colour, so there is nothing to
+  // pick: a theme is dark when its background is.
+  const base: ThemeBase = useMemo(
+    () =>
+      inferBase(
+        parsed.colors["--color-background"] ??
+          source.colors["--color-background"],
+        source.base,
+      ),
+    [parsed, source],
+  );
   const draft: Theme = useMemo(
     () => ({
       id,
@@ -342,10 +341,7 @@ export function ThemeEditor() {
   const onImport = async (file: File) => {
     const imported = await file.text();
     const header = readHeader(imported);
-    if (header) {
-      setName(header.name);
-      setBase(header.base);
-    }
+    if (header) setName(header.name);
     setText(imported);
   };
 
@@ -377,22 +373,12 @@ export function ThemeEditor() {
                   maxLength={48}
                 />
               </Field>
-              <Field>
-                Base
-                <select
-                  value={base}
-                  onChange={(e) => setBase(e.target.value as ThemeBase)}
-                >
-                  <option value="dark">dark</option>
-                  <option value="light">light</option>
-                </select>
-              </Field>
             </Fields>
             <EditorShell>
               <CodeMirror
                 value={text}
                 height="520px"
-                theme={base}
+                theme={darkMode ? "dark" : "light"}
                 extensions={extensions}
                 onChange={setText}
                 basicSetup={{
