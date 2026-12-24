@@ -310,7 +310,7 @@
           {
             aarch64-darwin = "sha256-G5FNlgxvKML2m8/i69zKomllIirePcD3XlGQ8kD294M=";
             x86_64-linux = "sha256-Kkfa64FPLWCNy7vAMM2wkPv7zWksV5HLfK0zYECX0m8=";
-            aarch64-linux = lib.fakeHash;
+            aarch64-linux = "sha256-t4r8fE3scUf/Y1lzUojpiLIK5zYGgzZ/E6PCbn6uwJE=";
           }
           .${system} or lib.fakeHash;
 
