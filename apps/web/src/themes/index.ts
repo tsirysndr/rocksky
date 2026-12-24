@@ -1,3 +1,4 @@
+import { findTheme } from "./custom";
 import {
   PRESETS,
   ROCKSKY_DARK_ID,
@@ -8,6 +9,8 @@ import {
 } from "./presets";
 import { TOKENS } from "./tokens";
 
+export * from "./css";
+export * from "./custom";
 export * from "./presets";
 export * from "./tokens";
 
@@ -41,13 +44,13 @@ function write(key: string, value: string) {
 /// switch keep what they had.
 export function initialThemeId(): string {
   const stored = read(THEME_KEY);
-  if (stored && findPreset(stored)) return stored;
+  if (stored && findTheme(stored)) return stored;
   const legacy = read("darkMode");
   return legacy === "false" ? ROCKSKY_LIGHT_ID : ROCKSKY_DARK_ID;
 }
 
 export function resolveTheme(id: string): Theme {
-  return findPreset(id) ?? findPreset(ROCKSKY_DARK_ID)!;
+  return findTheme(id) ?? findPreset(ROCKSKY_DARK_ID)!;
 }
 
 export function rememberTheme(theme: Theme) {
@@ -61,7 +64,7 @@ export function rememberTheme(theme: Theme) {
 export function counterpartId(current: Theme): string {
   const base: ThemeBase = current.base === "dark" ? "light" : "dark";
   const last = read(LAST_KEY[base]);
-  return last && findPreset(last)?.base === base ? last : DEFAULT_ID[base];
+  return last && findTheme(last)?.base === base ? last : DEFAULT_ID[base];
 }
 
 export function presetsByBase(base: ThemeBase): Theme[] {

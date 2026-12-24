@@ -1,10 +1,20 @@
 import styled from "@emotion/styled";
 import { IconArrowLeft } from "@tabler/icons-react";
 import { useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
-import { IconSearch } from "@tabler/icons-react";
+import {
+  IconPencil,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+} from "@tabler/icons-react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useMemo, useState } from "react";
-import { selectThemeAtom, themeAtom } from "../../../atoms/theme";
+import {
+  customThemesAtom,
+  deleteCustomThemeAtom,
+  selectThemeAtom,
+  themeAtom,
+} from "../../../atoms/theme";
 import Main from "../../../layouts/Main";
 import { PRESETS, type Theme, type ThemeBase } from "../../../themes";
 import { BackBtn, Header, PageWrap, Subtitle, Title } from "../audio/styles";
@@ -79,6 +89,57 @@ function matches(theme: Theme, query: string): boolean {
   );
 }
 
+const HeaderRow = styled.div`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+`;
+
+const NewButton = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: RockfordSansMedium;
+  font-size: 0.85rem;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+`;
+
+const CustomCard = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+`;
+
+const CardActions = styled.div`
+  display: flex;
+  gap: 6px;
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 30px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: RockfordSansMedium;
+    font-size: 0.75rem;
+    background: var(--color-default-button);
+    color: var(--color-text);
+  }
+  button.danger {
+    color: var(--color-danger);
+  }
+`;
+
 const BASES: { base: ThemeBase; label: string }[] = [
   { base: "dark", label: "Dark themes" },
   { base: "light", label: "Light themes" },
@@ -87,11 +148,19 @@ const BASES: { base: ThemeBase; label: string }[] = [
 export function SettingsAppearance() {
   const { themeId } = useAtomValue(themeAtom);
   const select = useSetAtom(selectThemeAtom);
+  const customThemes = useAtomValue(customThemesAtom);
+  const removeCustom = useSetAtom(deleteCustomThemeAtom);
   const [query, setQuery] = useState("");
   const visible = useMemo(
     () => PRESETS.filter((theme) => matches(theme, query)),
     [query],
   );
+  const visibleCustom = useMemo(
+    () => customThemes.filter((theme) => matches(theme, query)),
+    [customThemes, query],
+  );
+  const total = PRESETS.length + customThemes.length;
+  const shown = visible.length + visibleCustom.length;
   const router = useRouter();
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
@@ -107,31 +176,83 @@ export function SettingsAppearance() {
           <IconArrowLeft size={16} /> Back
         </BackBtn>
 
-        <Header>
-          <Title>Appearance</Title>
-          <Subtitle>
-            Pick a theme. The dark mode switch in the menu flips between the
-            last dark and light themes you chose.
-          </Subtitle>
-        </Header>
+        <HeaderRow>
+          <Header>
+            <Title>Appearance</Title>
+            <Subtitle>
+              Pick a theme, or write your own as CSS. The dark mode switch in
+              the menu flips between the last dark and light themes you chose.
+            </Subtitle>
+          </Header>
+          <NewButton
+            type="button"
+            onClick={() =>
+              navigate({
+                to: "/settings/appearance/editor",
+                search: { from: themeId },
+              })
+            }
+          >
+            <IconPlus size={16} /> New theme
+          </NewButton>
+        </HeaderRow>
 
         <SearchBox>
           <IconSearch size={18} />
           <input
             type="search"
-            placeholder={`Search ${PRESETS.length} themes…`}
+            placeholder={`Search ${total} themes…`}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
             spellCheck={false}
           />
           <Count>
-            {visible.length}/{PRESETS.length}
+            {shown}/{total}
           </Count>
         </SearchBox>
 
-        {visible.length === 0 && (
-          <Empty>No theme matches “{query.trim()}”.</Empty>
+        {shown === 0 && <Empty>No theme matches “{query.trim()}”.</Empty>}
+
+        {visibleCustom.length > 0 && (
+          <Section>
+            <SectionTitle>Your themes · {visibleCustom.length}</SectionTitle>
+            <Grid role="radiogroup" aria-label="Your themes">
+              {visibleCustom.map((theme) => (
+                <CustomCard key={theme.id}>
+                  <ThemeCard
+                    theme={theme}
+                    selected={theme.id === themeId}
+                    onSelect={select}
+                  />
+                  <CardActions>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate({
+                          to: "/settings/appearance/editor",
+                          search: { from: theme.id },
+                        })
+                      }
+                    >
+                      <IconPencil size={14} /> Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="danger"
+                      onClick={() => {
+                        if (window.confirm(`Delete “${theme.name}”?`)) {
+                          removeCustom(theme.id);
+                        }
+                      }}
+                    >
+                      <IconTrash size={14} /> Delete
+                    </button>
+                  </CardActions>
+                </CustomCard>
+              ))}
+            </Grid>
+          </Section>
         )}
 
         {BASES.map(({ base, label }) => {

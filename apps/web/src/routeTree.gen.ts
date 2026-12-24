@@ -29,6 +29,7 @@ import { Route as SettingsAppearanceRouteImport } from './routes/settings.appear
 import { Route as LibraryUploadRouteImport } from './routes/library/upload'
 import { Route as GenreIdRouteImport } from './routes/genre/$id'
 import { Route as ProfileDidIndexRouteImport } from './routes/profile/$did/index'
+import { Route as SettingsAppearanceEditorRouteImport } from './routes/settings.appearance_.editor'
 import { Route as ProfileDidTracksRouteImport } from './routes/profile/$did/tracks'
 import { Route as ProfileDidTagsRouteImport } from './routes/profile/$did/tags'
 import { Route as ProfileDidScrobblesRouteImport } from './routes/profile/$did/scrobbles'
@@ -146,6 +147,12 @@ const ProfileDidIndexRoute = ProfileDidIndexRouteImport.update({
   path: '/profile/$did/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAppearanceEditorRoute =
+  SettingsAppearanceEditorRouteImport.update({
+    id: '/settings/appearance_/editor',
+    path: '/settings/appearance/editor',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ProfileDidTracksRoute = ProfileDidTracksRouteImport.update({
   id: '/profile/$did/tracks',
   path: '/profile/$did/tracks',
@@ -263,6 +270,7 @@ export interface FileRoutesByFullPath {
   '/profile/$did/scrobbles': typeof ProfileDidScrobblesRoute
   '/profile/$did/tags': typeof ProfileDidTagsRoute
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
+  '/settings/appearance/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did': typeof ProfileDidIndexRoute
 }
 export interface FileRoutesByTo {
@@ -301,6 +309,7 @@ export interface FileRoutesByTo {
   '/profile/$did/scrobbles': typeof ProfileDidScrobblesRoute
   '/profile/$did/tags': typeof ProfileDidTagsRoute
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
+  '/settings/appearance/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did': typeof ProfileDidIndexRoute
 }
 export interface FileRoutesById {
@@ -340,6 +349,7 @@ export interface FileRoutesById {
   '/profile/$did/scrobbles': typeof ProfileDidScrobblesRoute
   '/profile/$did/tags': typeof ProfileDidTagsRoute
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
+  '/settings/appearance_/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did/': typeof ProfileDidIndexRoute
 }
 export interface FileRouteTypes {
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/profile/$did/scrobbles'
     | '/profile/$did/tags'
     | '/profile/$did/tracks'
+    | '/settings/appearance/editor'
     | '/profile/$did'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -418,6 +429,7 @@ export interface FileRouteTypes {
     | '/profile/$did/scrobbles'
     | '/profile/$did/tags'
     | '/profile/$did/tracks'
+    | '/settings/appearance/editor'
     | '/profile/$did'
   id:
     | '__root__'
@@ -456,6 +468,7 @@ export interface FileRouteTypes {
     | '/profile/$did/scrobbles'
     | '/profile/$did/tags'
     | '/profile/$did/tracks'
+    | '/settings/appearance_/editor'
     | '/profile/$did/'
   fileRoutesById: FileRoutesById
 }
@@ -495,6 +508,7 @@ export interface RootRouteChildren {
   ProfileDidScrobblesRoute: typeof ProfileDidScrobblesRoute
   ProfileDidTagsRoute: typeof ProfileDidTagsRoute
   ProfileDidTracksRoute: typeof ProfileDidTracksRoute
+  SettingsAppearanceEditorRoute: typeof SettingsAppearanceEditorRoute
   ProfileDidIndexRoute: typeof ProfileDidIndexRoute
 }
 
@@ -638,6 +652,13 @@ declare module '@tanstack/react-router' {
       path: '/profile/$did'
       fullPath: '/profile/$did'
       preLoaderRoute: typeof ProfileDidIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/appearance_/editor': {
+      id: '/settings/appearance_/editor'
+      path: '/settings/appearance/editor'
+      fullPath: '/settings/appearance/editor'
+      preLoaderRoute: typeof SettingsAppearanceEditorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile/$did/tracks': {
@@ -791,6 +812,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileDidScrobblesRoute: ProfileDidScrobblesRoute,
   ProfileDidTagsRoute: ProfileDidTagsRoute,
   ProfileDidTracksRoute: ProfileDidTracksRoute,
+  SettingsAppearanceEditorRoute: SettingsAppearanceEditorRoute,
   ProfileDidIndexRoute: ProfileDidIndexRoute,
 }
 export const routeTree = rootRouteImport

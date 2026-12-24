@@ -5,7 +5,11 @@ import { SWATCHES, type Theme } from "../../../themes";
 // Each card is painted with its own theme, the way a terminal's theme picker
 // shows every theme in its own colours: background, a line of sample text and
 // the palette as a strip of swatches.
-const Card = styled.button<{ $selected: boolean; $bg: string; $border: string }>`
+const Card = styled.button<{
+  $selected: boolean;
+  $bg: string;
+  $border: string;
+}>`
   all: unset;
   box-sizing: border-box;
   cursor: pointer;
@@ -18,7 +22,9 @@ const Card = styled.button<{ $selected: boolean; $bg: string; $border: string }>
   border: 2px solid
     ${({ $selected, $border }) => ($selected ? "var(--color-primary)" : $border)};
   box-shadow: ${({ $selected }) =>
-    $selected ? "0 0 0 4px color-mix(in srgb, var(--color-primary) 25%, transparent)" : "none"};
+    $selected
+      ? "0 0 0 4px color-mix(in srgb, var(--color-primary) 25%, transparent)"
+      : "none"};
   transition:
     transform 0.12s ease,
     box-shadow 0.12s ease;
@@ -120,7 +126,10 @@ export function ThemeCard({
             <IconCheck size={12} stroke={3} />
           </Check>
         ) : (
-          <Base $color={c["--color-text-muted"]} $bg={c["--color-input-background"]}>
+          <Base
+            $color={c["--color-text-muted"]}
+            $bg={c["--color-input-background"]}
+          >
             {theme.base}
           </Base>
         )}
@@ -135,7 +144,12 @@ export function ThemeCard({
       </Sample>
       <Strip aria-hidden>
         {SWATCHES.map((token) => (
-          <Swatch key={token} $color={c[token]} $outline={outline} title={token} />
+          <Swatch
+            key={token}
+            $color={c[token]}
+            $outline={outline}
+            title={token}
+          />
         ))}
       </Strip>
     </Card>
