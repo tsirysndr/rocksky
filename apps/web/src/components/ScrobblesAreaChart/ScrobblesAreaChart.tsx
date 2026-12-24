@@ -19,14 +19,14 @@ const CustomTooltip = ({
 }: TooltipProps<number, string>) => {
   if (active && payload && payload.length) {
     return (
-      <div className="bg-[#fff] border-[1px] border-[#ccc] p-[5px]">
-        <span className="text-[#808080]">
+      <div className="bg-[var(--color-background)] border-[1px] border-[var(--color-border)] p-[5px]">
+        <span className="text-[var(--color-text-muted)]">
           <span style={{ fontFamily: "var(--font-mono)" }}>
             {dayjs(label).format("dddd DD MMMM YYYY")}
           </span>
           :
         </span>
-        <span className="text-[#710de4]">
+        <span className="text-[var(--color-purple)]">
           {" "}
           <span style={{ fontFamily: "var(--font-mono)" }}>
             {numeral(payload[0].value).format("0,0")}
@@ -146,7 +146,7 @@ function ScrobblesAreaChart() {
           >
             <XAxis
               dataKey="date"
-              axisLine={{ stroke: "#ccc", strokeWidth: 1 }}
+              axisLine={{ stroke: "var(--color-border)", strokeWidth: 1 }}
               tick={{ fontSize: 10, color: "var(--color-text-muted)" }}
               tickFormatter={formatXAxis}
             />
@@ -157,7 +157,7 @@ function ScrobblesAreaChart() {
             <Area
               type="monotone"
               dataKey="count"
-              stroke="#710de4"
+              stroke="var(--color-purple)"
               fill="#9754e463"
             />
           </AreaChart>

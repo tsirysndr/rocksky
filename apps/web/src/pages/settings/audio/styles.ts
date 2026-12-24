@@ -218,7 +218,7 @@ export const Toggle = styled.button<{ on: boolean }>`
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--color-on-primary);
     transition: left 0.2s;
   }
 `;

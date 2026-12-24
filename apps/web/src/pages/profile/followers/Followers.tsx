@@ -213,12 +213,12 @@ function Followers() {
                         BaseButton: {
                           style: {
                             minWidth: "90px",
-                            backgroundColor: "#ff2876",
+                            backgroundColor: "var(--color-primary)",
                             ":hover": {
-                              backgroundColor: "#ff2876",
+                              backgroundColor: "var(--color-primary)",
                             },
                             ":focus": {
-                              backgroundColor: "#ff2876",
+                              backgroundColor: "var(--color-primary)",
                             },
                           },
                         },

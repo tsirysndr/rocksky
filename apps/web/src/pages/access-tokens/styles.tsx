@@ -8,8 +8,8 @@ export const Header = styled.div`
 `;
 
 export const Code = styled.div`
-  background-color: #000;
-  color: #fff;
+  background-color: var(--color-text);
+  color: var(--color-background);
   padding: 5px;
   display: inline-block;
   border-radius: 5px;

@@ -50,7 +50,7 @@ const Group = styled.div`
 
 const Link = styled(DefaultLink)`
   text-decoration: none;
-  color: #000;
+  color: var(--color-text);
   &:hover {
     text-decoration: underline;
   }

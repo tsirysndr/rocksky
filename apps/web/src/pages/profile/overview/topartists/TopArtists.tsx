@@ -297,9 +297,9 @@ function TopArtists(props: TopArtistsProps) {
                     />
                   )}
                   {!row.picture && (
-                    <div className="w-[60px] h-[60px] rounded-full bg-[#00f1f3] flex justify-center items-center mr-[20px]">
+                    <div className="w-[60px] h-[60px] rounded-full bg-[var(--color-blue)] flex justify-center items-center mr-[20px]">
                       <div className="h-[30px] w-[30px]">
-                        <Artist color="#020618" />
+                        <Artist color="var(--color-background)" />
                       </div>
                     </div>
                   )}

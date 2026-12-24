@@ -26,7 +26,7 @@ const VerticalSlider = styled.input<{ disabled: boolean }>`
   }
 
   &::-webkit-slider-thumb {
-    background: #ffffff;
+    background: var(--color-on-primary);
     margin-top: 0;
     margin-left: -5px;
     box-shadow: 0 0 6px var(--range-glow), 0 0 14px var(--range-glow);
@@ -104,7 +104,7 @@ const ToggleTrack = styled.span<{ on: boolean }>`
     width: 14px;
     height: 14px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--color-on-primary);
     transition: left 0.2s;
   }
 `;
@@ -165,7 +165,7 @@ function EqCurve({ bands, enabled }: { bands: EqBandSetting[]; enabled: boolean 
   }, [points]);
 
   const fillD = `${d} L ${W} ${H} L 0 ${H} Z`;
-  const color = enabled ? "var(--color-primary)" : "#888";
+  const color = enabled ? "var(--color-primary)" : "var(--color-text-muted)";
 
   return (
     <svg

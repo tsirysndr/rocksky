@@ -15,11 +15,11 @@ function Compatibility() {
   const currentUserDid = localStorage.getItem("did");
 
   const getBorderColor = (percentage: number | undefined) => {
-    if (!percentage) return "#666666";
-    if (percentage >= 80) return "#19d825"; // Green
-    if (percentage >= 60) return "#ffd700"; // Gold
-    if (percentage >= 40) return "#ff8c00"; // Orange
-    return "#ff4500"; // Red
+    if (!percentage) return "var(--color-text-muted)";
+    if (percentage >= 80) return "var(--color-success)";
+    if (percentage >= 60) return "var(--color-warning)";
+    if (percentage >= 40) return "var(--color-warning)";
+    return "var(--color-danger)";
   };
 
   const percentage = data?.compatibility?.compatibilityPercentage || 0;

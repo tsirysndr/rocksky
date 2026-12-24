@@ -84,7 +84,7 @@ const PrimaryButton = styled.button`
   border-radius: 12px;
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 0.875rem;
   font-family: RockfordSansMedium;
   cursor: pointer;
@@ -137,7 +137,7 @@ const GhostButton = styled.button`
 `;
 
 const DangerButton = styled(PrimaryButton)`
-  background: #e55;
+  background: var(--color-danger);
 `;
 
 const EmptyState = styled.div`
@@ -226,8 +226,8 @@ const VerifiedBadge = styled.span`
   padding: 2px 10px;
   border-radius: 999px;
   font-family: RockfordSansMedium;
-  color: #4caf50;
-  background: color-mix(in srgb, #4caf50 12%, transparent);
+  color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 12%, transparent);
 `;
 
 const IconButton = styled.button`
@@ -241,7 +241,7 @@ const IconButton = styled.button`
 
   &:hover {
     background: var(--color-background);
-    color: #e55;
+    color: var(--color-danger);
   }
 `;
 
@@ -324,7 +324,7 @@ const FieldInput = styled.input<{ invalid?: boolean }>`
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid
-    ${({ invalid }) => (invalid ? "#e55" : "var(--color-menu-hover)")};
+    ${({ invalid }) => (invalid ? "var(--color-danger)" : "var(--color-menu-hover)")};
   background: var(--color-menu-hover);
   color: var(--color-text);
   font-size: 0.875rem;
@@ -334,7 +334,7 @@ const FieldInput = styled.input<{ invalid?: boolean }>`
   }
   &:focus {
     outline: none;
-    border-color: ${({ invalid }) => (invalid ? "#e55" : "var(--color-primary)")};
+    border-color: ${({ invalid }) => (invalid ? "var(--color-danger)" : "var(--color-primary)")};
   }
 `;
 
@@ -348,7 +348,7 @@ const FieldHint = styled.p`
 const FieldError = styled.p`
   margin: 5px 0 0;
   font-size: 0.75rem;
-  color: #e55;
+  color: var(--color-danger);
 `;
 
 const ApiError = styled.div`
@@ -357,8 +357,8 @@ const ApiError = styled.div`
   border-radius: 10px;
   font-size: 0.8125rem;
   line-height: 1.5;
-  color: #e55;
-  background: color-mix(in srgb, #e55 10%, transparent);
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
   overflow-wrap: anywhere;
 `;
 

@@ -11,7 +11,7 @@ const Link = styled.a`
   align-items: center;
   gap: 10px;
   text-decoration: none;
-  color: #000;
+  color: var(--color-text);
   &:hover {
     text-decoration: underline;
   }

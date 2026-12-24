@@ -67,7 +67,7 @@ const PRIMARY_BUTTON_OVERRIDES = {
   BaseButton: {
     style: ({ $disabled }: { $disabled?: boolean }) => ({
       backgroundColor: "var(--color-primary)",
-      color: "#fff",
+      color: "var(--color-on-primary)",
       opacity: $disabled ? 0.4 : 1,
       ":hover": {
         backgroundColor: "var(--color-primary)",
@@ -80,7 +80,7 @@ const PRIMARY_BUTTON_OVERRIDES = {
 const TOGGLE_OVERRIDES = {
   Toggle: {
     style: {
-      backgroundColor: "#fff",
+      backgroundColor: "var(--color-on-primary)",
     },
   },
   ToggleTrack: {
@@ -424,7 +424,7 @@ function ProviderPanel({
               caption={
                 source.hasCredentials ? (
                   <span className="flex items-center gap-[4px]">
-                    <IconCheck size={14} color="#4ade80" />
+                    <IconCheck size={14} color="var(--color-success)" />
                     Saved — enter a new value to rotate.
                   </span>
                 ) : (

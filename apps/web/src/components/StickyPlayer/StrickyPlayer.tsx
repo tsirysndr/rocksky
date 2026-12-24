@@ -560,8 +560,8 @@ function StickyPlayer(props: StickyPlayerProps) {
               if (!codecLabel && !rateLabel) return null;
               return (
                 <Badges>
-                  {codecLabel && <NeonBadge neon="#00f1f3">{codecLabel}</NeonBadge>}
-                  {rateLabel && <NeonBadge neon="#ff2876">{rateLabel}</NeonBadge>}
+                  {codecLabel && <NeonBadge neon="var(--color-blue)">{codecLabel}</NeonBadge>}
+                  {rateLabel && <NeonBadge neon="var(--color-primary)">{rateLabel}</NeonBadge>}
                 </Badges>
               );
             })()}

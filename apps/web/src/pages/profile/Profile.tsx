@@ -291,12 +291,12 @@ function Profile(props: ProfileProps) {
                 style: {
                   marginTop,
                   minWidth: "120px",
-                  backgroundColor: "#ff2876",
+                  backgroundColor: "var(--color-primary)",
                   ":hover": {
-                    backgroundColor: "#ff2876",
+                    backgroundColor: "var(--color-primary)",
                   },
                   ":focus": {
-                    backgroundColor: "#ff2876",
+                    backgroundColor: "var(--color-primary)",
                   },
                 },
               },

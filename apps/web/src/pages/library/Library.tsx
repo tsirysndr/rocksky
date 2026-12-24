@@ -413,8 +413,8 @@ const MenuItem = styled.button`
 `;
 
 const DangerMenuItem = styled(MenuItem)`
-  color: #e55;
-  &:hover { background: color-mix(in srgb, #e55 12%, transparent); }
+  color: var(--color-danger);
+  &:hover { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 `;
 
 const Grid = styled.div`
@@ -466,7 +466,7 @@ const AlbumFloatBtn = styled.button`
   border-radius: 50%;
   border: none;
   background: rgba(0,0,0,0.55);
-  color: #fff;
+  color: var(--color-on-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -568,7 +568,7 @@ const PrimaryButton = styled.button`
   border-radius: 12px;
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-on-primary);
   font-size: 0.875rem;
   font-family: RockfordSansMedium;
   cursor: pointer;
@@ -1278,7 +1278,7 @@ export default function Library() {
                           <>
                             <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                             <ArtworkOverlay className="artwork-overlay">
-                              <IconPlayerPlay size={16} color="#fff" fill="#fff" />
+                              <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
                             </ArtworkOverlay>
                           </>
                         ) : (
@@ -1361,7 +1361,7 @@ export default function Library() {
                               const full = await fetchNavidromeAlbum(creds, alb.id);
                               playNow((full?.song ?? []).map((s) => songToQueueTrack(s, creds, albumArtUrl)));
                             }}>
-                              <IconPlayerPlay size={16} fill="#fff" />
+                              <IconPlayerPlay size={16} fill="var(--color-on-primary)" />
                             </AlbumFloatBtn>
                           </MenuWrap>
                           <MenuWrap>
@@ -1590,7 +1590,7 @@ export default function Library() {
                             <>
                               <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                               <ArtworkOverlay className="artwork-overlay">
-                                <IconPlayerPlay size={16} color="#fff" fill="#fff" />
+                                <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
                               </ArtworkOverlay>
                             </>
                           ) : (

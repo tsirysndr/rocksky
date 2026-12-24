@@ -102,7 +102,7 @@ const Cell = styled.button<CellProps>`
         : "transparent"};
   color: ${({ selected, muted, disabled }) =>
     selected
-      ? "#fff"
+      ? "var(--color-on-primary)"
       : disabled || muted
         ? "var(--color-text-muted)"
         : "var(--color-text)"};
