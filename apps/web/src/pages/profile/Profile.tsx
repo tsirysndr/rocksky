@@ -292,6 +292,7 @@ function Profile(props: ProfileProps) {
                   marginTop,
                   minWidth: "120px",
                   backgroundColor: "var(--color-primary)",
+                  color: "var(--color-on-primary)",
                   ":hover": {
                     backgroundColor: "var(--color-primary)",
                   },

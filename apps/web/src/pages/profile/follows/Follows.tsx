@@ -216,6 +216,7 @@ function Follows() {
                           style: {
                             minWidth: "90px",
                             backgroundColor: "var(--color-primary)",
+                            color: "var(--color-on-primary)",
                             ":hover": {
                               backgroundColor: "var(--color-primary)",
                             },
