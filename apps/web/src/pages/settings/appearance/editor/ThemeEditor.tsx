@@ -32,7 +32,9 @@ import {
 } from "../../../../themes";
 import { BackBtn, Header, PageWrap, Subtitle, Title } from "../../audio/styles";
 import { tokenCompletions } from "./completion";
-import { Preview } from "./Preview";
+import { profileAtom } from "../../../../atoms/profile";
+import { useScrobblesQuery } from "../../../../hooks/useFeed";
+import { Preview, type PreviewTrack } from "./Preview";
 
 const Layout = styled.div`
   display: grid;
@@ -89,6 +91,17 @@ const Field = styled.label`
     &:focus {
       box-shadow: 0 0 0 2px var(--color-primary);
     }
+  }
+  select {
+    padding-right: 36px;
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
+      linear-gradient(135deg, var(--color-text-muted) 50%, transparent 50%);
+    background-position:
+      calc(100% - 18px) 50%,
+      calc(100% - 13px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
   }
 `;
 
@@ -224,6 +237,33 @@ export function ThemeEditor() {
   const { themeId } = useAtomValue(themeAtom);
   const save = useSetAtom(saveCustomThemeAtom);
   const remove = useSetAtom(deleteCustomThemeAtom);
+
+  // The listener's own recent plays give the preview real album art.
+  const profile = useAtomValue(profileAtom);
+  const recent = useScrobblesQuery(profile?.did ?? "", false, 0, 12);
+  const tracks = useMemo<PreviewTrack[] | undefined>(() => {
+    if (!profile || !recent.data) return undefined;
+    const seen = new Set<string>();
+    return recent.data
+      .filter((s) => {
+        const key = `${s.title}|${s.artist}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .slice(0, 3)
+      .map((s) => ({
+        title: s.title,
+        artist: s.artist,
+        cover: s.cover || undefined,
+        duration: s.duration,
+        genre: s.genre,
+        liked: s.liked,
+      }));
+  }, [profile, recent.data]);
+  const initials = (profile?.displayName || profile?.handle || "ts")
+    .slice(0, 2)
+    .toLowerCase();
 
   // Editing an existing custom theme keeps its id; anything else is the
   // starting point for a new one.
@@ -384,7 +424,12 @@ export function ThemeEditor() {
           </Pane>
 
           <Sticky>
-            <Preview theme={draft} />
+            <Preview
+              theme={draft}
+              tracks={tracks}
+              avatar={profile?.avatar || undefined}
+              initials={initials}
+            />
             <Actions>
               <Action
                 $kind="primary"

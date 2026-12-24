@@ -12,7 +12,19 @@ import { TOKENS, type Theme } from "../../../../themes";
 
 // A slice of the app rendered with the draft's variables set inline on the
 // wrapper, so the rest of the page keeps the real theme. Every colour below
-// goes through the same `var(--…)` the real components use.
+// goes through the same `var(--…)` the real components use. The rows show the
+// signed-in listener's own recent scrobbles when they are available, so the
+// covers are real album art rather than placeholders.
+
+export type PreviewTrack = {
+  title: string;
+  artist: string;
+  cover?: string;
+  /// Milliseconds.
+  duration: number;
+  genre?: string | null;
+  liked?: boolean;
+};
 
 const Frame = styled.div`
   border-radius: 14px;
@@ -60,7 +72,7 @@ const Search = styled.div`
   font-size: 0.8rem;
 `;
 
-const Avatar = styled.span`
+const Avatar = styled.span<{ $src?: string }>`
   width: 30px;
   height: 30px;
   border-radius: 50%;
@@ -68,9 +80,12 @@ const Avatar = styled.span`
   align-items: center;
   justify-content: center;
   background: var(--color-avatar-background);
+  ${({ $src }) =>
+    $src ? `background-image: url("${$src}"); background-size: cover;` : ""}
   color: var(--color-on-primary);
   font-size: 0.75rem;
   font-family: RockfordSansMedium;
+  flex-shrink: 0;
 `;
 
 const Body = styled.div`
@@ -92,19 +107,19 @@ const Row = styled.div<{ $hover?: boolean }>`
   gap: 12px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: ${({ $hover }) => ($hover ? "var(--color-menu-hover)" : "transparent")};
+  background: ${({ $hover }) =>
+    $hover ? "var(--color-menu-hover)" : "transparent"};
 `;
 
-const Cover = styled.span<{ $color: string }>`
+const Cover = styled.span<{ $color: string; $src?: string }>`
   width: 40px;
   height: 40px;
   border-radius: 6px;
   flex-shrink: 0;
-  background: linear-gradient(
-    135deg,
-    ${({ $color }) => $color},
-    color-mix(in srgb, ${({ $color }) => $color} 40%, var(--color-background))
-  );
+  background: ${({ $src, $color }) =>
+    $src
+      ? `url("${$src}") center / cover no-repeat, var(--color-input-background)`
+      : `linear-gradient(135deg, ${$color}, color-mix(in srgb, ${$color} 40%, var(--color-background)))`};
 `;
 
 const Meta = styled.div`
@@ -125,6 +140,9 @@ const Title = styled.span`
 const Muted = styled.span`
   font-size: 0.78rem;
   color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 `;
 
 const Genre = styled.span`
@@ -133,12 +151,14 @@ const Genre = styled.span`
   border-radius: 999px;
   color: var(--color-genre);
   border: 1px solid color-mix(in srgb, var(--color-genre) 40%, transparent);
+  white-space: nowrap;
 `;
 
 const Buttons = styled.div`
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  align-items: center;
 `;
 
 const Button = styled.span<{ $kind: "primary" | "default" | "danger" }>`
@@ -220,6 +240,7 @@ const Round = styled.span<{ $primary?: boolean }>`
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   background: ${({ $primary }) =>
     $primary ? "var(--color-play-button)" : "transparent"};
   color: ${({ $primary }) =>
@@ -228,6 +249,7 @@ const Round = styled.span<{ $primary?: boolean }>`
 
 const Progress = styled.div`
   flex: 1;
+  min-width: 60px;
   height: 4px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--color-text) 22%, transparent);
@@ -260,20 +282,54 @@ const Toggle = styled.span<{ $on: boolean }>`
   }
 `;
 
-const TRACKS = [
-  ["Wreckage", "Gorgon City, Julia Church", "3:52", "var(--color-primary)"],
-  [
-    "A Lot Like Heaven",
-    "Gorgon City, Julia Church",
-    "3:31",
-    "var(--color-purple)",
-  ],
-  ["Remember The Days", "Gorgon City, Selah Sol", "3:44", "var(--color-blue)"],
-] as const;
+const FALLBACK: PreviewTrack[] = [
+  {
+    title: "Wreckage",
+    artist: "Gorgon City, Julia Church",
+    duration: 232_000,
+    genre: "house",
+    liked: true,
+  },
+  {
+    title: "A Lot Like Heaven",
+    artist: "Gorgon City, Julia Church",
+    duration: 211_000,
+    genre: "house",
+  },
+  {
+    title: "Remember The Days",
+    artist: "Gorgon City, Selah Sol",
+    duration: 224_000,
+    genre: "house",
+  },
+];
 
-export function Preview({ theme }: { theme: Theme }) {
+const PLACEHOLDER_COLORS = [
+  "var(--color-primary)",
+  "var(--color-purple)",
+  "var(--color-blue)",
+];
+
+function formatTime(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+export function Preview({
+  theme,
+  tracks,
+  avatar,
+  initials = "ts",
+}: {
+  theme: Theme;
+  tracks?: PreviewTrack[];
+  avatar?: string;
+  initials?: string;
+}) {
   const vars: Record<string, string> = {};
   for (const token of TOKENS) vars[token] = theme.colors[token];
+  const rows = tracks && tracks.length > 0 ? tracks.slice(0, 3) : FALLBACK;
+  const playing = rows[0];
   return (
     <Frame
       className={theme.base === "dark" ? "dark" : undefined}
@@ -288,21 +344,24 @@ export function Preview({ theme }: { theme: Theme }) {
         <Search>
           <IconSearch size={14} /> Search…
         </Search>
-        <Avatar>ts</Avatar>
+        <Avatar $src={avatar}>{avatar ? "" : initials}</Avatar>
       </Bar>
       <Body>
         <div>
           <Heading>Recent scrobbles</Heading>
-          {TRACKS.map(([title, artist, time, color], index) => (
-            <Row key={title} $hover={index === 1}>
-              <Cover $color={color} />
+          {rows.map((track, index) => (
+            <Row key={`${track.title}-${index}`} $hover={index === 1}>
+              <Cover
+                $color={PLACEHOLDER_COLORS[index % PLACEHOLDER_COLORS.length]}
+                $src={track.cover}
+              />
               <Meta>
-                <Title>{title}</Title>
-                <Muted>{artist}</Muted>
+                <Title>{track.title}</Title>
+                <Muted>{track.artist}</Muted>
               </Meta>
-              <Genre>house</Genre>
-              <Muted>{time}</Muted>
-              {index === 0 ? (
+              {track.genre && <Genre>{track.genre}</Genre>}
+              <Muted>{formatTime(track.duration)}</Muted>
+              {track.liked ? (
                 <IconHeartFilled size={16} color="var(--color-pink)" />
               ) : (
                 <IconHeart size={16} color="var(--color-text-muted)" />
@@ -334,16 +393,16 @@ export function Preview({ theme }: { theme: Theme }) {
           </div>
           <Chart>
             {[30, 55, 40, 75, 60, 90, 50].map((h, i) => (
-              <Column key={h + i} $h={h} $accent={i === 5} />
+              <Column key={`${h}-${i}`} $h={h} $accent={i === 5} />
             ))}
           </Chart>
         </div>
       </Body>
       <Player>
-        <Cover $color="var(--color-primary)" />
+        <Cover $color="var(--color-primary)" $src={playing.cover} />
         <Meta>
-          <Title>Wreckage</Title>
-          <Muted>Gorgon City, Julia Church</Muted>
+          <Title>{playing.title}</Title>
+          <Muted>{playing.artist}</Muted>
         </Meta>
         <Round>
           <IconPlayerSkipBack size={16} />
@@ -355,7 +414,7 @@ export function Preview({ theme }: { theme: Theme }) {
           <IconPlayerSkipForward size={16} />
         </Round>
         <Progress />
-        <Muted>1:28</Muted>
+        <Muted>{formatTime(playing.duration * 0.38)}</Muted>
       </Player>
     </Frame>
   );
