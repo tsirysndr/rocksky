@@ -17,7 +17,7 @@ import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { rightPaneHiddenAtom } from "../../atoms/rightPane";
 import { shortcutsHelpOpenAtom } from "../../atoms/shortcuts";
-import { themeAtom } from "../../atoms/theme";
+import { themeAtom, toggleDarkAtom } from "../../atoms/theme";
 
 // ── Shortcut catalogue (also drives the help modal) ─────────────────────────
 
@@ -182,7 +182,8 @@ function KeyboardShortcuts() {
   const navigate = useNavigate();
   const profile = useAtomValue(profileAtom);
   const controls = useAtomValue(playerControlsAtom);
-  const [{ darkMode }, setTheme] = useAtom(themeAtom);
+  const { darkMode } = useAtomValue(themeAtom);
+  const toggleDark = useSetAtom(toggleDarkAtom);
   const [helpOpen, setHelpOpen] = useAtom(shortcutsHelpOpenAtom);
   const [paneHidden, setPaneHidden] = useAtom(rightPaneHiddenAtom);
   const [fullscreenOpen, setFullscreenOpen] = useAtom(fullscreenPlayerAtom);
@@ -204,7 +205,7 @@ function KeyboardShortcuts() {
     profile,
     controls,
     darkMode,
-    setTheme,
+    toggleDark,
     helpOpen,
     setHelpOpen,
     paneHidden,
@@ -226,7 +227,7 @@ function KeyboardShortcuts() {
     profile,
     controls,
     darkMode,
-    setTheme,
+    toggleDark,
     helpOpen,
     setHelpOpen,
     paneHidden,
@@ -248,11 +249,7 @@ function KeyboardShortcuts() {
     // Timestamp of the last `g` press, for the `g`-prefixed navigation combos.
     let pendingGoAt = 0;
 
-    const toggleTheme = () => {
-      const next = !stateRef.current.darkMode;
-      stateRef.current.setTheme({ darkMode: next });
-      localStorage.setItem("darkMode", next ? "true" : "false");
-    };
+    const toggleTheme = () => stateRef.current.toggleDark();
 
     const onKeyDown = (e: KeyboardEvent) => {
       const s = stateRef.current;

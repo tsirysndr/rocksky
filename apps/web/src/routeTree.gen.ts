@@ -25,6 +25,7 @@ import { Route as AccessTokensRouteImport } from './routes/access-tokens'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LibraryIndexRouteImport } from './routes/library/index'
 import { Route as SettingsAudioRouteImport } from './routes/settings.audio'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as LibraryUploadRouteImport } from './routes/library/upload'
 import { Route as GenreIdRouteImport } from './routes/genre/$id'
 import { Route as ProfileDidIndexRouteImport } from './routes/profile/$did/index'
@@ -123,6 +124,11 @@ const LibraryIndexRoute = LibraryIndexRouteImport.update({
 const SettingsAudioRoute = SettingsAudioRouteImport.update({
   id: '/settings/audio',
   path: '/settings/audio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/settings/appearance',
+  path: '/settings/appearance',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LibraryUploadRoute = LibraryUploadRouteImport.update({
@@ -238,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/wrapped': typeof WrappedRoute
   '/genre/$id': typeof GenreIdRoute
   '/library/upload': typeof LibraryUploadRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
   '/library': typeof LibraryIndexRoute
   '/$did/album/$rkey': typeof DidAlbumRkeyRoute
@@ -275,6 +282,7 @@ export interface FileRoutesByTo {
   '/wrapped': typeof WrappedRoute
   '/genre/$id': typeof GenreIdRoute
   '/library/upload': typeof LibraryUploadRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
   '/library': typeof LibraryIndexRoute
   '/$did/album/$rkey': typeof DidAlbumRkeyRoute
@@ -313,6 +321,7 @@ export interface FileRoutesById {
   '/wrapped': typeof WrappedRoute
   '/genre/$id': typeof GenreIdRoute
   '/library/upload': typeof LibraryUploadRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
   '/library/': typeof LibraryIndexRoute
   '/$did/album/$rkey': typeof DidAlbumRkeyRoute
@@ -352,6 +361,7 @@ export interface FileRouteTypes {
     | '/wrapped'
     | '/genre/$id'
     | '/library/upload'
+    | '/settings/appearance'
     | '/settings/audio'
     | '/library'
     | '/$did/album/$rkey'
@@ -389,6 +399,7 @@ export interface FileRouteTypes {
     | '/wrapped'
     | '/genre/$id'
     | '/library/upload'
+    | '/settings/appearance'
     | '/settings/audio'
     | '/library'
     | '/$did/album/$rkey'
@@ -426,6 +437,7 @@ export interface FileRouteTypes {
     | '/wrapped'
     | '/genre/$id'
     | '/library/upload'
+    | '/settings/appearance'
     | '/settings/audio'
     | '/library/'
     | '/$did/album/$rkey'
@@ -464,6 +476,7 @@ export interface RootRouteChildren {
   WrappedRoute: typeof WrappedRoute
   GenreIdRoute: typeof GenreIdRoute
   LibraryUploadRoute: typeof LibraryUploadRoute
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsAudioRoute: typeof SettingsAudioRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
   DidAlbumRkeyRoute: typeof DidAlbumRkeyRoute
@@ -597,6 +610,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/audio'
       fullPath: '/settings/audio'
       preLoaderRoute: typeof SettingsAudioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/settings/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/library/upload': {
@@ -752,6 +772,7 @@ const rootRouteChildren: RootRouteChildren = {
   WrappedRoute: WrappedRoute,
   GenreIdRoute: GenreIdRoute,
   LibraryUploadRoute: LibraryUploadRoute,
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsAudioRoute: SettingsAudioRoute,
   LibraryIndexRoute: LibraryIndexRoute,
   DidAlbumRkeyRoute: DidAlbumRkeyRoute,
