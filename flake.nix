@@ -308,9 +308,9 @@
         # and copy the hash from the mismatch error.
         bunNodeModulesHash =
           {
-            aarch64-darwin = "sha256-oYfDSrbf2c3q2NiEllxTnyCQn4IuVRDW7wkheIH5540=";
-            x86_64-linux = "sha256-sJKEblHNfSHHTgCLQdCBYC6NlUqV3Rq5yL2Oljzz5J0=";
-            aarch64-linux = "sha256-fMv2FInNGp5jvIci0iaa9R3e0RIBbdLxkqh3ifq3Msk=";
+            aarch64-darwin = lib.fakeHash;
+            x86_64-linux = lib.fakeHash;
+            aarch64-linux = lib.fakeHash;
           }
           .${system} or lib.fakeHash;
 
@@ -361,6 +361,9 @@
               # Relative imports retain the repository layout, including shared
               # story/analytics/session/legal code and their image/CSS assets.
               ./apps/shared
+              # Workspace packages the desktop imports; bun links them into
+              # node_modules/@rocksky/* relative to the repository root.
+              (fs.difference ./packages/themes (fs.maybeMissing ./packages/themes/node_modules))
               (fs.difference ./sdk/typescript (fs.unions [
                 (fs.maybeMissing ./sdk/typescript/node_modules)
                 (fs.maybeMissing ./sdk/typescript/dist)
