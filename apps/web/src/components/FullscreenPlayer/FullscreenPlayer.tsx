@@ -17,15 +17,22 @@ const Overlay = styled.div`
   /* Keep the centered cover + track info clear of the absolutely-positioned
      bottom player bar. */
   padding-bottom: 140px;
-  background: linear-gradient(160deg, #130825 0%, #1c0a38 28%, #2d0860 55%, #4800a8 80%, #6200d4 100%);
+  /* The theme's background fading into its purple, so every theme gets the
+     same depth the original hardcoded violet gradient had. */
+  background: linear-gradient(
+    160deg,
+    var(--color-background) 0%,
+    color-mix(in srgb, var(--color-background) 85%, var(--color-purple)) 28%,
+    color-mix(in srgb, var(--color-background) 60%, var(--color-purple)) 55%,
+    color-mix(in srgb, var(--color-purple) 70%, var(--color-background)) 80%,
+    var(--color-purple) 100%
+  );
 `;
 
-/* The fullscreen player is always dark (hardcoded white text below), so the
-   backdrop pins the dark background colour rather than the theme variable. */
 const Backdrop = styled.div`
   position: absolute;
   inset: 0;
-  background-color: #130825;
+  background-color: var(--color-background);
 `;
 
 const BackdropArt = styled.div`
@@ -45,7 +52,7 @@ const CloseButton = styled.button`
   border: none;
   background: none;
   cursor: pointer;
-  color: #fff;
+  color: var(--color-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,7 +103,7 @@ const NoCover = styled.div`
   z-index: 1;
   width: min(560px, 65vh);
   height: min(560px, 65vh);
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -110,7 +117,14 @@ const BottomBar = styled.div`
   z-index: 2;
 `;
 
-type FullscreenPlayerProps = Omit<StickyPlayerProps, "onPlaylist" | "embedded" | "fullscreenOpen" | "onOpenFullscreen" | "onExitFullscreen"> & {
+type FullscreenPlayerProps = Omit<
+  StickyPlayerProps,
+  | "onPlaylist"
+  | "embedded"
+  | "fullscreenOpen"
+  | "onOpenFullscreen"
+  | "onExitFullscreen"
+> & {
   onClose: () => void;
   onPlaylist: () => void;
 };
@@ -183,7 +197,10 @@ function FullscreenPlayer({
         />
       ) : (
         <NoCover>
-          <IconMusic size={64} color="rgba(255,255,255,0.4)" />
+          <IconMusic
+            size={64}
+            color="color-mix(in srgb, var(--color-text) 40%, transparent)"
+          />
         </NoCover>
       )}
 
