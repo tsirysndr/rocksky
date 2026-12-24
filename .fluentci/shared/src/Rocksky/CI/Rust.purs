@@ -317,6 +317,9 @@ tracklistJob = run "tracklist"
 matchingJob :: Effect Unit
 matchingJob = run "matching"
 
+uploadsJob :: Effect Unit
+uploadsJob = run "uploads"
+
 submissionsJob :: Effect Unit
 submissionsJob = run "submissions"
 

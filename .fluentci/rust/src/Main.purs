@@ -14,6 +14,9 @@ tracklist = Jobs.tracklistJob
 matching :: Effect Unit
 matching = Jobs.matchingJob
 
+uploads :: Effect Unit
+uploads = Jobs.uploadsJob
+
 submissions :: Effect Unit
 submissions = Jobs.submissionsJob
 
