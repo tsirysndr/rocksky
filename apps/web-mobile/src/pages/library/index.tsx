@@ -157,6 +157,8 @@ function SheetItem({
 // Page
 // ---------------------------------------------------------------------------
 
+
+const FAVORITES_PAGE = 50;
 type Tab = "tracks" | "albums" | "artists" | "playlists" | "favorites";
 const TABS: Tab[] = ["tracks", "albums", "artists", "playlists", "favorites"];
 
@@ -239,6 +241,20 @@ export default function LibraryPage() {
       [s.title, s.artist, s.album].some((f) => (f ?? "").toLowerCase().includes(q)),
     );
   }, [favoritesQuery.data, searchQuery]);
+
+  // getStarred2 hands back every favorite at once; reveal them in pages so a
+  // few thousand rows (and their artwork) aren't laid out in one go.
+  const [favoritesVisible, setFavoritesVisible] = useState(FAVORITES_PAGE);
+  const [revealedFor, setRevealedFor] = useState(searchQuery);
+  if (revealedFor !== searchQuery) {
+    setRevealedFor(searchQuery);
+    setFavoritesVisible(FAVORITES_PAGE);
+  }
+  const favoritesSentinelRef = useInfiniteScrollSentinel(
+    favoritesVisible < favorites.length,
+    false,
+    () => setFavoritesVisible((v) => v + FAVORITES_PAGE),
+  );
 
   const tracksSentinelRef = useInfiniteScrollSentinel(
     tracksQuery.hasNextPage ?? false,
@@ -678,7 +694,7 @@ export default function LibraryPage() {
                   <IconDots size={18} />
                 </button>
               </div>
-              {favorites.map((song, idx) => (
+              {favorites.slice(0, favoritesVisible).map((song, idx) => (
                 <div
                   key={song.id}
                   className="flex items-center gap-3 px-4 py-2.5 active:opacity-70"
@@ -696,7 +712,7 @@ export default function LibraryPage() {
                     style={{ backgroundColor: "var(--color-menu-hover)" }}
                   >
                     {coverUrl(song) ? (
-                      <img src={coverUrl(song)!} alt="" className="w-full h-full object-cover" />
+                      <img src={coverUrl(song)!} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />
                     ) : (
                       <IconMusic size={16} color="var(--color-text-muted)" />
                     )}
@@ -721,6 +737,7 @@ export default function LibraryPage() {
                   </button>
                 </div>
               ))}
+              <div ref={favoritesSentinelRef} />
             </>
           )}
         </div>

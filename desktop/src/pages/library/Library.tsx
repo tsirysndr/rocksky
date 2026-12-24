@@ -69,6 +69,8 @@ import {
 // Helpers
 // ---------------------------------------------------------------------------
 
+
+const FAVORITES_PAGE = 50;
 function formatDuration(seconds: number) {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -847,6 +849,20 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
     return q ? favoritesAll.filter((s) => matches(s, q)) : favoritesAll;
   }, [favoritesAll, favoritesFilter]);
 
+  // getStarred2 hands back every favorite at once; reveal them in pages so a
+  // few thousand rows (and their artwork) aren't laid out in one go.
+  const [favoritesVisible, setFavoritesVisible] = useState(FAVORITES_PAGE);
+  const [revealedFor, setRevealedFor] = useState(favoritesFilter);
+  if (revealedFor !== favoritesFilter) {
+    setRevealedFor(favoritesFilter);
+    setFavoritesVisible(FAVORITES_PAGE);
+  }
+  const favoritesSentinelRef = useInfiniteScrollSentinel(
+    favoritesVisible < favorites.length,
+    false,
+    () => setFavoritesVisible((v) => v + FAVORITES_PAGE),
+  );
+
   const tracksSentinelRef = useInfiniteScrollSentinel(tracksQuery.hasNextPage, tracksQuery.isFetchingNextPage, tracksQuery.fetchNextPage);
   const albumsSentinelRef = useInfiniteScrollSentinel(albumsQuery.hasNextPage, albumsQuery.isFetchingNextPage, albumsQuery.fetchNextPage);
 
@@ -1309,7 +1325,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                 )}
 
                 <TrackList>
-                  {favorites.map((song, idx) => {
+                  {favorites.slice(0, favoritesVisible).map((song, idx) => {
                     const albumArt = song.coverArt ? coverArtUrlOf(song) : null;
                     return (
                       <TrackRow key={song.id} onClick={() => playFavorites(false, idx)}>
@@ -1317,7 +1333,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                         <ArtworkBox>
                           {albumArt ? (
                             <>
-                              <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                              <img src={albumArt} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                               <ArtworkOverlay className="artwork-overlay">
                                 <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
                               </ArtworkOverlay>
@@ -1359,6 +1375,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                     );
                   })}
                 </TrackList>
+                <Sentinel ref={favoritesSentinelRef} />
               </>
             )}
           </Tab>

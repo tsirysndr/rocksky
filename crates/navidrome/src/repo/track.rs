@@ -283,11 +283,15 @@ pub fn one_upload_join(query: &mut SelectStatement, user_id: &str) {
         .limit(1)
         .take();
 
+    // `user_id` is already implied by `newest_id`; repeating it on the join
+    // lets Postgres probe user_uploads (user_id, track_id) instead of hashing
+    // every upload of every user.
     query.join(
         JoinType::Join,
         UserUploads::Table,
         Expr::col((UserUploads::Table, UserUploads::TrackId))
             .equals((Tracks::Table, Tracks::XataId))
+            .and(Expr::col((UserUploads::Table, UserUploads::UserId)).eq(user_id))
             .and(
                 Expr::col((UserUploads::Table, UserUploads::XataId)).eq(scalar_subquery(newest_id)),
             ),

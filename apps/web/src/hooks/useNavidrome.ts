@@ -209,6 +209,7 @@ export function useNavidromeFavoritesQuery() {
   return useQuery({
     queryKey: FAVORITES_QUERY_KEY,
     enabled: !!creds,
+    staleTime: 5 * 60 * 1000,
     queryFn: (): Promise<NavidromeSong[]> => fetchNavidromeFavorites(creds!),
   });
 }
