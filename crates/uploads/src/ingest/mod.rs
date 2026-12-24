@@ -19,7 +19,7 @@ use crate::state::AppState;
 use crate::storage::{Destination, ObjectError};
 use crate::store::NewUpload;
 use crate::typesense::LibraryTrackDocument;
-use axum::extract::{Multipart, State};
+use axum::extract::{FromRequest, Multipart, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use rocksky_audio::Tags;
@@ -184,10 +184,15 @@ fn catalogue_error(err: CatalogueError) -> ApiError {
 pub async fn upload_track(
     State(state): State<AppState>,
     headers: HeaderMap,
-    multipart: Multipart,
+    request: Request,
 ) -> Result<Json<UploadAccepted>, ApiError> {
+    // Auth before the body is touched, so an anonymous caller gets a 401
+    // whatever they sent.
     let caller: Caller =
         auth::authenticate(state.store.as_ref(), &state.config.jwt_secret, &headers).await?;
+    let multipart = Multipart::from_request(request, &state)
+        .await
+        .map_err(|_| ApiError::bad_request("INVALID_FORM", "Invalid multipart form data"))?;
     let submitted = read_multipart(multipart).await?;
 
     let mime = rocksky_audio::detect_mime(&submitted.bytes).ok_or_else(|| {

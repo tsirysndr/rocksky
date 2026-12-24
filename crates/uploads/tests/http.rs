@@ -153,6 +153,38 @@ async fn uploading_requires_authentication() {
 }
 
 #[tokio::test]
+async fn an_anonymous_post_without_a_body_is_still_a_401() {
+    let h = harness();
+    let response = h
+        .app
+        .clone()
+        .oneshot(Request::post("/uploads/track").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
+async fn a_signed_in_post_without_multipart_is_a_400() {
+    let h = harness();
+    let response = h
+        .app
+        .clone()
+        .oneshot(
+            Request::post("/uploads/track")
+                .header(header::AUTHORIZATION, format!("Bearer {}", session_token()))
+                .body(Body::from("not a form"))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let body: serde_json::Value =
+        serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert_eq!(body["error"], "INVALID_FORM");
+}
+
+#[tokio::test]
 async fn a_revoked_access_token_is_refused_but_a_live_one_works() {
     let h = harness();
     let claims = Claims {
