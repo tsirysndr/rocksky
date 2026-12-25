@@ -66,7 +66,9 @@ const Face = styled.svg<{ active: boolean }>`
   cursor: ns-resize;
   border-radius: 50%;
   outline: none;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+  html.dark & {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+  }
   .ring {
     transition: stroke 120ms;
     stroke: ${({ active }) =>
