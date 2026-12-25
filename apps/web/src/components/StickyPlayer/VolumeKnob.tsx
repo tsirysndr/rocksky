@@ -118,26 +118,42 @@ export default function VolumeKnob({
     return () => el.removeEventListener("wheel", onWheel);
   }, [norm, onChange]);
 
+  // The drag is tracked on the window, not through pointer capture: WebKit
+  // does not reliably hand an SVG the release that happens off the element,
+  // which left the knob following the mouse long after the button was up.
+  const latest = useRef({ norm, onChange });
+  latest.current = { norm, onChange };
   const onPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || drag.current) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.focus({ preventScroll: true });
     drag.current = { x: e.clientX, y: e.clientY, start: norm };
     setDragging(true);
-  };
-  const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!drag.current) return;
-    const travel = drag.current.y - e.clientY + (e.clientX - drag.current.x);
-    const speed = e.shiftKey ? 0.25 : 1;
-    onChange(clamp(drag.current.start + (travel * speed) / DRAG_RANGE_PX));
-  };
-  const endDrag = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!drag.current) return;
-    drag.current = null;
-    setDragging(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
+    const move = (ev: PointerEvent) => {
+      const d = drag.current;
+      if (!d) return;
+      if ((ev.buttons & 1) === 0) {
+        stop();
+        return;
+      }
+      const travel = d.y - ev.clientY + (ev.clientX - d.x);
+      const speed = ev.shiftKey ? 0.25 : 1;
+      latest.current.onChange(
+        clamp(d.start + (travel * speed) / DRAG_RANGE_PX),
+      );
+    };
+    const stop = () => {
+      drag.current = null;
+      setDragging(false);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+      window.removeEventListener("blur", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    window.addEventListener("blur", stop);
   };
   const onKeyDown = (e: React.KeyboardEvent<SVGSVGElement>) => {
     const steps: Record<string, number> = {
@@ -153,6 +169,7 @@ export default function VolumeKnob({
     else if (e.key === "End") onChange(1);
     else return;
     e.preventDefault();
+    e.stopPropagation();
   };
 
   const label = muted ? "muted" : `${Math.round(norm * 100)}%`;
@@ -181,9 +198,6 @@ export default function VolumeKnob({
         aria-valuetext={label}
         tabIndex={0}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
         onPointerEnter={() => setHover(true)}
         onPointerLeave={() => setHover(false)}
         onDoubleClick={() => onChange(clamp(defaultValue))}
