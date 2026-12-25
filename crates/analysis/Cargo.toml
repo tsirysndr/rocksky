@@ -12,9 +12,9 @@ anyhow = "1.0"
 base64 = "0.22"
 oximedia-mir = { version = "0.2", default-features = false, features = [
   "tempo",
-  "key",
 ] }
 rayon = "1.10"
+realfft = "3"
 # Pure-Rust port of Chromaprint: the same fingerprints as the C library, with
 # nothing to link.
 rusty-chromaprint = "0.3"

@@ -1,7 +1,7 @@
-//! Tempo and key, from the decoded window.
+//! Tempo from the decoded window; the key as heard over the whole track.
 
 use anyhow::{Error, Result};
-use oximedia_mir::{key::KeyDetector, tempo::TempoDetector, MirConfig};
+use oximedia_mir::{tempo::TempoDetector, MirConfig};
 
 use crate::decode::Decoded;
 
@@ -31,21 +31,12 @@ pub fn tempo(decoded: &Decoded) -> Result<(f32, f32)> {
     Ok((result.bpm, result.confidence.clamp(0.0, 1.0)))
 }
 
-/// The musical key, in traditional notation.
+/// The musical key, in traditional notation, with the detector's confidence.
 pub fn key(decoded: &Decoded) -> Result<(String, f32)> {
-    let window = usable_window(decoded)?;
-    // A chromagram needs a long window to resolve pitch classes; 4096 is the
-    // detector's own default and a reasonable balance at any sample rate.
-    let detector = KeyDetector::new(decoded.sample_rate, 4096);
-    let result = detector
-        .detect(window)
-        .map_err(|cause| Error::msg(format!("key: {cause}")))?;
-
-    let key = crate::key::Key {
-        root: result.root % 12,
-        is_major: result.is_major,
-    };
-    Ok((key.name(), result.confidence.clamp(0.0, 1.0)))
+    let (key, score) = decoded
+        .detected_key
+        .ok_or_else(|| Error::msg("key: silence, or too little audio to frame"))?;
+    Ok((key.name(), score.clamp(0.0, 1.0)))
 }
 
 /// The window, if there is enough of it to mean anything.
@@ -72,6 +63,7 @@ mod tests {
             sample_rate,
             duration: 0.0,
             tags: Default::default(),
+            detected_key: None,
             fingerprint: None,
         }
     }

@@ -1,11 +1,11 @@
 //! Decoding audio to mono samples.
 //!
 //! One pass over the file produces everything the analysis needs: the tags, a
-//! mono window from the middle of the track for the detectors, and the
-//! Chromaprint fingerprint of the opening two minutes. Only the window is
-//! kept — key and tempo don't need the whole file in memory, and an upload can
-//! be a ten-minute FLAC; the fingerprint is folded in as the samples go past,
-//! so it costs no memory at all.
+//! mono window from the middle of the track for the tempo detector, the key
+//! heard over the whole track, and the Chromaprint fingerprint of the opening
+//! two minutes. Only the window is kept: the key detector and the fingerprint
+//! fold the samples in as they go past, so a ten-minute FLAC costs no more
+//! memory than a single.
 
 use anyhow::{Error, Result};
 use std::io::Cursor;
@@ -19,15 +19,17 @@ use symphonia::core::probe::Hint;
 
 /// What one decode pass yields.
 pub struct Decoded {
-    /// Mono samples from a window in the middle of the track, for tempo and
-    /// key. A window, not the whole track: those detectors are quadratic-ish
-    /// in input length and a minute is more than enough to hear a tempo.
+    /// Mono samples from a window in the middle of the track, for tempo. A
+    /// window, not the whole track: a minute is more than enough to hear a
+    /// tempo, and the detector is quadratic-ish in input length.
     pub window: Vec<f32>,
     pub sample_rate: f32,
     /// Seconds decoded. Zero when the container lied and nothing came out.
     pub duration: f32,
     /// Key and tempo as the file states them, when it does.
     pub tags: crate::tags::Tags,
+    /// The key heard over the whole track, with its similarity score.
+    pub detected_key: Option<(crate::key::Key, f32)>,
     /// The AcoustID fingerprint, when enough audio decoded to make one.
     pub fingerprint: Option<String>,
 }
@@ -104,13 +106,14 @@ pub fn decode(bytes: &[u8], extension_hint: Option<&str>) -> Result<Decoded> {
         sample_rate,
         duration: 0.0,
         tags,
+        detected_key: None,
         fingerprint: None,
     };
 
     let mut fingerprint = crate::fingerprint::Builder::new();
+    let mut keyfinder: Option<crate::keyfinder::KeyFinder> = None;
     let mut buffer: Option<SampleBuffer<f32>> = None;
     let mut frames_seen: u64 = 0;
-    let mut stopped_early = false;
     let mut fingerprint_started = false;
     let mut fingerprint_failed = false;
 
@@ -163,6 +166,9 @@ pub fn decode(bytes: &[u8], extension_hint: Option<&str>) -> Result<Decoded> {
         if fingerprint_started {
             fingerprint.consume(samples, channel_count);
         }
+        keyfinder
+            .get_or_insert_with(|| crate::keyfinder::KeyFinder::new(spec.rate))
+            .feed(samples, channel_count);
 
         let window_start = window_start_frame(&claimed_duration, sample_rate);
         let window_end = window_start + (WINDOW_SECONDS * sample_rate) as u64;
@@ -174,14 +180,6 @@ pub fn decode(bytes: &[u8], extension_hint: Option<&str>) -> Result<Decoded> {
             }
             frames_seen += 1;
         }
-
-        // Everything the detectors and the fingerprint need has been decoded;
-        // the rest of a ten-minute FLAC would only refine a duration the
-        // container already claimed.
-        if frames_seen >= window_end && (fingerprint_failed || fingerprint.is_full()) {
-            stopped_early = true;
-            break;
-        }
     }
 
     if frames_seen == 0 || sample_rate == 0.0 {
@@ -192,13 +190,10 @@ pub fn decode(bytes: &[u8], extension_hint: Option<&str>) -> Result<Decoded> {
     // did hear still fingerprints, and short recordings are exactly the ones
     // worth identifying by audio.
     decoded.fingerprint = fingerprint.finish();
+    decoded.detected_key = keyfinder.and_then(|k| k.finish());
 
     decoded.sample_rate = sample_rate;
-    decoded.duration = if stopped_early {
-        claimed_duration.unwrap_or(frames_seen as f32 / sample_rate)
-    } else {
-        frames_seen as f32 / sample_rate
-    };
+    decoded.duration = frames_seen as f32 / sample_rate;
 
     Ok(decoded)
 }

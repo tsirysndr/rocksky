@@ -15,6 +15,7 @@ mod decode;
 mod features;
 pub mod fingerprint;
 pub mod key;
+pub mod keyfinder;
 pub mod tags;
 
 pub use decode::{decode, Decoded};
@@ -81,12 +82,8 @@ pub fn analyze(bytes: &[u8], extension_hint: Option<&str>) -> Result<Analysis> {
         },
     }
 
-    // The file's own key, when it has one.
-    //
-    // Not merely a shortcut: correlation-based detection picks the tonic well
-    // and the *mode* poorly, and mode is not a small error — F major is 7B and
-    // F minor is 4A, at opposite ends of the wheel. A tag written by a DJ tool
-    // says which outright.
+    // The file's own key, when it has one: a tag was written deliberately,
+    // and Mixxx keeps imported keys too, so matching it means honouring them.
     match decoded.tags.key.clone() {
         Some(key) => {
             analysis.key = Some(key);
