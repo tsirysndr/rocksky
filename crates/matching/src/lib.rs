@@ -555,9 +555,9 @@ pub fn resolve(
             .take_while(|c| c.rank == first.rank)
             .collect();
         let every_pair = |same: fn(&Candidate, &Candidate) -> bool| {
-            tied.iter().enumerate().all(|(i, a)| {
-                tied[i + 1..].iter().all(|b| same(&a.track, &b.track))
-            })
+            tied.iter()
+                .enumerate()
+                .all(|(i, a)| tied[i + 1..].iter().all(|b| same(&a.track, &b.track)))
         };
         // Release/territory IDs are not recording IDs. A tie between verified
         // copies of one recording is not ambiguity. Check every pair so missing
@@ -589,27 +589,27 @@ pub fn resolve(
             // Choose release metadata only AFTER establishing recording identity.
             // Prefer the master most copies agree on, then the artist's own
             // album, then the earliest known release.
-            let representative = tied
-                .into_iter()
-                .min_by_key(|c| {
-                    (
-                        std::cmp::Reverse(
-                            c.track
-                                .identifiers
-                                .isrc
-                                .as_deref()
-                                .map(|i| masters[&id_normalize("isrc", i)])
-                                .unwrap_or(0),
-                        ),
-                        std::cmp::Reverse(c.track.album_artist.as_ref().is_some_and(|a| {
-                            artist_set(&c.track.artists).contains(&normalize(a))
-                        })),
-                        c.track.release_date.as_deref().unwrap_or("9999"),
-                        &c.track.source,
-                        &c.track.id,
-                    )
-                })
-                .unwrap();
+            let representative =
+                tied.into_iter()
+                    .min_by_key(|c| {
+                        (
+                            std::cmp::Reverse(
+                                c.track
+                                    .identifiers
+                                    .isrc
+                                    .as_deref()
+                                    .map(|i| masters[&id_normalize("isrc", i)])
+                                    .unwrap_or(0),
+                            ),
+                            std::cmp::Reverse(c.track.album_artist.as_ref().is_some_and(|a| {
+                                artist_set(&c.track.artists).contains(&normalize(a))
+                            })),
+                            c.track.release_date.as_deref().unwrap_or("9999"),
+                            &c.track.source,
+                            &c.track.id,
+                        )
+                    })
+                    .unwrap();
             let mut track = representative.track.clone();
             if track.identifiers.musicbrainz_recording_id.is_none() {
                 let mut verified = result.candidates.iter().map(|c| &c.track).filter(|c| {

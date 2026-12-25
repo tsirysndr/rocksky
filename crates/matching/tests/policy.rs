@@ -669,7 +669,10 @@ fn alternate_masters_resolve_to_the_most_common_isrc() {
     for candidates in [copies.clone(), copies.into_iter().rev().collect()] {
         let out = resolve(&r, candidates).unwrap();
         assert_eq!(out.status, Status::Matched);
-        assert!(out.warnings.iter().any(|w| w.starts_with("alternate_masters")));
+        assert!(out
+            .warnings
+            .iter()
+            .any(|w| w.starts_with("alternate_masters")));
         let track = out.track.unwrap();
         assert_eq!(track.identifiers.isrc.as_deref(), Some("GBAYE9701368"));
         assert_eq!(track.id, "3SVAN3BRByDmHOhKyIDxfC");

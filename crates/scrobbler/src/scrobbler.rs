@@ -77,14 +77,15 @@ pub fn source_track(scrobble: &Scrobble) -> Track {
     }
 }
 
-pub fn listenbrainz_source_track(
-    meta: &crate::listenbrainz::types::TrackMetadata,
-) -> Track {
+pub fn listenbrainz_source_track(meta: &crate::listenbrainz::types::TrackMetadata) -> Track {
     let request = listenbrainz_matching_request(meta);
     Track {
         title: request.title.clone(),
         artist: request.artists.join(", "),
-        album: request.album.clone().unwrap_or_else(|| request.title.clone()),
+        album: request
+            .album
+            .clone()
+            .unwrap_or_else(|| request.title.clone()),
         album_artist: Some(
             request
                 .album_artist
