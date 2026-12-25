@@ -1,5 +1,4 @@
 import styled from "@emotion/styled";
-import { shuffled } from "../../lib/shuffle";
 import {
   IconArrowLeft,
   IconArrowsShuffle,
@@ -11,35 +10,39 @@ import {
   IconPlus,
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
+import { useSetAtom } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Route } from "../../routes/library/playlist/$id";
 import {
-  downloadFromNavidrome,
   coverArtUrlOf,
+  downloadFromNavidrome,
   type NavidromeCredentials,
   type NavidromePlaylist,
   type NavidromeSong,
 } from "../../api/navidrome";
 import {
-  useNavidromeCredentials,
-  useDeletePlaylistMutation,
-  useNavidromePlaylistQuery,
-  useRemoveTrackFromPlaylistMutation,
-  songToQueueTrack,
-} from "../../hooks/useNavidrome";
-import { useUploadPlayer } from "../../hooks/useUploadPlayer";
-import type { QueueTrack } from "../../atoms/queue";
-import Main from "../../layouts/Main";
-import { DropdownPortal } from "../../components/DropdownPortal";
-import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
-import PlaylistSearch from "../../components/PlaylistSearch";
-import TrackArtMosaic from "../../components/TrackArtMosaic";
-import { useSetAtom } from "jotai";
-import {
   addLibrarySongsTargetAtom,
   editingLibraryPlaylistAtom,
   libraryPlaylistModalOpenAtom,
 } from "../../atoms/libraryPlaylist";
+import type { QueueTrack } from "../../atoms/queue";
+import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
+import { DropdownPortal } from "../../components/DropdownPortal";
+import PlaylistSearch from "../../components/PlaylistSearch";
+import TrackAnalysis, {
+  KeyEdge,
+} from "../../components/TrackAnalysis/TrackAnalysis";
+import TrackArtMosaic from "../../components/TrackArtMosaic";
+import {
+  songToQueueTrack,
+  useDeletePlaylistMutation,
+  useNavidromeCredentials,
+  useNavidromePlaylistQuery,
+  useRemoveTrackFromPlaylistMutation,
+} from "../../hooks/useNavidrome";
+import { useUploadPlayer } from "../../hooks/useUploadPlayer";
+import Main from "../../layouts/Main";
+import { shuffled } from "../../lib/shuffle";
+import { Route } from "../../routes/library/playlist/$id";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -165,6 +168,7 @@ const TrackList = styled.div`
 `;
 
 const TrackRow = styled.div`
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -411,7 +415,16 @@ function PlaylistSkeleton() {
 // ---------------------------------------------------------------------------
 
 function TrackContextMenu({
-  song, index, albumArt, anchorEl, creds, onPlay, onPlayNext, onPlayLast, onRemove, onClose,
+  song,
+  index,
+  albumArt,
+  anchorEl,
+  creds,
+  onPlay,
+  onPlayNext,
+  onPlayLast,
+  onRemove,
+  onClose,
 }: {
   song: NavidromeSong;
   index: number;
@@ -430,7 +443,8 @@ function TrackContextMenu({
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (menuRef.current && !menuRef.current.contains(e.target as Node))
+        onClose();
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -440,9 +454,15 @@ function TrackContextMenu({
     <DropdownPortal anchorEl={anchorEl} menuRef={menuRef}>
       <MenuHeader>
         <MenuHeaderArt>
-          {albumArt
-            ? <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <IconMusic size={16} color="var(--color-text-muted)" />}
+          {albumArt ? (
+            <img
+              src={albumArt}
+              alt=""
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            <IconMusic size={16} color="var(--color-text-muted)" />
+          )}
         </MenuHeaderArt>
         <div style={{ flex: 1, minWidth: 0 }}>
           <MenuHeaderTitle>{song.title}</MenuHeaderTitle>
@@ -450,32 +470,88 @@ function TrackContextMenu({
         </div>
       </MenuHeader>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlay(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconPlayerPlay size={14} /> Play</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlay();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconPlayerPlay size={14} /> Play
+        </span>
       </MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlayNext(track); onClose(); }}>Play next</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlayLast(track); onClose(); }}>Add to queue</MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlayNext(track);
+          onClose();
+        }}
+      >
+        Play next
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlayLast(track);
+          onClose();
+        }}
+      >
+        Add to queue
+      </MenuItem>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); downloadFromNavidrome(creds, song.id); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconDownload size={14} /> Download</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          downloadFromNavidrome(creds, song.id);
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconDownload size={14} /> Download
+        </span>
       </MenuItem>
       <MenuDivider />
       <AddToPlaylistMenu songId={song.id} title={song.title} onDone={onClose} />
       {song.artistId && (
         <>
           <MenuDivider />
-          <MenuItem onClick={(e) => { e.stopPropagation(); navigate({ to: "/library/artist/$id", params: { id: song.artistId! } }); onClose(); }}>
+          <MenuItem
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate({
+                to: "/library/artist/$id",
+                params: { id: song.artistId! },
+              });
+              onClose();
+            }}
+          >
             Go to artist
           </MenuItem>
         </>
       )}
       {song.albumId && (
-        <MenuItem onClick={(e) => { e.stopPropagation(); navigate({ to: "/library/album/$id", params: { id: song.albumId! } }); onClose(); }}>
+        <MenuItem
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate({
+              to: "/library/album/$id",
+              params: { id: song.albumId! },
+            });
+            onClose();
+          }}
+        >
           Go to album
         </MenuItem>
       )}
       <MenuDivider />
-      <DangerMenuItem onClick={(e) => { e.stopPropagation(); onRemove(index); onClose(); }}>
+      <DangerMenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onRemove(index);
+          onClose();
+        }}
+      >
         Remove from playlist
       </DangerMenuItem>
     </DropdownPortal>
@@ -487,7 +563,13 @@ function TrackContextMenu({
 // ---------------------------------------------------------------------------
 
 function PlaylistMenu({
-  playlist, anchorEl, creds, onAddSongs, onRename, onDelete, onClose,
+  playlist,
+  anchorEl,
+  creds,
+  onAddSongs,
+  onRename,
+  onDelete,
+  onClose,
 }: {
   playlist: NavidromePlaylist;
   anchorEl: HTMLElement | null;
@@ -502,7 +584,8 @@ function PlaylistMenu({
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (menuRef.current && !menuRef.current.contains(e.target as Node))
+        onClose();
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -515,20 +598,88 @@ function PlaylistMenu({
 
   return (
     <DropdownPortal anchorEl={anchorEl} menuRef={menuRef}>
-      <MenuItem onClick={(e) => { e.stopPropagation(); playNextAll(tracks()); onClose(); }}>Play next</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); playLastAll(tracks()); onClose(); }}>Play last</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); playNextAll(shuffled(tracks())); onClose(); }}>Insert shuffled</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); playLastAll(shuffled(tracks())); onClose(); }}>Insert last shuffled</MenuItem>
-      <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onAddSongs(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconPlus size={14} /> Add songs</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playNextAll(tracks());
+          onClose();
+        }}
+      >
+        Play next
       </MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); downloadFromNavidrome(creds, playlist.id); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconDownload size={14} /> Download</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playLastAll(tracks());
+          onClose();
+        }}
+      >
+        Play last
       </MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); onRename(); onClose(); }}>Rename</MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playNextAll(shuffled(tracks()));
+          onClose();
+        }}
+      >
+        Insert shuffled
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playLastAll(shuffled(tracks()));
+          onClose();
+        }}
+      >
+        Insert last shuffled
+      </MenuItem>
       <MenuDivider />
-      <DangerMenuItem onClick={(e) => { e.stopPropagation(); if (!window.confirm(`Delete playlist "${playlist.name}"? This cannot be undone.`)) return; onDelete(); onClose(); }}>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onAddSongs();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconPlus size={14} /> Add songs
+        </span>
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          downloadFromNavidrome(creds, playlist.id);
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconDownload size={14} /> Download
+        </span>
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onRename();
+          onClose();
+        }}
+      >
+        Rename
+      </MenuItem>
+      <MenuDivider />
+      <DangerMenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          if (
+            !window.confirm(
+              `Delete playlist "${playlist.name}"? This cannot be undone.`,
+            )
+          )
+            return;
+          onDelete();
+          onClose();
+        }}
+      >
         Delete playlist
       </DangerMenuItem>
     </DropdownPortal>
@@ -556,13 +707,18 @@ export default function LibraryPlaylist() {
   const [filter, setFilter] = useState("");
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [playlistMenuOpen, setPlaylistMenuOpen] = useState(false);
-  const [playlistMenuAnchor, setPlaylistMenuAnchor] = useState<HTMLElement | null>(null);
+  const [playlistMenuAnchor, setPlaylistMenuAnchor] =
+    useState<HTMLElement | null>(null);
 
-  const songs: NavidromeSong[] = useMemo(() => playlist?.entry ?? [], [playlist]);
+  const songs: NavidromeSong[] = useMemo(
+    () => playlist?.entry ?? [],
+    [playlist],
+  );
   // `||`, not `??`: navidrome used to hardcode duration to 0, so a deployment
   // that predates the real sum would otherwise render "0 min" forever. Both
   // sides are 0 for an empty playlist anyway.
-  const totalDuration = playlist?.duration || songs.reduce((sum, s) => sum + s.duration, 0);
+  const totalDuration =
+    playlist?.duration || songs.reduce((sum, s) => sum + s.duration, 0);
 
   const coverUrl = useCallback(
     (entity?: { coverArtUrl?: string }) => coverArtUrlOf(entity),
@@ -599,7 +755,11 @@ export default function LibraryPlaylist() {
   const openRenamePlaylist = useCallback(() => {
     if (!playlist) return;
     setAddSongsTarget(null);
-    setEditingPlaylist({ id: playlist.id, name: playlist.name, description: playlist.comment });
+    setEditingPlaylist({
+      id: playlist.id,
+      name: playlist.name,
+      description: playlist.comment,
+    });
     setPlaylistModalOpen(true);
   }, [playlist, setAddSongsTarget, setEditingPlaylist, setPlaylistModalOpen]);
 
@@ -607,16 +767,29 @@ export default function LibraryPlaylist() {
     setEditingPlaylist(null);
     setAddSongsTarget({ id, name: playlist?.name ?? "" });
     setPlaylistModalOpen(true);
-  }, [id, playlist?.name, setEditingPlaylist, setAddSongsTarget, setPlaylistModalOpen]);
+  }, [
+    id,
+    playlist?.name,
+    setEditingPlaylist,
+    setAddSongsTarget,
+    setPlaylistModalOpen,
+  ]);
 
   const queue = useCallback(
-    (): QueueTrack[] => (creds ? songs.map((s) => songToQueueTrack(s, creds, coverUrl(s))) : []),
+    (): QueueTrack[] =>
+      creds ? songs.map((s) => songToQueueTrack(s, creds, coverUrl(s))) : [],
     [creds, songs, coverUrl],
   );
 
   const handlePlay = useCallback(() => playNow(queue()), [queue, playNow]);
-  const handleShuffle = useCallback(() => playNow(shuffled(queue())), [queue, playNow]);
-  const handleTrackPlay = useCallback((idx: number) => playNow(queue(), idx), [queue, playNow]);
+  const handleShuffle = useCallback(
+    () => playNow(shuffled(queue())),
+    [queue, playNow],
+  );
+  const handleTrackPlay = useCallback(
+    (idx: number) => playNow(queue(), idx),
+    [queue, playNow],
+  );
 
   if (isLoading || !creds || !playlist) {
     return (
@@ -640,22 +813,40 @@ export default function LibraryPlaylist() {
 
         <Header>
           <Cover>
-            {coverUrl(playlist)
-              ? <img src={coverUrl(playlist)!} alt={playlist.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-              : <TrackArtMosaic trackArts={mosaicArts} fallbackSize={56} />}
+            {coverUrl(playlist) ? (
+              <img
+                src={coverUrl(playlist)!}
+                alt={playlist.name}
+                style={{ width: "100%", height: "100%", objectFit: "cover" }}
+              />
+            ) : (
+              <TrackArtMosaic trackArts={mosaicArts} fallbackSize={56} />
+            )}
           </Cover>
           <Meta>
             <Name>{playlist.name}</Name>
             <Stats>
-              {songs.length} track{songs.length !== 1 ? "s" : ""} · {formatTotalSecs(totalDuration)}
+              {songs.length} track{songs.length !== 1 ? "s" : ""} ·{" "}
+              {formatTotalSecs(totalDuration)}
             </Stats>
             <PlayButtons>
-              <PlayBtn onClick={handlePlay} disabled={songs.length === 0}><IconPlayerPlay size={15} /> Play</PlayBtn>
-              <ShuffleBtn onClick={handleShuffle} disabled={songs.length === 0}><IconArrowsShuffle size={15} /> Shuffle</ShuffleBtn>
+              <PlayBtn onClick={handlePlay} disabled={songs.length === 0}>
+                <IconPlayerPlay size={15} /> Play
+              </PlayBtn>
+              <ShuffleBtn onClick={handleShuffle} disabled={songs.length === 0}>
+                <IconArrowsShuffle size={15} /> Shuffle
+              </ShuffleBtn>
               {!searchExpanded && (
                 <>
-                  <ShuffleBtn onClick={openAddSongs}><IconPlus size={15} /> Add songs</ShuffleBtn>
-                  <ShuffleBtn onClick={() => downloadFromNavidrome(creds, playlist.id)} disabled={songs.length === 0}><IconDownload size={15} /> Download</ShuffleBtn>
+                  <ShuffleBtn onClick={openAddSongs}>
+                    <IconPlus size={15} /> Add songs
+                  </ShuffleBtn>
+                  <ShuffleBtn
+                    onClick={() => downloadFromNavidrome(creds, playlist.id)}
+                    disabled={songs.length === 0}
+                  >
+                    <IconDownload size={15} /> Download
+                  </ShuffleBtn>
                 </>
               )}
               {!searchExpanded && (
@@ -665,8 +856,13 @@ export default function LibraryPlaylist() {
                     title="More"
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (playlistMenuOpen) { setPlaylistMenuOpen(false); setPlaylistMenuAnchor(null); }
-                      else { setPlaylistMenuOpen(true); setPlaylistMenuAnchor(e.currentTarget); }
+                      if (playlistMenuOpen) {
+                        setPlaylistMenuOpen(false);
+                        setPlaylistMenuAnchor(null);
+                      } else {
+                        setPlaylistMenuOpen(true);
+                        setPlaylistMenuAnchor(e.currentTarget);
+                      }
                     }}
                   >
                     <IconDots size={15} />
@@ -678,14 +874,24 @@ export default function LibraryPlaylist() {
                       creds={creds}
                       onAddSongs={openAddSongs}
                       onRename={openRenamePlaylist}
-                      onDelete={() => deletePlaylist.mutate(playlist.id, { onSuccess: () => navigate({ to: "/library" }) })}
-                      onClose={() => { setPlaylistMenuOpen(false); setPlaylistMenuAnchor(null); }}
+                      onDelete={() =>
+                        deletePlaylist.mutate(playlist.id, {
+                          onSuccess: () => navigate({ to: "/library" }),
+                        })
+                      }
+                      onClose={() => {
+                        setPlaylistMenuOpen(false);
+                        setPlaylistMenuAnchor(null);
+                      }}
                     />
                   )}
                 </MenuWrap>
               )}
               <div style={{ marginLeft: "auto" }}>
-                <PlaylistSearch onChange={setFilter} onExpandedChange={setSearchExpanded} />
+                <PlaylistSearch
+                  onChange={setFilter}
+                  onExpandedChange={setSearchExpanded}
+                />
               </div>
             </PlayButtons>
           </Meta>
@@ -706,25 +912,53 @@ export default function LibraryPlaylist() {
             {visibleSongs.map(({ song, idx }) => {
               const albumArt = coverUrl(song);
               return (
-                <TrackRow key={`${song.id}-${idx}`} onClick={() => handleTrackPlay(idx)}>
+                <TrackRow
+                  key={`${song.id}-${idx}`}
+                  onClick={() => handleTrackPlay(idx)}
+                >
+                  <KeyEdge musicKey={song.key} />
                   <TrackNum>{idx + 1}</TrackNum>
                   <ArtworkBox>
-                    {albumArt
-                      ? <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                      : <IconMusic size={18} color="var(--color-text-muted)" />}
+                    {albumArt ? (
+                      <img
+                        src={albumArt}
+                        alt=""
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          objectFit: "cover",
+                        }}
+                      />
+                    ) : (
+                      <IconMusic size={18} color="var(--color-text-muted)" />
+                    )}
                   </ArtworkBox>
                   <TrackInfo>
                     <TrackTitle>{song.title}</TrackTitle>
-                    <TrackMeta>{song.artist}{song.album && ` — ${song.album}`}</TrackMeta>
+                    <TrackMeta>
+                      {song.artist}
+                      {song.album && ` — ${song.album}`}
+                    </TrackMeta>
                   </TrackInfo>
+                  <TrackAnalysis musicKey={song.key} bpm={song.bpm} />
                   <Duration>{formatDuration(song.duration)}</Duration>
-                  <div className="track-actions" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <div
+                    className="track-actions"
+                    style={{ display: "flex", alignItems: "center", gap: 4 }}
+                  >
                     <MenuWrap>
-                      <MenuBtn onClick={(e) => {
-                        e.stopPropagation();
-                        if (openMenuIdx === idx) { setOpenMenuIdx(null); setMenuAnchor(null); }
-                        else { setOpenMenuIdx(idx); setMenuAnchor(e.currentTarget); }
-                      }}>
+                      <MenuBtn
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (openMenuIdx === idx) {
+                            setOpenMenuIdx(null);
+                            setMenuAnchor(null);
+                          } else {
+                            setOpenMenuIdx(idx);
+                            setMenuAnchor(e.currentTarget);
+                          }
+                        }}
+                      >
                         <IconDots size={15} />
                       </MenuBtn>
                       {openMenuIdx === idx && (
@@ -737,8 +971,16 @@ export default function LibraryPlaylist() {
                           onPlay={() => handleTrackPlay(idx)}
                           onPlayNext={playNext}
                           onPlayLast={playLast}
-                          onRemove={(i) => removeTrack.mutate({ playlistId: playlist.id, index: i })}
-                          onClose={() => { setOpenMenuIdx(null); setMenuAnchor(null); }}
+                          onRemove={(i) =>
+                            removeTrack.mutate({
+                              playlistId: playlist.id,
+                              index: i,
+                            })
+                          }
+                          onClose={() => {
+                            setOpenMenuIdx(null);
+                            setMenuAnchor(null);
+                          }}
                         />
                       )}
                     </MenuWrap>
