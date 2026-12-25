@@ -144,3 +144,11 @@ button {
 a {
   color: inherit;
 }
+
+/* Search fields render their own clear button; hide WebKit's native one. */
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
