@@ -785,9 +785,6 @@ export const PRESETS: Theme[] = [
     danger: "#cc9393",
     warning: "#f0dfaf",
   }),
-  // Skins ported from the music-player desktop app: window → background,
-  // panel → surface, raised panel → hover, the VFD display colour → blue and
-  // genre accent, the second syntax colour → purple, meters → status colours.
   theme("late-night", "Late Night", "dark", {
     background: "#0c0c0d",
     surface: "#151517",
