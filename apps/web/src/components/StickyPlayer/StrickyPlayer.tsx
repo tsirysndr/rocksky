@@ -28,6 +28,7 @@ import Play from "../Icons/Play";
 import Playlist from "../Icons/Playlist";
 import Previous from "../Icons/Previous";
 import Speaker from "../Icons/Speaker";
+import VolumeKnob from "./VolumeKnob";
 import {
   Button,
   Controls,
@@ -755,18 +756,12 @@ function StickyPlayer(props: StickyPlayerProps) {
                     />
                   )}
                 </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={muted ? 0 : volume}
-                  onChange={(e) => onVolumeChange?.(parseFloat(e.target.value))}
-                  style={{
-                    width: 72,
-                    accentColor: "var(--color-primary)",
-                    cursor: "pointer",
-                  }}
+                <VolumeKnob
+                  value={volume}
+                  muted={muted}
+                  onChange={(v) => onVolumeChange?.(v)}
+                  size={embedded ? 48 : 36}
+                  readout={embedded ? "above" : "bubble"}
                 />
               </div>
             )}
