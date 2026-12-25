@@ -1,10 +1,8 @@
-import { clearSessionToken } from "../../../../apps/shared/browser-session";
 import styled from "@emotion/styled";
 import { Copy } from "@styled-icons/ionicons-outline";
+import { IconMenu2, IconX } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import Avatar from "../../components/UserAvatar";
-import { Checkbox, LABEL_PLACEMENT, STYLE_TYPE } from "baseui/checkbox";
 import { NestedMenus, StatefulMenu } from "baseui/menu";
 import { Modal, ModalBody, ModalHeader } from "baseui/modal";
 import { PLACEMENT, StatefulPopover } from "baseui/popover";
@@ -16,13 +14,15 @@ import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import numeral from "numeral";
 import * as R from "ramda";
 import { useEffect, useMemo, useState } from "react";
+import { clearSessionToken } from "../../../../apps/shared/browser-session";
+import WebScrobblerScreenshot from "../../assets/webscrobbler.png";
+import { displayDrawerAtom } from "../../atoms/drawer";
 import { profileAtom } from "../../atoms/profile";
 import { themeAtom, toggleDarkAtom } from "../../atoms/theme";
+import Toggle from "../../components/Toggle/Toggle";
+import Avatar from "../../components/UserAvatar";
 import { API_URL } from "../../consts";
 import { useProfileStatsByDidQuery } from "../../hooks/useProfile";
-import WebScrobblerScreenshot from "../../assets/webscrobbler.png";
-import { IconMenu2, IconX } from "@tabler/icons-react";
-import { displayDrawerAtom } from "../../atoms/drawer";
 import { isTauri } from "../../lib/tauri";
 import NotificationBell from "./NotificationBell";
 
@@ -385,23 +385,10 @@ function Navbar() {
                           <LabelMedium className="!text-[var(--color-text)] flex-1">
                             Dark Mode
                           </LabelMedium>
-                          <Checkbox
-                            checked={darkMode}
-                            checkmarkType={STYLE_TYPE.toggle_round}
-                            onChange={() => toggleDark()}
-                            labelPlacement={LABEL_PLACEMENT.right}
-                            overrides={{
-                              Toggle: {
-                                style: {
-                                  backgroundColor: "var(--color-on-primary)",
-                                },
-                              },
-                              ToggleTrack: {
-                                style: {
-                                  backgroundColor: "var(--color-toggle-track)",
-                                },
-                              },
-                            }}
+                          <Toggle
+                            on={darkMode}
+                            onClick={() => toggleDark()}
+                            aria-label="Toggle dark mode"
                           />
                         </div>
                       ),
