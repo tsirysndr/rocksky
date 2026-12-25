@@ -78,6 +78,10 @@ mod http {
     /// Fetch at least this many extra bytes beyond a satisfied read, to
     /// amortize request overhead on sequential playback.
     const READAHEAD: u64 = 512 * 1024;
+    /// Largest single range request; see `HttpSource::fetch`.
+    const FETCH_CHUNK: u64 = 2 * 1024 * 1024;
+    /// Body rate below which a range request is considered stuck (bytes/s).
+    const MIN_BYTES_PER_SEC: u64 = 64 * 1024;
 
     /// A [`MediaSource`] backed by a remote HTTP(S) URL. Ranges are fetched on
     /// demand into a seekable temp-file cache; already-fetched intervals are
@@ -348,7 +352,25 @@ mod http {
         }
 
         /// Download `[start, end)` and write it into the cache at `start`.
+        ///
+        /// Range-capable servers are asked for at most `FETCH_CHUNK` per
+        /// request, so a whole-file prefetch over a slow link is many short
+        /// transfers and a retry never redoes what already landed.
         fn fetch(&mut self, start: u64, end: u64) -> io::Result<()> {
+            let end = end.min(self.size);
+            if !self.ranges {
+                return self.fetch_retrying(start, end);
+            }
+            let mut cur = start;
+            while cur < end {
+                let next = (cur + FETCH_CHUNK).min(end);
+                self.fetch_retrying(cur, next)?;
+                cur = next;
+            }
+            Ok(())
+        }
+
+        fn fetch_retrying(&mut self, start: u64, end: u64) -> io::Result<()> {
             let mut last = None;
             for attempt in 0..3 {
                 match self.fetch_once(start, end) {
@@ -379,8 +401,11 @@ mod http {
                     format!("bytes={}-{}", start, end - 1),
                 );
             }
+            // Whole request budget: a floor for headers plus time for the body
+            // at a minimum acceptable rate, so slow links are not cut off.
+            let budget = 30 + (end - start) / MIN_BYTES_PER_SEC;
             let mut resp = req
-                .timeout(std::time::Duration::from_secs(30))
+                .timeout(std::time::Duration::from_secs(budget))
                 .send()
                 .and_then(|response| response.error_for_status())
                 .map_err(|error| to_io(error.without_url()))?;
