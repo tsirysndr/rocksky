@@ -5904,6 +5904,7 @@ dependencies = [
  "base64 0.22.1",
  "oximedia-mir",
  "rayon",
+ "realfft",
  "rusty-chromaprint",
  "serde",
  "symphonia",
