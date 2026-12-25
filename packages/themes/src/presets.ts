@@ -691,8 +691,8 @@ export const PRESETS: Theme[] = [
   }),
   theme("synthwave-84", "Synthwave '84", "dark", {
     background: "#262335",
-    surface: "#2a2139",
-    surface2: "#34294f",
+    surface: "#34294f",
+    surface2: "#463465",
     border: "#495495",
     text: "#f0eff1",
     textMuted: "#9c9fcb",
