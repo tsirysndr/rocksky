@@ -147,13 +147,14 @@ export default function AccessTokensPage() {
             Access Tokens
           </h2>
           <Button
-            startEnhancer={() => <Plus size={20} style={{ color: "white" }} />}
+            startEnhancer={() => <Plus size={20} style={{ color: "var(--color-on-primary)" }} />}
             onClick={() => setIsOpen(true)}
             size="compact"
             overrides={{
               BaseButton: {
                 style: {
                   backgroundColor: "var(--color-primary)",
+                  color: "var(--color-on-primary)",
                   ":hover": {
                     backgroundColor: "var(--color-primary)",
                     opacity: 0.8,

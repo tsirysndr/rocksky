@@ -118,13 +118,14 @@ function AccessTokens() {
           </HeadingMedium>
           <Button
             startEnhancer={() => (
-              <Plus size={24} style={{ color: "white" }} />
+              <Plus size={24} style={{ color: "var(--color-on-primary)" }} />
             )}
             onClick={() => setIsOpen(true)}
             overrides={{
               BaseButton: {
                 style: {
                   backgroundColor: "var(--color-primary)",
+                  color: "var(--color-on-primary)",
                   ":hover": {
                     backgroundColor: "var(--color-primary)",
                     opacity: 0.8,

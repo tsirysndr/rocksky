@@ -174,6 +174,7 @@ function ApiKeys() {
               BaseButton: {
                 style: {
                   backgroundColor: "var(--color-primary)",
+                  color: "var(--color-on-primary)",
                   ":hover": {
                     backgroundColor: "var(--color-primary)",
                     opacity: 0.8,
