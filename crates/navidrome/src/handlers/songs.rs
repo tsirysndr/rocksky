@@ -51,6 +51,17 @@ pub async fn handle_get_random_songs(
     }
 }
 
+/// `bpm` is the Subsonic field every client understands; `key` is Rocksky's
+/// own addition, which other clients ignore like any unknown field.
+pub fn analysis_fields(s: &mut Value, key: Option<&str>, bpm: Option<f32>) {
+    if let Some(bpm) = bpm.filter(|b| *b > 0.0) {
+        s["bpm"] = json!(bpm.round() as i64);
+    }
+    if let Some(key) = key.map(str::trim).filter(|k| !k.is_empty()) {
+        s["key"] = json!(key);
+    }
+}
+
 pub fn track_to_json(t: &crate::xata::track::TrackWithUpload, _user_id: &str) -> Value {
     let suffix = mime_to_suffix(&t.mime_type);
     let path = format!("{}/{}/{}.{}", t.artist, t.album, t.title, suffix);
@@ -85,6 +96,7 @@ pub fn track_to_json(t: &crate::xata::track::TrackWithUpload, _user_id: &str) ->
     if let Some(mb) = &t.mb_id {
         s["musicBrainzId"] = json!(mb);
     }
+    analysis_fields(&mut s, t.key.as_deref(), t.bpm);
 
     if let Some(album_id) = &t.album_id {
         s["albumId"] = json!(album_id);

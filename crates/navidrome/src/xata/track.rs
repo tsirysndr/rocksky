@@ -31,6 +31,10 @@ pub struct TrackWithUpload {
     pub duration: i32,
     pub mb_id: Option<String>,
     pub genre: Option<String>,
+    #[sqlx(default)]
+    pub key: Option<String>,
+    #[sqlx(default)]
+    pub bpm: Option<f32>,
     pub xata_createdat: DateTime<Utc>,
     pub r2_key: String,
     pub mime_type: String,

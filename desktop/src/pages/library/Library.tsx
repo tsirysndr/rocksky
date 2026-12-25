@@ -1,5 +1,4 @@
 import styled from "@emotion/styled";
-import { shuffled } from "../../lib/shuffle";
 import {
   IconAlertTriangle,
   IconArrowsShuffle,
@@ -8,6 +7,8 @@ import {
   IconHeart,
   IconMusic,
   IconPlayerPlay,
+  IconPlaylist,
+  IconPlus,
   IconSearch,
   IconUpload,
   IconUser,
@@ -16,59 +17,101 @@ import {
 } from "@tabler/icons-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Tab, Tabs } from "baseui/tabs-motion";
+import { useAtomValue, useSetAtom } from "jotai";
 import {
-  PlayBtn, PlayButtons, ShuffleBtn, tabOverrides, tabsOverrides, TrackList, TrackRow, TrackNum, ArtworkBox, ArtworkOverlay, TrackInfo, TrackTitle, TrackMeta, Duration, MenuWrap, MenuBtn, MenuItem, Grid, AlbumCard, AlbumArtContainer, AlbumArtWrap, AlbumActionsOverlay, AlbumFloatBtn, AlbumName, AlbumArtistName, ArtistGrid, ArtistCard, ArtistAvatar, ArtistNameLabel, EmptyState, EmptyTitle, EmptySubtitle, PrimaryButton,
-} from "./libraryStyles";
-import { type ReactNode, useMemo, useRef, useState, useEffect, useCallback } from "react";
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { NavidromePlaylist } from "../../api/navidrome";
 import {
+  coverArtUrlOf,
   downloadFromNavidrome,
   downloadTracksFromNavidrome,
   fetchNavidromeAlbum,
-  coverArtUrlOf,
+  fetchNavidromePlaylist,
   type NavidromeAlbum,
   type NavidromeArtist,
-  type NavidromeSong,
   type NavidromeCredentials,
+  type NavidromeSong,
 } from "../../api/navidrome";
-import {
-  useNavidromeAlbumsQuery,
-  useNavidromeArtistsQuery,
-  useNavidromeCredentials,
-  useNavidromeFavoritesQuery,
-  useNavidromeTracksQuery,
-  songToQueueTrack,
-} from "../../hooks/useNavidrome";
-import {
-  useNavidromePlaylistsQuery,
-  useDeletePlaylistMutation,
-} from "../../hooks/useNavidrome";
-import { useDeleteUploadByTrackIdMutation, useDeleteAlbumByIdMutation } from "../../hooks/useUploads";
-import { useUploadPlayer } from "../../hooks/useUploadPlayer";
-import type { QueueTrack } from "../../atoms/queue";
-import type { NavidromePlaylist } from "../../api/navidrome";
-import { fetchNavidromePlaylist } from "../../api/navidrome";
-import Main from "../../layouts/Main";
-import { DropdownPortal } from "../../components/DropdownPortal";
-import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
-import PlaylistSearch from "../../components/PlaylistSearch";
-import { WriteToNfcMenuItem } from "../../components/WriteToNfcMenuItem";
-import { useWritable } from "../../hooks/useWritable";
-import { useInfiniteScrollSentinel } from "../../hooks/useInfiniteScrollSentinel";
-import TrackArtMosaic from "../../components/TrackArtMosaic";
-import { IconPlaylist, IconPlus } from "@tabler/icons-react";
-import { useAtomValue, useSetAtom } from "jotai";
-import { profileAtom } from "../../atoms/profile";
-import { librarySearchOpenAtom } from "../../atoms/searchModal";
 import {
   addLibrarySongsTargetAtom,
   editingLibraryPlaylistAtom,
   libraryPlaylistModalOpenAtom,
 } from "../../atoms/libraryPlaylist";
+import { profileAtom } from "../../atoms/profile";
+import type { QueueTrack } from "../../atoms/queue";
+import { librarySearchOpenAtom } from "../../atoms/searchModal";
+import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
+import { DropdownPortal } from "../../components/DropdownPortal";
+import PlaylistSearch from "../../components/PlaylistSearch";
+import TrackAnalysis, {
+  KeyEdge,
+} from "../../components/TrackAnalysis/TrackAnalysis";
+import TrackArtMosaic from "../../components/TrackArtMosaic";
+import { WriteToNfcMenuItem } from "../../components/WriteToNfcMenuItem";
+import { useInfiniteScrollSentinel } from "../../hooks/useInfiniteScrollSentinel";
+import {
+  songToQueueTrack,
+  useDeletePlaylistMutation,
+  useNavidromeAlbumsQuery,
+  useNavidromeArtistsQuery,
+  useNavidromeCredentials,
+  useNavidromeFavoritesQuery,
+  useNavidromePlaylistsQuery,
+  useNavidromeTracksQuery,
+} from "../../hooks/useNavidrome";
+import { useUploadPlayer } from "../../hooks/useUploadPlayer";
+import {
+  useDeleteAlbumByIdMutation,
+  useDeleteUploadByTrackIdMutation,
+} from "../../hooks/useUploads";
+import { useWritable } from "../../hooks/useWritable";
+import Main from "../../layouts/Main";
+import { shuffled } from "../../lib/shuffle";
+import {
+  AlbumActionsOverlay,
+  AlbumArtContainer,
+  AlbumArtistName,
+  AlbumArtWrap,
+  AlbumCard,
+  AlbumFloatBtn,
+  AlbumName,
+  ArtistAvatar,
+  ArtistCard,
+  ArtistGrid,
+  ArtistNameLabel,
+  ArtworkBox,
+  ArtworkOverlay,
+  Duration,
+  EmptyState,
+  EmptySubtitle,
+  EmptyTitle,
+  Grid,
+  MenuBtn,
+  MenuItem,
+  MenuWrap,
+  PlayBtn,
+  PlayButtons,
+  PrimaryButton,
+  ShuffleBtn,
+  TrackInfo,
+  TrackList,
+  TrackMeta,
+  TrackNum,
+  TrackRow,
+  TrackTitle,
+  tabOverrides,
+  tabsOverrides,
+} from "./libraryStyles";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
 
 const FAVORITES_PAGE = 50;
 function formatDuration(seconds: number) {
@@ -93,7 +136,6 @@ function dedupeById<T extends { id: string }>(items: T[]): T[] {
     return true;
   });
 }
-
 
 // ---------------------------------------------------------------------------
 // Tab overrides (baseui requires plain objects)
@@ -236,17 +278,6 @@ const ShortcutHint = styled.span`
   }
 `;
 
-
-
-
-
-
-
-
-
-
-
-
 const MenuHeader = styled.div`
   display: flex;
   align-items: center;
@@ -296,27 +327,10 @@ const MenuDivider = styled.div`
   margin: 2px 0;
 `;
 
-
 const DangerMenuItem = styled(MenuItem)`
   color: var(--color-danger);
   &:hover { background: color-mix(in srgb, var(--color-danger) 12%, transparent); }
 `;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 const Sentinel = styled.div`height: 1px;`;
 
@@ -375,7 +389,13 @@ const TrackInfoSkeleton = styled.div`
   gap: 6px;
 `;
 
-function TrackRowSkeleton({ titleWidth = "55%", metaWidth = "35%" }: { titleWidth?: string; metaWidth?: string }) {
+function TrackRowSkeleton({
+  titleWidth = "55%",
+  metaWidth = "35%",
+}: {
+  titleWidth?: string;
+  metaWidth?: string;
+}) {
   return (
     <TrackRowSkeletonWrap>
       <Shimmer style={{ width: 12, height: 14, borderRadius: 3 }} />
@@ -415,7 +435,14 @@ function AlbumsSkeleton() {
     <Grid>
       {Array.from({ length: 12 }).map((_, i) => (
         <div key={i}>
-          <Shimmer style={{ width: "100%", aspectRatio: 1, borderRadius: 12, marginBottom: 10 }} />
+          <Shimmer
+            style={{
+              width: "100%",
+              aspectRatio: 1,
+              borderRadius: 12,
+              marginBottom: 10,
+            }}
+          />
           <Shimmer style={{ width: "75%", height: 14, marginBottom: 6 }} />
           <Shimmer style={{ width: "55%", height: 12 }} />
         </div>
@@ -428,7 +455,15 @@ function ArtistsSkeleton() {
   return (
     <ArtistGrid>
       {Array.from({ length: 10 }).map((_, i) => (
-        <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
+        <div
+          key={i}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
           <Shimmer style={{ width: 100, height: 100, borderRadius: "50%" }} />
           <Shimmer style={{ width: 80, height: 13 }} />
         </div>
@@ -442,7 +477,15 @@ function ArtistsSkeleton() {
 // ---------------------------------------------------------------------------
 
 function TrackContextMenu({
-  song, albumArt, anchorEl, creds, onPlay, onPlayNext, onPlayLast, onDelete, onClose,
+  song,
+  albumArt,
+  anchorEl,
+  creds,
+  onPlay,
+  onPlayNext,
+  onPlayLast,
+  onDelete,
+  onClose,
 }: {
   song: NavidromeSong;
   albumArt: string | null;
@@ -460,7 +503,8 @@ function TrackContextMenu({
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (menuRef.current && !menuRef.current.contains(e.target as Node))
+        onClose();
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -470,9 +514,15 @@ function TrackContextMenu({
     <DropdownPortal anchorEl={anchorEl} menuRef={menuRef}>
       <MenuHeader>
         <MenuHeaderArt>
-          {albumArt
-            ? <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <IconMusic size={16} color="var(--color-text-muted)" />}
+          {albumArt ? (
+            <img
+              src={albumArt}
+              alt=""
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            <IconMusic size={16} color="var(--color-text-muted)" />
+          )}
         </MenuHeaderArt>
         <MenuHeaderInfo>
           <MenuHeaderTitle>{song.title}</MenuHeaderTitle>
@@ -480,33 +530,91 @@ function TrackContextMenu({
         </MenuHeaderInfo>
       </MenuHeader>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlay(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconPlayerPlay size={14} /> Play</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlay();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconPlayerPlay size={14} /> Play
+        </span>
       </MenuItem>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlayNext(track); onClose(); }}>Play next</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlayLast(track); onClose(); }}>Add to queue</MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlayNext(track);
+          onClose();
+        }}
+      >
+        Play next
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlayLast(track);
+          onClose();
+        }}
+      >
+        Add to queue
+      </MenuItem>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); downloadFromNavidrome(creds, song.id); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconDownload size={14} /> Download</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          downloadFromNavidrome(creds, song.id);
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconDownload size={14} /> Download
+        </span>
       </MenuItem>
       <MenuDivider />
       <AddToPlaylistMenu songId={song.id} title={song.title} onDone={onClose} />
       {song.artistId && (
         <>
           <MenuDivider />
-          <MenuItem onClick={(e) => { e.stopPropagation(); navigate({ to: "/library/artist/$id", params: { id: song.artistId! } }); onClose(); }}>
+          <MenuItem
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate({
+                to: "/library/artist/$id",
+                params: { id: song.artistId! },
+              });
+              onClose();
+            }}
+          >
             Go to artist
           </MenuItem>
         </>
       )}
       {song.albumId && (
-        <MenuItem onClick={(e) => { e.stopPropagation(); navigate({ to: "/library/album/$id", params: { id: song.albumId! } }); onClose(); }}>
+        <MenuItem
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate({
+              to: "/library/album/$id",
+              params: { id: song.albumId! },
+            });
+            onClose();
+          }}
+        >
           Go to album
         </MenuItem>
       )}
       <MenuDivider />
-      <DangerMenuItem onClick={(e) => { e.stopPropagation(); if (!window.confirm(`Delete "${song.title}"? This cannot be undone.`)) return; onDelete(); onClose(); }}>
+      <DangerMenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!window.confirm(`Delete "${song.title}"? This cannot be undone.`))
+            return;
+          onDelete();
+          onClose();
+        }}
+      >
         Delete track
       </DangerMenuItem>
     </DropdownPortal>
@@ -518,7 +626,12 @@ function TrackContextMenu({
 // ---------------------------------------------------------------------------
 
 function AlbumContextMenu({
-  album, albumArtUrl, anchorEl, creds, onDeleteAlbum, onClose,
+  album,
+  albumArtUrl,
+  anchorEl,
+  creds,
+  onDeleteAlbum,
+  onClose,
 }: {
   album: NavidromeAlbum;
   albumArtUrl: string | null;
@@ -533,7 +646,8 @@ function AlbumContextMenu({
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (menuRef.current && !menuRef.current.contains(e.target as Node))
+        onClose();
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -541,16 +655,24 @@ function AlbumContextMenu({
 
   const fetchTracks = async () => {
     const full = await fetchNavidromeAlbum(creds, album.id);
-    return (full?.song ?? []).map((s) => songToQueueTrack(s, creds, albumArtUrl));
+    return (full?.song ?? []).map((s) =>
+      songToQueueTrack(s, creds, albumArtUrl),
+    );
   };
 
   return (
     <DropdownPortal anchorEl={anchorEl} menuRef={menuRef}>
       <MenuHeader>
         <MenuHeaderArt>
-          {albumArtUrl
-            ? <img src={albumArtUrl} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <IconVinyl size={16} color="var(--color-text-muted)" />}
+          {albumArtUrl ? (
+            <img
+              src={albumArtUrl}
+              alt=""
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
+          ) : (
+            <IconVinyl size={16} color="var(--color-text-muted)" />
+          )}
         </MenuHeaderArt>
         <MenuHeaderInfo>
           <MenuHeaderTitle>{album.name}</MenuHeaderTitle>
@@ -558,32 +680,117 @@ function AlbumContextMenu({
         </MenuHeaderInfo>
       </MenuHeader>
       <MenuDivider />
-      <MenuItem onClick={async (e) => { e.stopPropagation(); playNow(await fetchTracks()); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconPlayerPlay size={14} /> Play</span>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          playNow(await fetchTracks());
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconPlayerPlay size={14} /> Play
+        </span>
       </MenuItem>
-      <MenuItem onClick={async (e) => { e.stopPropagation(); const t = await fetchTracks(); playNow(shuffled(t)); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconArrowsShuffle size={14} /> Play shuffled</span>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          const t = await fetchTracks();
+          playNow(shuffled(t));
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconArrowsShuffle size={14} /> Play shuffled
+        </span>
       </MenuItem>
       <MenuDivider />
-      <MenuItem onClick={async (e) => { e.stopPropagation(); playNextAll(await fetchTracks()); onClose(); }}>Play next</MenuItem>
-      <MenuItem onClick={async (e) => { e.stopPropagation(); playLastAll(await fetchTracks()); onClose(); }}>Play last</MenuItem>
-      <MenuItem onClick={async (e) => { e.stopPropagation(); const t = await fetchTracks(); playNextAll(shuffled(t)); onClose(); }}>Insert shuffled</MenuItem>
-      <MenuItem onClick={async (e) => { e.stopPropagation(); const t = await fetchTracks(); playLastAll(shuffled(t)); onClose(); }}>Insert last shuffled</MenuItem>
-      <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); downloadFromNavidrome(creds, album.id); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconDownload size={14} /> Download album</span>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          playNextAll(await fetchTracks());
+          onClose();
+        }}
+      >
+        Play next
       </MenuItem>
-      <WriteToNfcMenuItem target={{ kind: "album", id: album.id, uri: album.uri }} label={album.name} sublabel={album.artist} onDone={onClose} />
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          playLastAll(await fetchTracks());
+          onClose();
+        }}
+      >
+        Play last
+      </MenuItem>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          const t = await fetchTracks();
+          playNextAll(shuffled(t));
+          onClose();
+        }}
+      >
+        Insert shuffled
+      </MenuItem>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          const t = await fetchTracks();
+          playLastAll(shuffled(t));
+          onClose();
+        }}
+      >
+        Insert last shuffled
+      </MenuItem>
+      <MenuDivider />
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          downloadFromNavidrome(creds, album.id);
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconDownload size={14} /> Download album
+        </span>
+      </MenuItem>
+      <WriteToNfcMenuItem
+        target={{ kind: "album", id: album.id, uri: album.uri }}
+        label={album.name}
+        sublabel={album.artist}
+        onDone={onClose}
+      />
       {album.artistId && (
         <>
           <MenuDivider />
-          <MenuItem onClick={(e) => { e.stopPropagation(); navigate({ to: "/library/artist/$id", params: { id: album.artistId! } }); onClose(); }}>
+          <MenuItem
+            onClick={(e) => {
+              e.stopPropagation();
+              navigate({
+                to: "/library/artist/$id",
+                params: { id: album.artistId! },
+              });
+              onClose();
+            }}
+          >
             Go to artist
           </MenuItem>
         </>
       )}
       <MenuDivider />
-      <DangerMenuItem onClick={(e) => { e.stopPropagation(); if (!window.confirm(`Delete all tracks from "${album.name}"? This cannot be undone.`)) return; onDeleteAlbum(); onClose(); }}>
+      <DangerMenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          if (
+            !window.confirm(
+              `Delete all tracks from "${album.name}"? This cannot be undone.`,
+            )
+          )
+            return;
+          onDeleteAlbum();
+          onClose();
+        }}
+      >
         Delete album
       </DangerMenuItem>
     </DropdownPortal>
@@ -595,7 +802,15 @@ function AlbumContextMenu({
 // ---------------------------------------------------------------------------
 
 function PlaylistContextMenu({
-  playlist, anchorEl, creds, onPlay, onShuffle, onAddSongs, onRename, onDelete, onClose,
+  playlist,
+  anchorEl,
+  creds,
+  onPlay,
+  onShuffle,
+  onAddSongs,
+  onRename,
+  onDelete,
+  onClose,
 }: {
   playlist: NavidromePlaylist;
   anchorEl: HTMLElement | null;
@@ -612,7 +827,8 @@ function PlaylistContextMenu({
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (menuRef.current && !menuRef.current.contains(e.target as Node))
+        onClose();
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -637,23 +853,89 @@ function PlaylistContextMenu({
         </MenuHeaderInfo>
       </MenuHeader>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlay(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconPlayerPlay size={14} /> Play</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlay();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconPlayerPlay size={14} /> Play
+        </span>
       </MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); onShuffle(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconArrowsShuffle size={14} /> Play shuffled</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onShuffle();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconArrowsShuffle size={14} /> Play shuffled
+        </span>
       </MenuItem>
       <MenuDivider />
-      <MenuItem onClick={async (e) => { e.stopPropagation(); playNextAll(await fetchTracks()); onClose(); }}>Play next</MenuItem>
-      <MenuItem onClick={async (e) => { e.stopPropagation(); playLastAll(await fetchTracks()); onClose(); }}>Play last</MenuItem>
-      <MenuItem onClick={async (e) => { e.stopPropagation(); const t = await fetchTracks(); playNextAll(shuffled(t)); onClose(); }}>Insert shuffled</MenuItem>
-      <MenuItem onClick={async (e) => { e.stopPropagation(); const t = await fetchTracks(); playLastAll(shuffled(t)); onClose(); }}>Insert last shuffled</MenuItem>
-      <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onAddSongs(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconPlus size={14} /> Add songs</span>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          playNextAll(await fetchTracks());
+          onClose();
+        }}
+      >
+        Play next
       </MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); downloadFromNavidrome(creds, playlist.id); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconDownload size={14} /> Download playlist</span>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          playLastAll(await fetchTracks());
+          onClose();
+        }}
+      >
+        Play last
+      </MenuItem>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          const t = await fetchTracks();
+          playNextAll(shuffled(t));
+          onClose();
+        }}
+      >
+        Insert shuffled
+      </MenuItem>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          const t = await fetchTracks();
+          playLastAll(shuffled(t));
+          onClose();
+        }}
+      >
+        Insert last shuffled
+      </MenuItem>
+      <MenuDivider />
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onAddSongs();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconPlus size={14} /> Add songs
+        </span>
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          downloadFromNavidrome(creds, playlist.id);
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconDownload size={14} /> Download playlist
+        </span>
       </MenuItem>
       <WriteToNfcMenuItem
         target={{ kind: "playlist", id: playlist.id, uri: playlist.uri }}
@@ -661,9 +943,29 @@ function PlaylistContextMenu({
         sublabel={`${playlist.songCount} tracks`}
         onDone={onClose}
       />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onRename(); onClose(); }}>Rename</MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onRename();
+          onClose();
+        }}
+      >
+        Rename
+      </MenuItem>
       <MenuDivider />
-      <DangerMenuItem onClick={(e) => { e.stopPropagation(); if (!window.confirm(`Delete playlist "${playlist.name}"? This cannot be undone.`)) return; onDelete(); onClose(); }}>
+      <DangerMenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          if (
+            !window.confirm(
+              `Delete playlist "${playlist.name}"? This cannot be undone.`,
+            )
+          )
+            return;
+          onDelete();
+          onClose();
+        }}
+      >
         Delete playlist
       </DangerMenuItem>
     </DropdownPortal>
@@ -678,7 +980,14 @@ function PlaylistContextMenu({
 // therefore works off the songs already on screen rather than fetching a
 // container by id the way the album and playlist menus do.
 function FavoritesContextMenu({
-  songs, anchorEl, creds, did, tracks, onPlay, onShuffle, onClose,
+  songs,
+  anchorEl,
+  creds,
+  did,
+  tracks,
+  onPlay,
+  onShuffle,
+  onClose,
 }: {
   songs: NavidromeSong[];
   anchorEl: HTMLElement | null;
@@ -695,7 +1004,8 @@ function FavoritesContextMenu({
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+      if (menuRef.current && !menuRef.current.contains(e.target as Node))
+        onClose();
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -709,24 +1019,82 @@ function FavoritesContextMenu({
         </MenuHeaderArt>
         <MenuHeaderInfo>
           <MenuHeaderTitle>Favorites</MenuHeaderTitle>
-          <MenuHeaderArtist>{songs.length} track{songs.length !== 1 ? "s" : ""}</MenuHeaderArtist>
+          <MenuHeaderArtist>
+            {songs.length} track{songs.length !== 1 ? "s" : ""}
+          </MenuHeaderArtist>
         </MenuHeaderInfo>
       </MenuHeader>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); onPlay(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconPlayerPlay size={14} /> Play</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onPlay();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconPlayerPlay size={14} /> Play
+        </span>
       </MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); onShuffle(); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconArrowsShuffle size={14} /> Play shuffled</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          onShuffle();
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconArrowsShuffle size={14} /> Play shuffled
+        </span>
       </MenuItem>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); playNextAll(tracks()); onClose(); }}>Play next</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); playLastAll(tracks()); onClose(); }}>Play last</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); playNextAll(shuffled(tracks())); onClose(); }}>Insert shuffled</MenuItem>
-      <MenuItem onClick={(e) => { e.stopPropagation(); playLastAll(shuffled(tracks())); onClose(); }}>Insert last shuffled</MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playNextAll(tracks());
+          onClose();
+        }}
+      >
+        Play next
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playLastAll(tracks());
+          onClose();
+        }}
+      >
+        Play last
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playNextAll(shuffled(tracks()));
+          onClose();
+        }}
+      >
+        Insert shuffled
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          playLastAll(shuffled(tracks()));
+          onClose();
+        }}
+      >
+        Insert last shuffled
+      </MenuItem>
       <MenuDivider />
-      <MenuItem onClick={(e) => { e.stopPropagation(); downloadFavorites(creds, songs); onClose(); }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 8 }}><IconDownload size={14} /> Download</span>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          downloadFavorites(creds, songs);
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconDownload size={14} /> Download
+        </span>
       </MenuItem>
       <WriteToNfcMenuItem
         target={{ kind: "favorites", did: did ?? "" }}
@@ -742,22 +1110,34 @@ function FavoritesContextMenu({
 // a lot of downloads to start by accident, so a large set asks first.
 const DOWNLOAD_CONFIRM_THRESHOLD = 5;
 
-function downloadFavorites(creds: NavidromeCredentials, songs: NavidromeSong[]) {
+function downloadFavorites(
+  creds: NavidromeCredentials,
+  songs: NavidromeSong[],
+) {
   if (songs.length === 0) return;
   if (
     songs.length > DOWNLOAD_CONFIRM_THRESHOLD &&
-    !window.confirm(`Download ${songs.length} favorite tracks as ${songs.length} separate files?`)
+    !window.confirm(
+      `Download ${songs.length} favorite tracks as ${songs.length} separate files?`,
+    )
   ) {
     return;
   }
-  downloadTracksFromNavidrome(creds, songs.map((s) => s.id));
+  downloadTracksFromNavidrome(
+    creds,
+    songs.map((s) => s.id),
+  );
 }
 
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
 
-export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode }) {
+export default function Library({
+  sourceSwitcher,
+}: {
+  sourceSwitcher?: ReactNode;
+}) {
   const navigate = useNavigate();
   const { playNow, playNext, playLast } = useUploadPlayer();
   const credentials = useNavidromeCredentials();
@@ -765,7 +1145,8 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
   const did = useAtomValue(profileAtom)?.did;
   const deleteTrack = useDeleteUploadByTrackIdMutation();
   const deleteAlbumById = useDeleteAlbumByIdMutation();
-  const { data: playlists = [], isLoading: playlistsLoading } = useNavidromePlaylistsQuery();
+  const { data: playlists = [], isLoading: playlistsLoading } =
+    useNavidromePlaylistsQuery();
   const deletePlaylist = useDeletePlaylistMutation();
   const setPlaylistModalOpen = useSetAtom(libraryPlaylistModalOpenAtom);
   const setEditingPlaylist = useSetAtom(editingLibraryPlaylistAtom);
@@ -775,7 +1156,9 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
   // can point at one. It seeds the state rather than driving it, so clicking
   // between tabs afterwards doesn't rewrite the URL on every switch.
   const search = useSearch({ strict: false }) as { tab?: string };
-  const [activeKey, setActiveKey] = useState<string | number>(() => tabKeyFor(search.tab));
+  const [activeKey, setActiveKey] = useState<string | number>(() =>
+    tabKeyFor(search.tab),
+  );
   useEffect(() => {
     if (search.tab) setActiveKey(tabKeyFor(search.tab));
   }, [search.tab]);
@@ -789,16 +1172,25 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
       : null,
   );
 
-  const [openPlaylistMenuId, setOpenPlaylistMenuId] = useState<string | null>(null);
-  const [playlistMenuAnchor, setPlaylistMenuAnchor] = useState<HTMLElement | null>(null);
+  const [openPlaylistMenuId, setOpenPlaylistMenuId] = useState<string | null>(
+    null,
+  );
+  const [playlistMenuAnchor, setPlaylistMenuAnchor] =
+    useState<HTMLElement | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [openAlbumMenuKey, setOpenAlbumMenuKey] = useState<string | null>(null);
-  const [albumMenuAnchor, setAlbumMenuAnchor] = useState<HTMLElement | null>(null);
+  const [albumMenuAnchor, setAlbumMenuAnchor] = useState<HTMLElement | null>(
+    null,
+  );
   const [favoritesMenuOpen, setFavoritesMenuOpen] = useState(false);
-  const [favoritesMenuAnchor, setFavoritesMenuAnchor] = useState<HTMLElement | null>(null);
-  const [openFavoriteMenuId, setOpenFavoriteMenuId] = useState<string | null>(null);
-  const [favoriteMenuAnchor, setFavoriteMenuAnchor] = useState<HTMLElement | null>(null);
+  const [favoritesMenuAnchor, setFavoritesMenuAnchor] =
+    useState<HTMLElement | null>(null);
+  const [openFavoriteMenuId, setOpenFavoriteMenuId] = useState<string | null>(
+    null,
+  );
+  const [favoriteMenuAnchor, setFavoriteMenuAnchor] =
+    useState<HTMLElement | null>(null);
   const [playlistFilter, setPlaylistFilter] = useState("");
   const [favoritesFilter, setFavoritesFilter] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -827,13 +1219,18 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
     () => dedupeById(albumsQuery.data?.pages.flat() ?? []),
     [albumsQuery.data],
   );
-  const artists: NavidromeArtist[] = useMemo(() => artistsQuery.data ?? [], [artistsQuery.data]);
+  const artists: NavidromeArtist[] = useMemo(
+    () => artistsQuery.data ?? [],
+    [artistsQuery.data],
+  );
 
   // getStarred2 takes no query, so the search box filters this tab here instead
   // of server-side — otherwise typing would leave favorites untouched and look
   // broken next to the three tabs that do respond.
   const matches = (s: NavidromeSong, q: string) =>
-    [s.title, s.artist, s.album].some((f) => (f ?? "").toLowerCase().includes(q));
+    [s.title, s.artist, s.album].some((f) =>
+      (f ?? "").toLowerCase().includes(q),
+    );
 
   // What the tab holds before the quick filter. Kept apart so the filter box
   // stays on screen when it matches nothing — otherwise it would unmount with
@@ -863,28 +1260,46 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
     () => setFavoritesVisible((v) => v + FAVORITES_PAGE),
   );
 
-  const tracksSentinelRef = useInfiniteScrollSentinel(tracksQuery.hasNextPage, tracksQuery.isFetchingNextPage, tracksQuery.fetchNextPage);
-  const albumsSentinelRef = useInfiniteScrollSentinel(albumsQuery.hasNextPage, albumsQuery.isFetchingNextPage, albumsQuery.fetchNextPage);
+  const tracksSentinelRef = useInfiniteScrollSentinel(
+    tracksQuery.hasNextPage,
+    tracksQuery.isFetchingNextPage,
+    tracksQuery.fetchNextPage,
+  );
+  const albumsSentinelRef = useInfiniteScrollSentinel(
+    albumsQuery.hasNextPage,
+    albumsQuery.isFetchingNextPage,
+    albumsQuery.fetchNextPage,
+  );
 
-  const handleTrackClick = useCallback((_song: NavidromeSong, idx: number) => {
-    if (!creds) return;
-    const queue = allSongs.map((s) => songToQueueTrack(s, creds, s.coverArt ? coverArtUrlOf(s) : null));
-    playNow(queue, idx);
-  }, [allSongs, creds, playNow]);
+  const handleTrackClick = useCallback(
+    (_song: NavidromeSong, idx: number) => {
+      if (!creds) return;
+      const queue = allSongs.map((s) =>
+        songToQueueTrack(s, creds, s.coverArt ? coverArtUrlOf(s) : null),
+      );
+      playNow(queue, idx);
+    },
+    [allSongs, creds, playNow],
+  );
 
   const favoriteTracks = useCallback((): QueueTrack[] => {
     if (!creds) return [];
-    return favorites.map((s) => songToQueueTrack(s, creds, s.coverArt ? coverArtUrlOf(s) : null));
+    return favorites.map((s) =>
+      songToQueueTrack(s, creds, s.coverArt ? coverArtUrlOf(s) : null),
+    );
   }, [favorites, creds]);
 
-  const playFavorites = useCallback((shuffle = false, startIndex = 0) => {
-    const tracks = favoriteTracks();
-    if (!tracks.length) return;
-    // No start index when shuffling: there is no chosen track to lead with, and
-    // pinning one would leave the queue's head fixed.
-    if (shuffle) playNow(shuffled(tracks));
-    else playNow(tracks, startIndex);
-  }, [favoriteTracks, playNow]);
+  const playFavorites = useCallback(
+    (shuffle = false, startIndex = 0) => {
+      const tracks = favoriteTracks();
+      if (!tracks.length) return;
+      // No start index when shuffling: there is no chosen track to lead with, and
+      // pinning one would leave the queue's head fixed.
+      if (shuffle) playNow(shuffled(tracks));
+      else playNow(tracks, startIndex);
+    },
+    [favoriteTracks, playNow],
+  );
 
   const visiblePlaylists = useMemo(() => {
     const q = playlistFilter.trim().toLowerCase();
@@ -900,17 +1315,23 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
     setPlaylistModalOpen(true);
   }, [setEditingPlaylist, setAddSongsTarget, setPlaylistModalOpen]);
 
-  const openEditPlaylist = useCallback((pl: NavidromePlaylist) => {
-    setAddSongsTarget(null);
-    setEditingPlaylist({ id: pl.id, name: pl.name, description: pl.comment });
-    setPlaylistModalOpen(true);
-  }, [setAddSongsTarget, setEditingPlaylist, setPlaylistModalOpen]);
+  const openEditPlaylist = useCallback(
+    (pl: NavidromePlaylist) => {
+      setAddSongsTarget(null);
+      setEditingPlaylist({ id: pl.id, name: pl.name, description: pl.comment });
+      setPlaylistModalOpen(true);
+    },
+    [setAddSongsTarget, setEditingPlaylist, setPlaylistModalOpen],
+  );
 
-  const openAddSongs = useCallback((pl: NavidromePlaylist) => {
-    setEditingPlaylist(null);
-    setAddSongsTarget({ id: pl.id, name: pl.name });
-    setPlaylistModalOpen(true);
-  }, [setEditingPlaylist, setAddSongsTarget, setPlaylistModalOpen]);
+  const openAddSongs = useCallback(
+    (pl: NavidromePlaylist) => {
+      setEditingPlaylist(null);
+      setAddSongsTarget({ id: pl.id, name: pl.name });
+      setPlaylistModalOpen(true);
+    },
+    [setEditingPlaylist, setAddSongsTarget, setPlaylistModalOpen],
+  );
 
   const playPlaylist = useCallback(
     async (pl: NavidromePlaylist, shuffle = false) => {
@@ -959,7 +1380,9 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
         </Header>
 
         <SearchWrap>
-          <SearchIconWrap><IconSearch size={15} /></SearchIconWrap>
+          <SearchIconWrap>
+            <IconSearch size={15} />
+          </SearchIconWrap>
           {/* Opens the library quick-search palette (also Shift+L). */}
           <SearchInput
             type="text"
@@ -967,18 +1390,28 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
             placeholder="Search your library…"
             value={searchInput}
             style={{ cursor: "pointer" }}
-            onMouseDown={(e) => { e.preventDefault(); setLibrarySearchOpen(true); }}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setLibrarySearchOpen(true);
+            }}
             onFocus={() => setLibrarySearchOpen(true)}
           />
-          <ShortcutHint aria-hidden><kbd>⇧</kbd><kbd>L</kbd></ShortcutHint>
+          <ShortcutHint aria-hidden>
+            <kbd>⇧</kbd>
+            <kbd>L</kbd>
+          </ShortcutHint>
           {searchInput && (
-            <ClearBtn onClick={() => setSearchInput("")}><IconX size={14} /></ClearBtn>
+            <ClearBtn onClick={() => setSearchInput("")}>
+              <IconX size={14} />
+            </ClearBtn>
           )}
         </SearchWrap>
 
         <Tabs
           activeKey={activeKey}
-          onChange={({ activeKey }) => setActiveKey(activeKey as string | number)}
+          onChange={({ activeKey }) =>
+            setActiveKey(activeKey as string | number)
+          }
           overrides={tabsOverrides}
           activateOnFocus
         >
@@ -986,7 +1419,9 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
           <Tab title="Tracks" overrides={tabOverrides}>
             {isLoading && <TracksSkeleton />}
 
-            {tracksFailed && allSongs.length === 0 && <LoadFailed onRetry={retry} />}
+            {tracksFailed && allSongs.length === 0 && (
+              <LoadFailed onRetry={retry} />
+            )}
 
             {!isLoading && !tracksFailed && allSongs.length === 0 && (
               <EmptyState>
@@ -1000,9 +1435,13 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                   <>
                     <div style={{ textAlign: "center" }}>
                       <EmptyTitle>Your library is empty</EmptyTitle>
-                      <EmptySubtitle>Upload your music files to start listening</EmptySubtitle>
+                      <EmptySubtitle>
+                        Upload your music files to start listening
+                      </EmptySubtitle>
                     </div>
-                    <PrimaryButton onClick={() => navigate({ to: "/library/upload" })}>
+                    <PrimaryButton
+                      onClick={() => navigate({ to: "/library/upload" })}
+                    >
                       <IconUpload size={15} /> Upload your first track
                     </PrimaryButton>
                   </>
@@ -1015,32 +1454,69 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                 {allSongs.map((song, idx) => {
                   const albumArt = song.coverArt ? coverArtUrlOf(song) : null;
                   return (
-                    <TrackRow key={song.id} onClick={() => handleTrackClick(song, idx)}>
+                    <TrackRow
+                      key={song.id}
+                      onClick={() => handleTrackClick(song, idx)}
+                    >
+                      <KeyEdge musicKey={song.key} />
                       <TrackNum>{idx + 1}</TrackNum>
                       <ArtworkBox>
                         {albumArt ? (
                           <>
-                            <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                            <img
+                              src={albumArt}
+                              alt=""
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
                             <ArtworkOverlay className="artwork-overlay">
-                              <IconPlayerPlay size={16} color="#fff" fill="#fff" />
+                              <IconPlayerPlay
+                                size={16}
+                                color="#fff"
+                                fill="#fff"
+                              />
                             </ArtworkOverlay>
                           </>
                         ) : (
-                          <IconMusic size={18} color="var(--color-text-muted)" />
+                          <IconMusic
+                            size={18}
+                            color="var(--color-text-muted)"
+                          />
                         )}
                       </ArtworkBox>
                       <TrackInfo>
                         <TrackTitle>{song.title}</TrackTitle>
-                        <TrackMeta>{song.artist}{song.album && ` — ${song.album}`}</TrackMeta>
+                        <TrackMeta>
+                          {song.artist}
+                          {song.album && ` — ${song.album}`}
+                        </TrackMeta>
                       </TrackInfo>
+                      <TrackAnalysis musicKey={song.key} bpm={song.bpm} />
                       <Duration>{formatDuration(song.duration)}</Duration>
-                      <div className="track-actions" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                      <div
+                        className="track-actions"
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 4,
+                        }}
+                      >
                         <MenuWrap>
-                          <MenuBtn onClick={(e) => {
-                            e.stopPropagation();
-                            if (openMenuId === song.id) { setOpenMenuId(null); setMenuAnchor(null); }
-                            else { setOpenMenuId(song.id); setMenuAnchor(e.currentTarget); }
-                          }}>
+                          <MenuBtn
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (openMenuId === song.id) {
+                                setOpenMenuId(null);
+                                setMenuAnchor(null);
+                              } else {
+                                setOpenMenuId(song.id);
+                                setMenuAnchor(e.currentTarget);
+                              }
+                            }}
+                          >
                             <IconDots size={15} />
                           </MenuBtn>
                           {openMenuId === song.id && (
@@ -1053,7 +1529,10 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                               onPlayNext={playNext}
                               onPlayLast={playLast}
                               onDelete={() => deleteTrack.mutate(song.id)}
-                              onClose={() => { setOpenMenuId(null); setMenuAnchor(null); }}
+                              onClose={() => {
+                                setOpenMenuId(null);
+                                setMenuAnchor(null);
+                              }}
                             />
                           )}
                         </MenuWrap>
@@ -1075,45 +1554,91 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
 
           {/* -------- Albums -------- */}
           <Tab title="Albums" overrides={tabOverrides}>
-            {!albumsFailed && (albumsQuery.isLoading || !creds) && <AlbumsSkeleton />}
-            {albumsFailed && albums.length === 0 && <LoadFailed onRetry={retry} />}
-            {!albumsFailed && !albumsQuery.isLoading && creds && albums.length === 0 && (
-              <EmptyState>
-                <IconVinyl size={48} color="var(--color-text-muted)" />
-                <div style={{ textAlign: "center" }}>
-                  <EmptyTitle>No albums yet</EmptyTitle>
-                  <EmptySubtitle>Upload tagged music files to see albums</EmptySubtitle>
-                </div>
-              </EmptyState>
+            {!albumsFailed && (albumsQuery.isLoading || !creds) && (
+              <AlbumsSkeleton />
             )}
+            {albumsFailed && albums.length === 0 && (
+              <LoadFailed onRetry={retry} />
+            )}
+            {!albumsFailed &&
+              !albumsQuery.isLoading &&
+              creds &&
+              albums.length === 0 && (
+                <EmptyState>
+                  <IconVinyl size={48} color="var(--color-text-muted)" />
+                  <div style={{ textAlign: "center" }}>
+                    <EmptyTitle>No albums yet</EmptyTitle>
+                    <EmptySubtitle>
+                      Upload tagged music files to see albums
+                    </EmptySubtitle>
+                  </div>
+                </EmptyState>
+              )}
             {creds && albums.length > 0 && (
               <Grid>
                 {albums.map((alb) => {
                   const albumArtUrl = alb.coverArt ? coverArtUrlOf(alb) : null;
                   return (
-                    <AlbumCard key={alb.id} onClick={() => navigate({ to: "/library/album/$id", params: { id: alb.id } })}>
+                    <AlbumCard
+                      key={alb.id}
+                      onClick={() =>
+                        navigate({
+                          to: "/library/album/$id",
+                          params: { id: alb.id },
+                        })
+                      }
+                    >
                       <AlbumArtContainer>
                         <AlbumArtWrap className="album-art-wrap">
-                          {albumArtUrl
-                            ? <img src={albumArtUrl} alt={alb.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                            : <IconVinyl size={40} color="var(--color-text-muted)" />}
+                          {albumArtUrl ? (
+                            <img
+                              src={albumArtUrl}
+                              alt={alb.name}
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
+                          ) : (
+                            <IconVinyl
+                              size={40}
+                              color="var(--color-text-muted)"
+                            />
+                          )}
                         </AlbumArtWrap>
                         <AlbumActionsOverlay className="album-actions">
                           <MenuWrap>
-                            <AlbumFloatBtn onClick={async (e) => {
-                              e.stopPropagation();
-                              const full = await fetchNavidromeAlbum(creds, alb.id);
-                              playNow((full?.song ?? []).map((s) => songToQueueTrack(s, creds, albumArtUrl)));
-                            }}>
+                            <AlbumFloatBtn
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                const full = await fetchNavidromeAlbum(
+                                  creds,
+                                  alb.id,
+                                );
+                                playNow(
+                                  (full?.song ?? []).map((s) =>
+                                    songToQueueTrack(s, creds, albumArtUrl),
+                                  ),
+                                );
+                              }}
+                            >
                               <IconPlayerPlay size={16} fill="#fff" />
                             </AlbumFloatBtn>
                           </MenuWrap>
                           <MenuWrap>
-                            <AlbumFloatBtn onClick={(e) => {
-                              e.stopPropagation();
-                              if (openAlbumMenuKey === alb.id) { setOpenAlbumMenuKey(null); setAlbumMenuAnchor(null); }
-                              else { setOpenAlbumMenuKey(alb.id); setAlbumMenuAnchor(e.currentTarget); }
-                            }}>
+                            <AlbumFloatBtn
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (openAlbumMenuKey === alb.id) {
+                                  setOpenAlbumMenuKey(null);
+                                  setAlbumMenuAnchor(null);
+                                } else {
+                                  setOpenAlbumMenuKey(alb.id);
+                                  setAlbumMenuAnchor(e.currentTarget);
+                                }
+                              }}
+                            >
                               <IconDots size={16} />
                             </AlbumFloatBtn>
                             {openAlbumMenuKey === alb.id && (
@@ -1122,15 +1647,22 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                                 albumArtUrl={albumArtUrl}
                                 anchorEl={albumMenuAnchor}
                                 creds={creds}
-                                onDeleteAlbum={() => deleteAlbumById.mutate(alb.id)}
-                                onClose={() => { setOpenAlbumMenuKey(null); setAlbumMenuAnchor(null); }}
+                                onDeleteAlbum={() =>
+                                  deleteAlbumById.mutate(alb.id)
+                                }
+                                onClose={() => {
+                                  setOpenAlbumMenuKey(null);
+                                  setAlbumMenuAnchor(null);
+                                }}
                               />
                             )}
                           </MenuWrap>
                         </AlbumActionsOverlay>
                       </AlbumArtContainer>
                       <AlbumName title={alb.name}>{alb.name}</AlbumName>
-                      <AlbumArtistName title={alb.artist}>{alb.artist}</AlbumArtistName>
+                      <AlbumArtistName title={alb.artist}>
+                        {alb.artist}
+                      </AlbumArtistName>
                     </AlbumCard>
                   );
                 })}
@@ -1141,27 +1673,56 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
 
           {/* -------- Artists -------- */}
           <Tab title="Artists" overrides={tabOverrides}>
-            {!artistsFailed && (artistsQuery.isLoading || !creds) && <ArtistsSkeleton />}
-            {artistsFailed && artists.length === 0 && <LoadFailed onRetry={retry} />}
-            {!artistsFailed && !artistsQuery.isLoading && creds && artists.length === 0 && (
-              <EmptyState>
-                <IconUser size={48} color="var(--color-text-muted)" />
-                <div style={{ textAlign: "center" }}>
-                  <EmptyTitle>No artists yet</EmptyTitle>
-                  <EmptySubtitle>Upload tagged music files to see artists</EmptySubtitle>
-                </div>
-              </EmptyState>
+            {!artistsFailed && (artistsQuery.isLoading || !creds) && (
+              <ArtistsSkeleton />
             )}
+            {artistsFailed && artists.length === 0 && (
+              <LoadFailed onRetry={retry} />
+            )}
+            {!artistsFailed &&
+              !artistsQuery.isLoading &&
+              creds &&
+              artists.length === 0 && (
+                <EmptyState>
+                  <IconUser size={48} color="var(--color-text-muted)" />
+                  <div style={{ textAlign: "center" }}>
+                    <EmptyTitle>No artists yet</EmptyTitle>
+                    <EmptySubtitle>
+                      Upload tagged music files to see artists
+                    </EmptySubtitle>
+                  </div>
+                </EmptyState>
+              )}
             {creds && artists.length > 0 && (
               <ArtistGrid>
                 {artists.map((art) => (
-                  <ArtistCard key={art.id} onClick={() => navigate({ to: "/library/artist/$id", params: { id: art.id } })}>
+                  <ArtistCard
+                    key={art.id}
+                    onClick={() =>
+                      navigate({
+                        to: "/library/artist/$id",
+                        params: { id: art.id },
+                      })
+                    }
+                  >
                     <ArtistAvatar className="artist-avatar">
-                      {art.artistImageUrl
-                        ? <img src={art.artistImageUrl} alt={art.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        : art.name.charAt(0).toUpperCase()}
+                      {art.artistImageUrl ? (
+                        <img
+                          src={art.artistImageUrl}
+                          alt={art.name}
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                          }}
+                        />
+                      ) : (
+                        art.name.charAt(0).toUpperCase()
+                      )}
                     </ArtistAvatar>
-                    <ArtistNameLabel title={art.name}>{art.name}</ArtistNameLabel>
+                    <ArtistNameLabel title={art.name}>
+                      {art.name}
+                    </ArtistNameLabel>
                   </ArtistCard>
                 ))}
               </ArtistGrid>
@@ -1170,7 +1731,15 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
 
           {/* -------- Playlists -------- */}
           <Tab title="Playlists" overrides={tabOverrides}>
-            <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between" }}>
+            <div
+              style={{
+                marginBottom: 16,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                justifyContent: "space-between",
+              }}
+            >
               <UploadButton onClick={openCreatePlaylist}>
                 <IconPlus size={15} /> New playlist
               </UploadButton>
@@ -1186,7 +1755,9 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                 <IconPlaylist size={48} color="var(--color-text-muted)" />
                 <div style={{ textAlign: "center" }}>
                   <EmptyTitle>No playlists yet</EmptyTitle>
-                  <EmptySubtitle>Create a playlist to organize your music</EmptySubtitle>
+                  <EmptySubtitle>
+                    Create a playlist to organize your music
+                  </EmptySubtitle>
                 </div>
               </EmptyState>
             )}
@@ -1194,7 +1765,9 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
               <EmptyState>
                 <IconPlaylist size={48} color="var(--color-text-muted)" />
                 <div style={{ textAlign: "center" }}>
-                  <EmptyTitle>No playlists match "{playlistFilter.trim()}"</EmptyTitle>
+                  <EmptyTitle>
+                    No playlists match "{playlistFilter.trim()}"
+                  </EmptyTitle>
                   <EmptySubtitle>Try a different search term</EmptySubtitle>
                 </div>
               </EmptyState>
@@ -1202,23 +1775,55 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
             {creds && visiblePlaylists.length > 0 && (
               <TrackList>
                 {visiblePlaylists.map((pl) => (
-                  <TrackRow key={pl.id} onClick={() => navigate({ to: "/library/playlist/$id", params: { id: pl.id } })}>
+                  <TrackRow
+                    key={pl.id}
+                    onClick={() =>
+                      navigate({
+                        to: "/library/playlist/$id",
+                        params: { id: pl.id },
+                      })
+                    }
+                  >
                     <ArtworkBox>
-                      {coverArtUrlOf(pl)
-                        ? <img src={coverArtUrlOf(pl)!} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        : <TrackArtMosaic trackArts={pl.trackArts} />}
+                      {coverArtUrlOf(pl) ? (
+                        <img
+                          src={coverArtUrlOf(pl)!}
+                          alt=""
+                          style={{
+                            width: "100%",
+                            height: "100%",
+                            objectFit: "cover",
+                          }}
+                        />
+                      ) : (
+                        <TrackArtMosaic trackArts={pl.trackArts} />
+                      )}
                     </ArtworkBox>
                     <TrackInfo>
                       <TrackTitle>{pl.name}</TrackTitle>
-                      <TrackMeta>{pl.songCount} track{pl.songCount !== 1 ? "s" : ""}{pl.duration > 0 && ` · ${formatTotalSecs(pl.duration)}`}</TrackMeta>
+                      <TrackMeta>
+                        {pl.songCount} track{pl.songCount !== 1 ? "s" : ""}
+                        {pl.duration > 0 &&
+                          ` · ${formatTotalSecs(pl.duration)}`}
+                      </TrackMeta>
                     </TrackInfo>
-                    <div className="track-actions" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                    <div
+                      className="track-actions"
+                      style={{ display: "flex", alignItems: "center", gap: 4 }}
+                    >
                       <MenuWrap>
-                        <MenuBtn onClick={(e) => {
-                          e.stopPropagation();
-                          if (openPlaylistMenuId === pl.id) { setOpenPlaylistMenuId(null); setPlaylistMenuAnchor(null); }
-                          else { setOpenPlaylistMenuId(pl.id); setPlaylistMenuAnchor(e.currentTarget); }
-                        }}>
+                        <MenuBtn
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (openPlaylistMenuId === pl.id) {
+                              setOpenPlaylistMenuId(null);
+                              setPlaylistMenuAnchor(null);
+                            } else {
+                              setOpenPlaylistMenuId(pl.id);
+                              setPlaylistMenuAnchor(e.currentTarget);
+                            }
+                          }}
+                        >
                           <IconDots size={15} />
                         </MenuBtn>
                         {openPlaylistMenuId === pl.id && (
@@ -1231,7 +1836,10 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                             onAddSongs={() => openAddSongs(pl)}
                             onRename={() => openEditPlaylist(pl)}
                             onDelete={() => deletePlaylist.mutate(pl.id)}
-                            onClose={() => { setOpenPlaylistMenuId(null); setPlaylistMenuAnchor(null); }}
+                            onClose={() => {
+                              setOpenPlaylistMenuId(null);
+                              setPlaylistMenuAnchor(null);
+                            }}
                           />
                         )}
                       </MenuWrap>
@@ -1244,81 +1852,116 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
 
           {/* -------- Favorites -------- */}
           <Tab title="Favorites" overrides={tabOverrides}>
-            {!favoritesFailed && (favoritesQuery.isLoading || !creds) && <TracksSkeleton />}
+            {!favoritesFailed && (favoritesQuery.isLoading || !creds) && (
+              <TracksSkeleton />
+            )}
 
-            {favoritesFailed && favorites.length === 0 && <LoadFailed onRetry={retry} />}
+            {favoritesFailed && favorites.length === 0 && (
+              <LoadFailed onRetry={retry} />
+            )}
 
-            {!favoritesFailed && !favoritesQuery.isLoading && creds && favoritesAll.length === 0 && (
-              <EmptyState>
-                <IconHeart size={48} color="var(--color-text-muted)" />
-                <div style={{ textAlign: "center" }}>
-                  {searchQuery ? (
-                    <>
-                      <EmptyTitle>No favorites match "{searchQuery}"</EmptyTitle>
-                      <EmptySubtitle>Try a different search term</EmptySubtitle>
-                    </>
-                  ) : (
-                    <>
-                      <EmptyTitle>No favorites yet</EmptyTitle>
-                      {/* Loves on tracks with no uploaded file are left out by the
+            {!favoritesFailed &&
+              !favoritesQuery.isLoading &&
+              creds &&
+              favoritesAll.length === 0 && (
+                <EmptyState>
+                  <IconHeart size={48} color="var(--color-text-muted)" />
+                  <div style={{ textAlign: "center" }}>
+                    {searchQuery ? (
+                      <>
+                        <EmptyTitle>
+                          No favorites match "{searchQuery}"
+                        </EmptyTitle>
+                        <EmptySubtitle>
+                          Try a different search term
+                        </EmptySubtitle>
+                      </>
+                    ) : (
+                      <>
+                        <EmptyTitle>No favorites yet</EmptyTitle>
+                        {/* Loves on tracks with no uploaded file are left out by the
                           server, so "you have none" and "none of yours are here"
                           look the same — say which. */}
-                      <EmptySubtitle>
-                        Tracks you love that are in your library show up here
-                      </EmptySubtitle>
-                    </>
-                  )}
-                </div>
-              </EmptyState>
-            )}
+                        <EmptySubtitle>
+                          Tracks you love that are in your library show up here
+                        </EmptySubtitle>
+                      </>
+                    )}
+                  </div>
+                </EmptyState>
+              )}
 
             {creds && favoritesAll.length > 0 && (
               <>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between", marginBottom: 16 }}>
-                <PlayButtons style={{ marginBottom: 0 }}>
-                  <PlayBtn onClick={() => playFavorites()}>
-                    <IconPlayerPlay size={15} /> Play
-                  </PlayBtn>
-                  <ShuffleBtn onClick={() => playFavorites(true)}>
-                    <IconArrowsShuffle size={15} /> Shuffle
-                  </ShuffleBtn>
-                  <ShuffleBtn onClick={() => downloadFavorites(creds, favorites)}>
-                    <IconDownload size={15} /> Download
-                  </ShuffleBtn>
-                  <MenuWrap>
-                    <MenuBtn aria-label="Favorites actions" title="More" onClick={(e) => {
-                      e.stopPropagation();
-                      if (favoritesMenuOpen) { setFavoritesMenuOpen(false); setFavoritesMenuAnchor(null); }
-                      else { setFavoritesMenuOpen(true); setFavoritesMenuAnchor(e.currentTarget); }
-                    }}>
-                      <IconDots size={15} />
-                    </MenuBtn>
-                    {favoritesMenuOpen && (
-                      <FavoritesContextMenu
-                        songs={favorites}
-                        anchorEl={favoritesMenuAnchor}
-                        creds={creds}
-                        did={did}
-                        tracks={favoriteTracks}
-                        onPlay={() => playFavorites()}
-                        onShuffle={() => playFavorites(true)}
-                        onClose={() => { setFavoritesMenuOpen(false); setFavoritesMenuAnchor(null); }}
-                      />
-                    )}
-                  </MenuWrap>
-                </PlayButtons>
-                <PlaylistSearch
-                  onChange={setFavoritesFilter}
-                  label="Search your favorites"
-                  placeholder="Search your favorites"
-                />
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    justifyContent: "space-between",
+                    marginBottom: 16,
+                  }}
+                >
+                  <PlayButtons style={{ marginBottom: 0 }}>
+                    <PlayBtn onClick={() => playFavorites()}>
+                      <IconPlayerPlay size={15} /> Play
+                    </PlayBtn>
+                    <ShuffleBtn onClick={() => playFavorites(true)}>
+                      <IconArrowsShuffle size={15} /> Shuffle
+                    </ShuffleBtn>
+                    <ShuffleBtn
+                      onClick={() => downloadFavorites(creds, favorites)}
+                    >
+                      <IconDownload size={15} /> Download
+                    </ShuffleBtn>
+                    <MenuWrap>
+                      <MenuBtn
+                        aria-label="Favorites actions"
+                        title="More"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (favoritesMenuOpen) {
+                            setFavoritesMenuOpen(false);
+                            setFavoritesMenuAnchor(null);
+                          } else {
+                            setFavoritesMenuOpen(true);
+                            setFavoritesMenuAnchor(e.currentTarget);
+                          }
+                        }}
+                      >
+                        <IconDots size={15} />
+                      </MenuBtn>
+                      {favoritesMenuOpen && (
+                        <FavoritesContextMenu
+                          songs={favorites}
+                          anchorEl={favoritesMenuAnchor}
+                          creds={creds}
+                          did={did}
+                          tracks={favoriteTracks}
+                          onPlay={() => playFavorites()}
+                          onShuffle={() => playFavorites(true)}
+                          onClose={() => {
+                            setFavoritesMenuOpen(false);
+                            setFavoritesMenuAnchor(null);
+                          }}
+                        />
+                      )}
+                    </MenuWrap>
+                  </PlayButtons>
+                  <PlaylistSearch
+                    onChange={setFavoritesFilter}
+                    label="Search your favorites"
+                    placeholder="Search your favorites"
+                  />
                 </div>
 
                 {favorites.length === 0 && (
                   <EmptyState>
                     <IconHeart size={48} color="var(--color-text-muted)" />
                     <div style={{ textAlign: "center" }}>
-                      <EmptyTitle>No favorites match "{favoritesFilter.trim()}"</EmptyTitle>
+                      <EmptyTitle>
+                        No favorites match "{favoritesFilter.trim()}"
+                      </EmptyTitle>
                       <EmptySubtitle>Try a different search term</EmptySubtitle>
                     </div>
                   </EmptyState>
@@ -1328,32 +1971,71 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                   {favorites.slice(0, favoritesVisible).map((song, idx) => {
                     const albumArt = song.coverArt ? coverArtUrlOf(song) : null;
                     return (
-                      <TrackRow key={song.id} onClick={() => playFavorites(false, idx)}>
+                      <TrackRow
+                        key={song.id}
+                        onClick={() => playFavorites(false, idx)}
+                      >
+                        <KeyEdge musicKey={song.key} />
                         <TrackNum>{idx + 1}</TrackNum>
                         <ArtworkBox>
                           {albumArt ? (
                             <>
-                              <img src={albumArt} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                              <img
+                                src={albumArt}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                style={{
+                                  width: "100%",
+                                  height: "100%",
+                                  objectFit: "cover",
+                                }}
+                              />
                               <ArtworkOverlay className="artwork-overlay">
-                                <IconPlayerPlay size={16} color="#fff" fill="#fff" />
+                                <IconPlayerPlay
+                                  size={16}
+                                  color="#fff"
+                                  fill="#fff"
+                                />
                               </ArtworkOverlay>
                             </>
                           ) : (
-                            <IconMusic size={18} color="var(--color-text-muted)" />
+                            <IconMusic
+                              size={18}
+                              color="var(--color-text-muted)"
+                            />
                           )}
                         </ArtworkBox>
                         <TrackInfo>
                           <TrackTitle>{song.title}</TrackTitle>
-                          <TrackMeta>{song.artist}{song.album && ` — ${song.album}`}</TrackMeta>
+                          <TrackMeta>
+                            {song.artist}
+                            {song.album && ` — ${song.album}`}
+                          </TrackMeta>
                         </TrackInfo>
+                        <TrackAnalysis musicKey={song.key} bpm={song.bpm} />
                         <Duration>{formatDuration(song.duration)}</Duration>
-                        <div className="track-actions" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <div
+                          className="track-actions"
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 4,
+                          }}
+                        >
                           <MenuWrap>
-                            <MenuBtn onClick={(e) => {
-                              e.stopPropagation();
-                              if (openFavoriteMenuId === song.id) { setOpenFavoriteMenuId(null); setFavoriteMenuAnchor(null); }
-                              else { setOpenFavoriteMenuId(song.id); setFavoriteMenuAnchor(e.currentTarget); }
-                            }}>
+                            <MenuBtn
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                if (openFavoriteMenuId === song.id) {
+                                  setOpenFavoriteMenuId(null);
+                                  setFavoriteMenuAnchor(null);
+                                } else {
+                                  setOpenFavoriteMenuId(song.id);
+                                  setFavoriteMenuAnchor(e.currentTarget);
+                                }
+                              }}
+                            >
                               <IconDots size={15} />
                             </MenuBtn>
                             {openFavoriteMenuId === song.id && (
@@ -1366,7 +2048,10 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                                 onPlayNext={playNext}
                                 onPlayLast={playLast}
                                 onDelete={() => deleteTrack.mutate(song.id)}
-                                onClose={() => { setOpenFavoriteMenuId(null); setFavoriteMenuAnchor(null); }}
+                                onClose={() => {
+                                  setOpenFavoriteMenuId(null);
+                                  setFavoriteMenuAnchor(null);
+                                }}
                               />
                             )}
                           </MenuWrap>

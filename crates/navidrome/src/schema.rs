@@ -112,6 +112,10 @@ pub enum Tracks {
     MbId,
     #[iden = "genre"]
     Genre,
+    #[iden = "key"]
+    Key,
+    #[iden = "bpm"]
+    Bpm,
     #[iden = "xata_createdat"]
     XataCreatedat,
 }

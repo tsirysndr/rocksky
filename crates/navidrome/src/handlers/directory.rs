@@ -124,6 +124,7 @@ pub async fn handle_get_music_directory(
                         if let Some(sr) = t.sample_rate {
                             s["samplingRate"] = json!(sr);
                         }
+                        crate::handlers::songs::analysis_fields(&mut s, t.key.as_deref(), t.bpm);
                         if let Some(tn) = t.track_number {
                             s["track"] = json!(tn);
                         }

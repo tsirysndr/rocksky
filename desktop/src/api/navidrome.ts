@@ -28,6 +28,9 @@ export interface NavidromeSong {
   genre?: string;
   suffix?: string;
   contentType?: string;
+  /** Musical key from the upload analysis, e.g. "F#m". */
+  key?: string;
+  bpm?: number;
 }
 
 export interface NavidromeAlbum {

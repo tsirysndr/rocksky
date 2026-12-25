@@ -128,6 +128,8 @@ pub fn track_columns(query: &mut SelectStatement) {
             (Tracks::Table, Tracks::Duration),
             (Tracks::Table, Tracks::MbId),
             (Tracks::Table, Tracks::Genre),
+            (Tracks::Table, Tracks::Key),
+            (Tracks::Table, Tracks::Bpm),
             (Tracks::Table, Tracks::XataCreatedat),
         ])
         .columns([

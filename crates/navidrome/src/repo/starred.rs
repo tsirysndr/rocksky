@@ -31,6 +31,8 @@ pub struct StarredTrack {
     pub duration: i32,
     pub mb_id: Option<String>,
     pub genre: Option<String>,
+    pub key: Option<String>,
+    pub bpm: Option<f32>,
     pub xata_createdat: DateTime<Utc>,
     pub r2_key: String,
     pub mime_type: String,
@@ -56,6 +58,8 @@ rocksky_db::from_row_any!(StarredTrack {
     duration: i32,
     mb_id: Option<String>,
     genre: Option<String>,
+    key: Option<String>,
+    bpm: Option<f32>,
     xata_createdat: DateTime<Utc>,
     r2_key: String,
     mime_type: String,
@@ -102,6 +106,8 @@ pub async fn get_starred_tracks(db: &Db, user_id: &str) -> Result<Vec<StarredTra
         (Tracks::Table, Tracks::Duration),
         (Tracks::Table, Tracks::MbId),
         (Tracks::Table, Tracks::Genre),
+        (Tracks::Table, Tracks::Key),
+        (Tracks::Table, Tracks::Bpm),
         (Tracks::Table, Tracks::XataCreatedat),
     ])
     .columns([

@@ -70,6 +70,7 @@ export const TrackList = styled.div`
 `;
 
 export const TrackRow = styled.div`
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;

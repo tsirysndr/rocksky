@@ -203,6 +203,8 @@ async fn create_tables(pool: &Pool<Postgres>) {
             duration INTEGER NOT NULL,
             mb_id TEXT,
             genre TEXT,
+            key TEXT,
+            bpm REAL,
             xata_createdat TIMESTAMPTZ NOT NULL DEFAULT now()
         )"#,
         r#"CREATE TABLE user_storage_providers (
