@@ -1022,7 +1022,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                           <>
                             <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                             <ArtworkOverlay className="artwork-overlay">
-                              <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
+                              <IconPlayerPlay size={16} color="#fff" fill="#fff" />
                             </ArtworkOverlay>
                           </>
                         ) : (
@@ -1105,7 +1105,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                               const full = await fetchNavidromeAlbum(creds, alb.id);
                               playNow((full?.song ?? []).map((s) => songToQueueTrack(s, creds, albumArtUrl)));
                             }}>
-                              <IconPlayerPlay size={16} fill="var(--color-on-primary)" />
+                              <IconPlayerPlay size={16} fill="#fff" />
                             </AlbumFloatBtn>
                           </MenuWrap>
                           <MenuWrap>
@@ -1335,7 +1335,7 @@ export default function Library({ sourceSwitcher }: { sourceSwitcher?: ReactNode
                             <>
                               <img src={albumArt} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                               <ArtworkOverlay className="artwork-overlay">
-                                <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
+                                <IconPlayerPlay size={16} color="#fff" fill="#fff" />
                               </ArtworkOverlay>
                             </>
                           ) : (

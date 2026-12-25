@@ -468,7 +468,7 @@ const AlbumFloatBtn = styled.button`
   border-radius: 50%;
   border: none;
   background: rgba(0,0,0,0.55);
-  color: var(--color-on-primary);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1294,7 +1294,7 @@ export default function Library() {
                           <>
                             <img src={albumArt} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                             <ArtworkOverlay className="artwork-overlay">
-                              <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
+                              <IconPlayerPlay size={16} color="#fff" fill="#fff" />
                             </ArtworkOverlay>
                           </>
                         ) : (
@@ -1377,7 +1377,7 @@ export default function Library() {
                               const full = await fetchNavidromeAlbum(creds, alb.id);
                               playNow((full?.song ?? []).map((s) => songToQueueTrack(s, creds, albumArtUrl)));
                             }}>
-                              <IconPlayerPlay size={16} fill="var(--color-on-primary)" />
+                              <IconPlayerPlay size={16} fill="#fff" />
                             </AlbumFloatBtn>
                           </MenuWrap>
                           <MenuWrap>
@@ -1606,7 +1606,7 @@ export default function Library() {
                             <>
                               <img src={albumArt} alt="" loading="lazy" decoding="async" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                               <ArtworkOverlay className="artwork-overlay">
-                                <IconPlayerPlay size={16} color="var(--color-on-primary)" fill="var(--color-on-primary)" />
+                                <IconPlayerPlay size={16} color="#fff" fill="#fff" />
                               </ArtworkOverlay>
                             </>
                           ) : (
