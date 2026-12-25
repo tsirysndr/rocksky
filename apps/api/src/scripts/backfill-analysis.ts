@@ -25,6 +25,9 @@
  *   BACKFILL_DRY_RUN       "1" — analyze and report, write nothing
  *   BACKFILL_ONLY          "fingerprint" — select only tracks missing a
  *                          fingerprint, rather than any missing field
+ *   BACKFILL_REKEY         "1" — every upload, and the detected key replaces
+ *                          the stored one (after a key detector change);
+ *                          bpm and fingerprint still only fill gaps
  */
 
 import { GetObjectCommand } from "@aws-sdk/client-s3";
@@ -58,16 +61,21 @@ const MIME_TO_EXT: Record<string, string> = {
 };
 
 const ONLY_FINGERPRINT = process.env.BACKFILL_ONLY === "fingerprint";
-
-const needsAnalysis = ONLY_FINGERPRINT
-  ? isNull(tables.tracks.acoustidFingerprint)
-  : or(
-      isNull(tables.tracks.key),
-      isNull(tables.tracks.bpm),
-      isNull(tables.tracks.acoustidFingerprint),
-    );
-
-const MISSING = ONLY_FINGERPRINT ? "a fingerprint" : "key/bpm/fingerprint";
+const REKEY = process.env.BACKFILL_REKEY === "1";
+const needsAnalysis = REKEY
+  ? sql`true`
+  : ONLY_FINGERPRINT
+    ? isNull(tables.tracks.acoustidFingerprint)
+    : or(
+        isNull(tables.tracks.key),
+        isNull(tables.tracks.bpm),
+        isNull(tables.tracks.acoustidFingerprint),
+      );
+const MISSING = REKEY
+  ? "a re-detected key"
+  : ONLY_FINGERPRINT
+    ? "a fingerprint"
+    : "key/bpm/fingerprint";
 
 // One S3 client per storage target for the whole run. A fresh client per
 // download is a leak: its keep-alive sockets are live handles that root the
@@ -123,7 +131,7 @@ async function main() {
 
   const target = Math.min(total, LIMIT);
   consola.info(
-    `${total} uploaded track(s) missing ${MISSING}${
+    `${total} uploaded track(s) ${REKEY ? "to re-key" : `missing ${MISSING}`}${
       Number.isFinite(LIMIT) ? `, limited to ${target}` : ""
     }${DRY_RUN ? " — DRY RUN, nothing will be written" : ""}`,
   );
@@ -270,6 +278,7 @@ async function main() {
           result.analysis!.key,
           result.analysis!.bpm,
           result.analysis!.fingerprint,
+          { overwriteKey: REKEY },
         );
       }
       filled++;

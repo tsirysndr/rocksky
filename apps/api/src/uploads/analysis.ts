@@ -46,12 +46,16 @@ export async function storeTrackAnalysis(
   key: string | null,
   bpm: number | null,
   fingerprint: string | null = null,
+  options: { overwriteKey?: boolean } = {},
 ): Promise<void> {
   if (key == null && bpm == null && fingerprint == null) return;
   await ctx.db
     .update(tables.tracks)
     .set({
-      key: sql`coalesce(${tables.tracks.key}, ${key})`,
+      key:
+        options.overwriteKey && key != null
+          ? key
+          : sql`coalesce(${tables.tracks.key}, ${key})`,
       bpm: sql`coalesce(${tables.tracks.bpm}, ${bpm})`,
       acoustidFingerprint: sql`coalesce(${tables.tracks.acoustidFingerprint}, ${fingerprint})`,
     })
