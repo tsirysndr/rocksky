@@ -51,7 +51,7 @@ const Overlay = styled.div`
   justify-content: center;
   align-items: flex-start;
   padding: 12vh 16px 16px;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgba(0, 0, 0, 0.72);
 `;
 
 const Panel = styled.div`
