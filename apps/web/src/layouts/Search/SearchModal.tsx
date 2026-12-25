@@ -159,7 +159,6 @@ const Overlay = styled.div`
   align-items: flex-start;
   padding: 12vh 16px 16px;
   background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(3px);
 `;
 
 const Panel = styled.div`
