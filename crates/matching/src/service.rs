@@ -101,10 +101,9 @@ async fn match_track(
             {
                 return HttpResponse::ServiceUnavailable().json(serde_json::json!({"error":"candidate retrieval incomplete","failedProviders":failed}));
             }
-            response.warnings = failed
-                .into_iter()
-                .map(|name| format!("{name}_unavailable"))
-                .collect();
+            response
+                .warnings
+                .extend(failed.into_iter().map(|name| format!("{name}_unavailable")));
             response.warnings.sort();
             if let Some(track) = response.track.as_mut() {
                 if let Some(provider) = service.providers.iter().find(|p| p.name() == track.source)
