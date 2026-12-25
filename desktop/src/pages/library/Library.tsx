@@ -162,6 +162,25 @@ const tabKeyFor = (tab?: string) => {
   return String(i < 0 ? 0 : i);
 };
 
+const LAST_TAB_KEY = "library:last-tab";
+const tabNameFor = (key: string | number): LibraryTab =>
+  TAB_NAMES[Number(key)] ?? "tracks";
+const rememberTab = (tab: LibraryTab) => {
+  try {
+    localStorage.setItem(LAST_TAB_KEY, tab);
+  } catch {
+    return;
+  }
+};
+const rememberedTab = (): LibraryTab | undefined => {
+  try {
+    const v = localStorage.getItem(LAST_TAB_KEY);
+    return isLibraryTab(v) ? v : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 // ---------------------------------------------------------------------------
 // Styled components
 // ---------------------------------------------------------------------------
@@ -1153,11 +1172,12 @@ export default function Library({
   const setAddSongsTarget = useSetAtom(addLibrarySongsTargetAtom);
 
   // ?tab= picks the opening tab so a link — or an NFC tap landing on favorites —
-  // can point at one. It seeds the state rather than driving it, so clicking
-  // between tabs afterwards doesn't rewrite the URL on every switch.
+  // can point at one. Switching tabs rewrites it in place, so coming back from
+  // an album or a playlist lands on the tab that was open, and the last tab is
+  // kept for a plain /library visit too.
   const search = useSearch({ strict: false }) as { tab?: string };
   const [activeKey, setActiveKey] = useState<string | number>(() =>
-    tabKeyFor(search.tab),
+    tabKeyFor(search.tab ?? rememberedTab()),
   );
   useEffect(() => {
     if (search.tab) setActiveKey(tabKeyFor(search.tab));
@@ -1409,9 +1429,12 @@ export default function Library({
 
         <Tabs
           activeKey={activeKey}
-          onChange={({ activeKey }) =>
-            setActiveKey(activeKey as string | number)
-          }
+          onChange={({ activeKey }) => {
+            setActiveKey(activeKey as string | number);
+            const tab = tabNameFor(activeKey as string | number);
+            rememberTab(tab);
+            navigate({ to: "/library", search: { tab }, replace: true });
+          }}
           overrides={tabsOverrides}
           activateOnFocus
         >
