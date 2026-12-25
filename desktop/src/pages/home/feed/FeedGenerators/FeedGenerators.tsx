@@ -181,7 +181,7 @@ function FeedGenerators() {
                   transition-all duration-200 whitespace-nowrap outline-none border-none p-[8px] pl-[12px] pr-[12px] cursor-pointer
                   ${
                     activeCategory === category
-                      ? "bg-[var(--color-input-background)] text-[var(--color-text)]"
+                      ? "bg-[color-mix(in_srgb,var(--color-primary)_18%,transparent)] text-[var(--color-primary)] font-semibold"
                       : "bg-transparent text-[var(--color-text)] hover:bg-[var(--color-input-background)]"
                   }
                 `}

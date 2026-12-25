@@ -122,8 +122,15 @@ export default function FeedGenerators() {
                 onClick={() => handleClick(category, index)}
                 className="relative flex-shrink-0 px-3.5 py-1.5 rounded-full text-sm font-medium whitespace-nowrap border-none cursor-pointer transition-all"
                 style={{
-                  backgroundColor: activeCategory === category ? "var(--color-surface-2)" : "transparent",
-                  color: "var(--color-text)",
+                  backgroundColor:
+                    activeCategory === category
+                      ? "color-mix(in srgb, var(--color-primary) 18%, transparent)"
+                      : "transparent",
+                  color:
+                    activeCategory === category
+                      ? "var(--color-primary)"
+                      : "var(--color-text)",
+                  fontWeight: activeCategory === category ? 600 : 500,
                 }}
               >
                 {category}
