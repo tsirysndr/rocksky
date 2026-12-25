@@ -25,6 +25,35 @@ impl MatchingClient {
                 response.track.is_none(),
                 "non-matched response has a selected track"
             );
+            if response.status == Status::Ambiguous {
+                let tied: Vec<String> = response
+                    .candidates
+                    .iter()
+                    .take(8)
+                    .map(|c| {
+                        format!(
+                            "{}:{} album={:?} isrc={} mbid={}",
+                            c.track.source,
+                            c.track.id,
+                            c.track.album.as_deref().unwrap_or(""),
+                            c.track.identifiers.isrc.as_deref().unwrap_or("-"),
+                            c.track
+                                .identifiers
+                                .musicbrainz_recording_id
+                                .as_deref()
+                                .unwrap_or("-")
+                        )
+                    })
+                    .collect();
+                tracing::warn!(
+                    title = %request.title,
+                    artists = ?request.artists,
+                    album = ?request.album,
+                    candidates = response.candidates.len(),
+                    ?tied,
+                    "Matching is ambiguous; the caller must not drop this listen silently"
+                );
+            }
             Ok(None)
         }
     }

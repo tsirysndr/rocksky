@@ -124,7 +124,10 @@ Responses contain `policyVersion`, `status`, `track`, ranked `candidates`,
 not a probability. Only `matched` has a selected `track`; `ambiguous` and
 `unmatched` have `track: null`. Equal-ranking candidates stay ambiguous unless
 every pair shares recording evidence (ISRC or recording MBID) without conflicting
-identifiers, credits, versions, or durations. For verified copies of one recording,
+identifiers, credits, versions, or durations. Tied copies that agree on every one
+of those but carry different ISRCs are alternate masters of one song (a remaster
+beside the original): they match, with an `alternate_masters` warning, and the
+master most copies share is selected. For verified copies of one recording,
 prefer the artist’s own album, then the earliest known release. A supplied album
 remains a strict filter. Presentation order is deterministic.
 

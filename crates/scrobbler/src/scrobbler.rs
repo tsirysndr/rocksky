@@ -42,16 +42,63 @@ async fn submit_matched(
     did: &str,
     scrobble: &mut Scrobble,
 ) -> Result<(), Error> {
-    if let Some(candidate) = matcher.match_track(&matching_request(scrobble)).await? {
-        let track: Track = candidate.into();
-        scrobble.album = Some(track.album.clone());
-        rocksky::scrobble(cache, did, track, scrobble.timestamp).await?;
-        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-    } else {
-        scrobble.ignored = Some(true);
-        tracing::info!(artist = %scrobble.artist, title = %scrobble.track, "No unambiguous match; skipping scrobble");
-    }
+    let track: Track = match matcher.match_track(&matching_request(scrobble)).await? {
+        Some(candidate) => candidate.into(),
+        None => {
+            tracing::warn!(
+                did = %did,
+                artist = %scrobble.artist,
+                title = %scrobble.track,
+                "No unambiguous match; scrobbling the client's metadata instead of dropping the listen"
+            );
+            source_track(scrobble)
+        }
+    };
+    scrobble.album = Some(track.album.clone());
+    rocksky::scrobble(cache, did, track, scrobble.timestamp).await?;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     Ok(())
+}
+
+/// The client's own metadata when the catalogue cannot settle on one recording;
+/// the API stores unmatched submissions as supplied.
+pub fn source_track(scrobble: &Scrobble) -> Track {
+    Track {
+        title: scrobble.track.clone(),
+        artist: scrobble.artist.clone(),
+        album: optional(scrobble.album.as_deref()).unwrap_or_else(|| scrobble.track.clone()),
+        album_artist: Some(
+            optional(scrobble.album_artist.as_deref()).unwrap_or_else(|| scrobble.artist.clone()),
+        ),
+        duration: scrobble.duration.unwrap_or(0) * 1000,
+        mbid: scrobble.mbid.clone(),
+        track_number: scrobble.track_number.unwrap_or(0),
+        ..Default::default()
+    }
+}
+
+pub fn listenbrainz_source_track(
+    meta: &crate::listenbrainz::types::TrackMetadata,
+) -> Track {
+    let request = listenbrainz_matching_request(meta);
+    Track {
+        title: request.title.clone(),
+        artist: request.artists.join(", "),
+        album: request.album.clone().unwrap_or_else(|| request.title.clone()),
+        album_artist: Some(
+            request
+                .album_artist
+                .clone()
+                .unwrap_or_else(|| request.artists.join(", ")),
+        ),
+        duration: request
+            .duration_ms
+            .and_then(|ms| ms.try_into().ok())
+            .unwrap_or(0),
+        mbid: request.identifiers.musicbrainz_recording_id.clone(),
+        isrc: request.identifiers.isrc.clone(),
+        ..Default::default()
+    }
 }
 
 fn parse_batch(form: &BTreeMap<String, String>) -> Result<Vec<Scrobble>, Error> {
@@ -255,11 +302,19 @@ pub async fn scrobble_listenbrainz(
 
     let meta = &req.payload[0].track_metadata;
     let request = listenbrainz_matching_request(meta);
-    if let Some(candidate) = matcher.match_track(&request).await? {
-        rocksky::scrobble(cache, &did, candidate.into(), timestamp.parse()?).await?;
-    } else {
-        tracing::info!(%artist, %track, "No unambiguous match; skipping listen");
-    }
+    let selected: Track = match matcher.match_track(&request).await? {
+        Some(candidate) => candidate.into(),
+        None => {
+            tracing::warn!(
+                %did,
+                %artist,
+                %track,
+                "No unambiguous match; scrobbling the client's metadata instead of dropping the listen"
+            );
+            listenbrainz_source_track(meta)
+        }
+    };
+    rocksky::scrobble(cache, &did, selected, timestamp.parse()?).await?;
     Ok(())
 }
 

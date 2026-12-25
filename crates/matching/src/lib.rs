@@ -13,7 +13,7 @@ pub const POLICY_VERSION: &str = "5";
 
 use rocksky_core::credits::fold;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -554,32 +554,62 @@ pub fn resolve(
             .iter()
             .take_while(|c| c.rank == first.rank)
             .collect();
+        let every_pair = |same: fn(&Candidate, &Candidate) -> bool| {
+            tied.iter().enumerate().all(|(i, a)| {
+                tied[i + 1..].iter().all(|b| same(&a.track, &b.track))
+            })
+        };
         // Release/territory IDs are not recording IDs. A tie between verified
         // copies of one recording is not ambiguity. Check every pair so missing
         // identifiers cannot bridge two contradictory recordings.
-        if tied.iter().enumerate().any(|(i, a)| {
-            tied[i + 1..]
-                .iter()
-                .any(|b| !same_recording(&a.track, &b.track))
-        }) {
+        let verified_copies = every_pair(same_recording);
+        // Labels issue a fresh ISRC per master, so a remaster ties with the
+        // original under identical credits, album and length. To a listener
+        // those are one song; refusing them dropped scrobbles for whole
+        // catalogues (Metallica on Tidal). Only contradicting recording MBIDs
+        // or a missing identifier keep such a tie ambiguous.
+        let alternate_masters = !verified_copies && every_pair(same_song_any_master);
+        if !verified_copies && !alternate_masters {
             result.status = Status::Ambiguous;
         } else {
             result.status = Status::Matched;
+            let mut masters: BTreeMap<String, usize> = BTreeMap::new();
+            for c in &tied {
+                if let Some(isrc) = &c.track.identifiers.isrc {
+                    *masters.entry(id_normalize("isrc", isrc)).or_default() += 1;
+                }
+            }
+            if alternate_masters {
+                result.warnings.push(format!(
+                    "alternate_masters: {} tied copies carry {} ISRCs; selected the most common master",
+                    tied.len(),
+                    masters.len()
+                ));
+            }
             // Choose release metadata only AFTER establishing recording identity.
-            // Prefer the artist's own album, then the earliest known release.
-            let representative =
-                tied.into_iter()
-                    .min_by_key(|c| {
-                        (
-                            std::cmp::Reverse(c.track.album_artist.as_ref().is_some_and(|a| {
-                                artist_set(&c.track.artists).contains(&normalize(a))
-                            })),
-                            c.track.release_date.as_deref().unwrap_or("9999"),
-                            &c.track.source,
-                            &c.track.id,
-                        )
-                    })
-                    .unwrap();
+            // Prefer the master most copies agree on, then the artist's own
+            // album, then the earliest known release.
+            let representative = tied
+                .into_iter()
+                .min_by_key(|c| {
+                    (
+                        std::cmp::Reverse(
+                            c.track
+                                .identifiers
+                                .isrc
+                                .as_deref()
+                                .map(|i| masters[&id_normalize("isrc", i)])
+                                .unwrap_or(0),
+                        ),
+                        std::cmp::Reverse(c.track.album_artist.as_ref().is_some_and(|a| {
+                            artist_set(&c.track.artists).contains(&normalize(a))
+                        })),
+                        c.track.release_date.as_deref().unwrap_or("9999"),
+                        &c.track.source,
+                        &c.track.id,
+                    )
+                })
+                .unwrap();
             let mut track = representative.track.clone();
             if track.identifiers.musicbrainz_recording_id.is_none() {
                 let mut verified = result.candidates.iter().map(|c| &c.track).filter(|c| {
@@ -604,24 +634,52 @@ pub fn resolve(
     Ok(result)
 }
 
-/// Strong recording evidence cannot override conflicting text, versions,
-/// durations or recording identifiers. Provider track/release IDs may differ.
-fn same_recording(a: &Candidate, b: &Candidate) -> bool {
-    if !titles_match(&a.title, &b.title)
-        || artist_set(&a.artists) != artist_set(&b.artists)
-        || a.version.as_deref().map(normalize) != b.version.as_deref().map(normalize)
-        || album_editions(a.album.as_deref().unwrap_or(""))
-            != album_editions(b.album.as_deref().unwrap_or(""))
-    {
+/// Copies of one song whose masters may differ: identical text identity and
+/// compatible length, both carrying an ISRC (equal or not), and no
+/// contradicting recording MBID. A missing identifier is not evidence.
+fn same_song_any_master(a: &Candidate, b: &Candidate) -> bool {
+    if !same_song_text(a, b) || !durations_compatible(a, b) {
         return false;
     }
-    if let (Some(a), Some(b)) = (
+    if let (Some(x), Some(y)) = (
+        &a.identifiers.musicbrainz_recording_id,
+        &b.identifiers.musicbrainz_recording_id,
+    ) {
+        if id_normalize("musicbrainzRecordingId", x) != id_normalize("musicbrainzRecordingId", y) {
+            return false;
+        }
+    }
+    match (&a.identifiers.isrc, &b.identifiers.isrc) {
+        (Some(x), Some(y)) => {
+            id_normalize("isrc", x).len() == 12 && id_normalize("isrc", y).len() == 12
+        }
+        _ => false,
+    }
+}
+
+fn same_song_text(a: &Candidate, b: &Candidate) -> bool {
+    titles_match(&a.title, &b.title)
+        && artist_set(&a.artists) == artist_set(&b.artists)
+        && a.version.as_deref().map(normalize) == b.version.as_deref().map(normalize)
+        && album_editions(a.album.as_deref().unwrap_or(""))
+            == album_editions(b.album.as_deref().unwrap_or(""))
+}
+
+fn durations_compatible(a: &Candidate, b: &Candidate) -> bool {
+    match (
         a.duration_ms.filter(|n| *n > 0),
         b.duration_ms.filter(|n| *n > 0),
     ) {
-        if a.abs_diff(b) > 5000.max(a.min(b) / 50) {
-            return false;
-        }
+        (Some(a), Some(b)) => a.abs_diff(b) <= 5000.max(a.min(b) / 50),
+        _ => true,
+    }
+}
+
+/// Strong recording evidence cannot override conflicting text, versions,
+/// durations or recording identifiers. Provider track/release IDs may differ.
+fn same_recording(a: &Candidate, b: &Candidate) -> bool {
+    if !same_song_text(a, b) || !durations_compatible(a, b) {
+        return false;
     }
     let mut shared = false;
     for (kind, a, b) in [

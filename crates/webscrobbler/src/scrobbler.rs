@@ -57,6 +57,23 @@ pub async fn resolve_track(matcher: &MatchingClient, song: &Song) -> Result<Opti
         .map(Into::into))
 }
 
+/// The listener's own metadata, for when the catalogue cannot settle on one
+/// recording. The API stores an unmatched submission as supplied, so this is
+/// a scrobble with poorer metadata rather than no scrobble at all.
+pub fn source_track(song: &Song) -> Track {
+    let parsed = &song.parsed;
+    Track {
+        title: parsed.track.clone(),
+        artist: parsed.artist.clone(),
+        album: optional(parsed.album.as_deref()).unwrap_or_else(|| parsed.track.clone()),
+        album_artist: Some(
+            optional(parsed.album_artist.as_deref()).unwrap_or_else(|| parsed.artist.clone()),
+        ),
+        duration: parsed.duration.unwrap_or(0) * 1000,
+        ..Default::default()
+    }
+}
+
 pub async fn scrobble(
     _pool: &Backend,
     cache: &Cache,
@@ -64,12 +81,21 @@ pub async fn scrobble(
     scrobble: ScrobbleRequest,
     did: &str,
 ) -> Result<(), Error> {
-    if let Some(track) = resolve_track(matcher, &scrobble.data.song).await? {
-        rocksky::scrobble(cache, did, track, scrobble.time).await?;
-        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
-    } else {
-        tracing::warn!("No unambiguous match; skipping scrobble");
-    }
+    let song = &scrobble.data.song;
+    let track = match resolve_track(matcher, song).await? {
+        Some(track) => track,
+        None => {
+            tracing::warn!(
+                did = %did,
+                artist = %song.parsed.artist,
+                title = %song.parsed.track,
+                "No unambiguous match; scrobbling the source metadata instead of dropping the listen"
+            );
+            source_track(song)
+        }
+    };
+    rocksky::scrobble(cache, did, track, scrobble.time).await?;
+    tokio::time::sleep(std::time::Duration::from_secs(1)).await;
     Ok(())
 }
 

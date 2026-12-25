@@ -643,7 +643,7 @@ fn karma_police_duplicate_releases_resolve_to_original_album() {
 
 #[test]
 fn shared_isrc_cannot_hide_conflicting_recording_evidence() {
-    for conflict in ["duration", "mbid", "isrc", "credits", "missing_id"] {
+    for conflict in ["duration", "mbid", "credits", "missing_id"] {
         let (r, mut copies) = karma_copies();
         match conflict {
             "duration" => copies[1].duration_ms = Some(180000),
@@ -651,9 +651,44 @@ fn shared_isrc_cannot_hide_conflicting_recording_evidence() {
                 copies[0].identifiers.musicbrainz_recording_id = Some("recording-a".into());
                 copies[1].identifiers.musicbrainz_recording_id = Some("recording-b".into());
             }
-            "isrc" => copies[1].identifiers.isrc = Some("GB0409700380".into()),
             "credits" => copies[1].artists.push("Guest".into()),
             _ => copies[1].identifiers.isrc = None,
+        }
+        assert_eq!(
+            resolve(&r, copies).unwrap().status,
+            Status::Ambiguous,
+            "{conflict}"
+        );
+    }
+}
+
+#[test]
+fn alternate_masters_resolve_to_the_most_common_isrc() {
+    let (r, mut copies) = karma_copies();
+    copies[1].identifiers.isrc = Some("GB0409700380".into());
+    for candidates in [copies.clone(), copies.into_iter().rev().collect()] {
+        let out = resolve(&r, candidates).unwrap();
+        assert_eq!(out.status, Status::Matched);
+        assert!(out.warnings.iter().any(|w| w.starts_with("alternate_masters")));
+        let track = out.track.unwrap();
+        assert_eq!(track.identifiers.isrc.as_deref(), Some("GBAYE9701368"));
+        assert_eq!(track.id, "3SVAN3BRByDmHOhKyIDxfC");
+    }
+}
+
+#[test]
+fn alternate_masters_do_not_bridge_other_conflicts() {
+    for conflict in ["mbid", "duration", "credits", "missing_id"] {
+        let (r, mut copies) = karma_copies();
+        copies[1].identifiers.isrc = Some("GB0409700380".into());
+        match conflict {
+            "mbid" => {
+                copies[0].identifiers.musicbrainz_recording_id = Some("recording-a".into());
+                copies[1].identifiers.musicbrainz_recording_id = Some("recording-b".into());
+            }
+            "duration" => copies[1].duration_ms = Some(180000),
+            "credits" => copies[1].artists.push("Guest".into()),
+            _ => copies[2].identifiers.isrc = None,
         }
         assert_eq!(
             resolve(&r, copies).unwrap().status,
