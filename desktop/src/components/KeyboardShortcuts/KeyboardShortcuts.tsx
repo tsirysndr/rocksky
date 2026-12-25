@@ -5,28 +5,28 @@ import { DURATION, useSnackbar } from "baseui/snackbar";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useRef } from "react";
 import { createPlaylistModalOpenAtom } from "../../atoms/createPlaylist";
+import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
 import { libraryPlaylistModalOpenAtom } from "../../atoms/libraryPlaylist";
+import { nfcWriteTargetAtom } from "../../atoms/nfc";
+import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { playerControlsAtom } from "../../atoms/playerControls";
 import { profileAtom } from "../../atoms/profile";
+import { rightPaneHiddenAtom } from "../../atoms/rightPane";
 import {
   librarySearchOpenAtom,
   type SearchScope,
   searchModalOpenAtom,
   searchModalScopeAtom,
 } from "../../atoms/searchModal";
-import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
-import { nowPlayingAtom } from "../../atoms/nowpaying";
-import { rightPaneHiddenAtom } from "../../atoms/rightPane";
 import { shortcutsHelpOpenAtom } from "../../atoms/shortcuts";
-import { writableTargetAtom } from "../../atoms/writable";
-import { nfcWriteTargetAtom } from "../../atoms/nfc";
-import { payloadsForTarget } from "../WriteToNfcMenuItem";
 import {
   cycleThemeAtom,
   randomThemeAtom,
   themeAtom,
   toggleDarkAtom,
 } from "../../atoms/theme";
+import { writableTargetAtom } from "../../atoms/writable";
+import { payloadsForTarget } from "../WriteToNfcMenuItem";
 
 // ── Shortcut catalogue (also drives the help modal) ─────────────────────────
 
@@ -100,6 +100,8 @@ const GROUPS: Group[] = [
       { keys: ["n"], label: "Next track" },
       { keys: ["b"], label: "Previous track" },
       { keys: ["m"], label: "Mute / unmute" },
+      { keys: ["↑"], label: "Volume up 5%" },
+      { keys: ["↓"], label: "Volume down 5%" },
       { keys: ["←"], label: "Seek back 10s" },
       { keys: ["→"], label: "Seek forward 10s" },
     ],
@@ -456,6 +458,19 @@ function KeyboardShortcuts() {
           if (s.controls) {
             e.preventDefault();
             s.controls.seekBy(-10_000);
+          }
+          break;
+        case "ArrowUp":
+        case "ArrowDown":
+          if (s.controls) {
+            e.preventDefault();
+            const level = s.controls.volumeBy(
+              e.key === "ArrowUp" ? 0.05 : -0.05,
+            );
+            s.announce(
+              { message: `Volume: ${Math.round(level * 100)}%` },
+              DURATION.short,
+            );
           }
           break;
         default:

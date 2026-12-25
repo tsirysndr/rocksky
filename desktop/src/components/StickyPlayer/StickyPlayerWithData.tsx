@@ -1,11 +1,18 @@
 import styled from "@emotion/styled";
+import type { SongViewBasic } from "@rocksky/sdk";
+import {
+  RemoteController,
+  type RemoteNowPlaying as SdkRemoteNowPlaying,
+  type RemoteQueueItem as SdkRemoteQueueItem,
+} from "@rocksky/sdk/remote";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { invoke } from "@tauri-apps/api/core";
 import axios from "axios";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import _ from "lodash";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { nowPlayingAtom } from "../../atoms/nowpaying";
-import { playerAtom } from "../../atoms/player";
+import { ensureStreamToken } from "../../api/uploads";
 import {
   activeDeviceIdAtom,
   deviceCommandAtom,
@@ -13,27 +20,30 @@ import {
   type RemoteDevice,
   type RemoteNowPlaying,
 } from "../../atoms/devices";
-import { playerControlsAtom } from "../../atoms/playerControls";
-import { queueAtom, queueIndexAtom, queuePanelOpenAtom } from "../../atoms/queue";
-import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
-import { profileAtom } from "../../atoms/profile";
-import { shuffleAtom, repeatModeAtom, type RepeatMode } from "../../atoms/playback";
-import { API_URL } from "../../consts";
-import useLike from "../../hooks/useLike";
-import useSpotify from "../../hooks/useSpotify";
-import StickyPlayer from "./StrickyPlayer";
-import FullscreenPlayer from "../FullscreenPlayer/FullscreenPlayer";
-import { QueuePanel } from "../QueuePanel/QueuePanel";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { rocksky } from "../../lib/rocksky";
-import { invoke } from "@tauri-apps/api/core";
-import { isTauri } from "../../lib/tauri";
 import { feedGeneratorUriAtom } from "../../atoms/feed";
+import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
+import { nowPlayingAtom } from "../../atoms/nowpaying";
 import {
-  RemoteController,
-  type RemoteNowPlaying as SdkRemoteNowPlaying,
-  type RemoteQueueItem as SdkRemoteQueueItem,
-} from "@rocksky/sdk/remote";
+  type RepeatMode,
+  repeatModeAtom,
+  shuffleAtom,
+} from "../../atoms/playback";
+import { playerAtom } from "../../atoms/player";
+import { playerControlsAtom } from "../../atoms/playerControls";
+import { profileAtom } from "../../atoms/profile";
+import {
+  queueAtom,
+  queueIndexAtom,
+  queuePanelOpenAtom,
+} from "../../atoms/queue";
+import { API_URL } from "../../consts";
+import { useAudioSettingsPublisher } from "../../hooks/useAudioSettings";
+import useLike from "../../hooks/useLike";
+import { useRockboxEngine } from "../../hooks/useRockboxEngine";
+import useSpotify from "../../hooks/useSpotify";
+import { useUploadResume } from "../../hooks/useUploadResume";
+import { useUploadScrobble } from "../../hooks/useUploadScrobble";
+import { reconcileProgress } from "../../lib/audio/progress";
 import {
   ensureRockboxReady,
   getRockboxPlayer,
@@ -44,15 +54,13 @@ import {
   registerTracks,
   streamUrlFor,
 } from "../../lib/audio/rockbox-engine";
-import { ensureStreamToken } from "../../api/uploads";
-import { reconcileProgress } from "../../lib/audio/progress";
 import { onMediaControl, pushNowPlaying } from "../../lib/native-media";
 import { setSessionSource } from "../../lib/native-session";
-import { useRockboxEngine } from "../../hooks/useRockboxEngine";
-import { useAudioSettingsPublisher } from "../../hooks/useAudioSettings";
-import { useUploadResume } from "../../hooks/useUploadResume";
-import { useUploadScrobble } from "../../hooks/useUploadScrobble";
-import type { SongViewBasic } from "@rocksky/sdk";
+import { rocksky } from "../../lib/rocksky";
+import { isTauri } from "../../lib/tauri";
+import FullscreenPlayer from "../FullscreenPlayer/FullscreenPlayer";
+import { QueuePanel } from "../QueuePanel/QueuePanel";
+import StickyPlayer from "./StrickyPlayer";
 
 // ---------------------------------------------------------------------------
 // Styled components
@@ -90,8 +98,8 @@ const PlayerSelectorItem = styled.button<{ active: boolean }>`
   width: 100%;
   padding: 10px 16px;
   border: none;
-  background: ${({ active }) => active ? "color-mix(in srgb, var(--color-primary) 10%, transparent)" : "transparent"};
-  color: ${({ active }) => active ? "var(--color-primary)" : "var(--color-text)"};
+  background: ${({ active }) => (active ? "color-mix(in srgb, var(--color-primary) 10%, transparent)" : "transparent")};
+  color: ${({ active }) => (active ? "var(--color-primary)" : "var(--color-text)")};
   font-size: 0.875rem;
   font-family: RockfordSansMedium;
   cursor: pointer;
@@ -104,7 +112,7 @@ const PlayerDot = styled.span<{ active: boolean }>`
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: ${({ active }) => active ? "var(--color-primary)" : "var(--color-text-muted)"};
+  background: ${({ active }) => (active ? "var(--color-primary)" : "var(--color-text-muted)")};
 `;
 
 // Keeps a device label (name — long song title) to a single line with ellipsis.
@@ -131,12 +139,19 @@ const MAX_TICK_MS = 2000;
 // clock skew between the two machines, not transit.
 const MAX_FRAME_AGE_MS = 15000;
 
-function liveElapsed(track: { elapsedMs?: number; observedAtMs?: number; isPlaying?: boolean; durationMs?: number }): number {
+function liveElapsed(track: {
+  elapsedMs?: number;
+  observedAtMs?: number;
+  isPlaying?: boolean;
+  durationMs?: number;
+}): number {
   const elapsed = track.elapsedMs ?? 0;
   if (track.isPlaying === false || !track.observedAtMs) return elapsed;
   const age = Date.now() - track.observedAtMs;
   if (age <= 0 || age > MAX_FRAME_AGE_MS) return elapsed;
-  return track.durationMs ? Math.min(elapsed + age, track.durationMs) : elapsed + age;
+  return track.durationMs
+    ? Math.min(elapsed + age, track.durationMs)
+    : elapsed + age;
 }
 
 // Build the miniplayer's now-playing shape from a device's `track` payload.
@@ -160,7 +175,9 @@ function toRemoteNowPlaying(
     ? reconcileProgress(prev?.progress ?? incoming, incoming)
     : incoming;
   const isPlaying =
-    typeof track.isPlaying === "boolean" ? track.isPlaying : (prev?.isPlaying ?? true);
+    typeof track.isPlaying === "boolean"
+      ? track.isPlaying
+      : (prev?.isPlaying ?? true);
   const songUri = track.songUri ?? "";
   return {
     title,
@@ -231,7 +248,8 @@ function StickyPlayerWithData() {
     queryKey: ["lovedSha256s"],
     queryFn: async () => {
       const did = localStorage.getItem("did");
-      if (!did) return { byHash: new Map<string, string>(), uris: new Set<string>() };
+      if (!did)
+        return { byHash: new Map<string, string>(), uris: new Set<string>() };
       // Page through the whole loved list — a single capped request silently
       // truncates for anyone with a large library, and a missing entry reads
       // as "not loved".
@@ -319,7 +337,13 @@ function StickyPlayerWithData() {
         setPlayer(getRockboxPlayer().queue.length ? "rockbox" : null);
       }
     }
-  }, [selfRemote?.deviceId, selfRemote?.name, setDevices, setActiveDeviceId, setPlayer]);
+  }, [
+    selfRemote?.deviceId,
+    selfRemote?.name,
+    setDevices,
+    setActiveDeviceId,
+    setPlayer,
+  ]);
   /** Is this device us? Matches on the registered id, and (before the ack
    *  arrives) on our registered display name. */
   const isSelfDevice = (id?: string | null, name?: string | null) =>
@@ -347,7 +371,9 @@ function StickyPlayerWithData() {
   // its pushes; `null` means the device doesn't advertise the control and the
   // button is hidden rather than shown wrong.
   const [deviceShuffle, setDeviceShuffle] = useState<boolean | null>(null);
-  const [deviceRepeat, setDeviceRepeat] = useState<"off" | "all" | "one" | null>(null);
+  const [deviceRepeat, setDeviceRepeat] = useState<
+    "off" | "all" | "one" | null
+  >(null);
   const lastLocalShuffleAt = useRef(0);
   const lastLocalRepeatAt = useRef(0);
 
@@ -383,13 +409,13 @@ function StickyPlayerWithData() {
     // by onToggleShuffle — don't impose the local atom on it.
     if (playerRef.current === "device") return;
     publishShuffle(shuffle);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shuffle, player]);
 
   useEffect(() => {
     if (playerRef.current === "device") return;
     publishRepeat(repeatMode === "one" ? 1 : repeatMode === "all" ? 2 : 0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [repeatMode, player]);
 
   // Progress ticker for the sources that report rarely: Spotify (every 15s) and
@@ -415,11 +441,14 @@ function StickyPlayerWithData() {
           if (p === "spotify") setTimeout(fetchCurrentlyPlaying, 2000);
           return prev;
         }
-        return { ...prev, progress: Math.min(prev.progress + delta, prev.duration) };
+        return {
+          ...prev,
+          progress: Math.min(prev.progress + delta, prev.duration),
+        };
       });
     }, 100);
     return () => clearInterval(id);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── Spotify polling ───────────────────────────────────────────────────────
@@ -444,23 +473,33 @@ function StickyPlayerWithData() {
         albumArt: _.get(data, "item.album.images.0.url"),
         isPlaying: data.is_playing,
         sha256: data.sha256,
-        liked: likedRef.current[data.songUri] !== undefined ? likedRef.current[data.songUri] : data.liked,
+        liked:
+          likedRef.current[data.songUri] !== undefined
+            ? likedRef.current[data.songUri]
+            : data.liked,
       });
       setPlayer("spotify");
     } else {
-      if (playerRef.current === "spotify") { setNowPlaying(null); setPlayer(null); }
+      if (playerRef.current === "spotify") {
+        setNowPlaying(null);
+        setPlayer(null);
+      }
     }
     lastFetchedRef.current = Date.now();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [setNowPlaying]);
 
   useEffect(() => {
     if (player === "rockbox") return;
     if (nowPlayingInterval.current) clearInterval(nowPlayingInterval.current);
-    nowPlayingInterval.current = window.setInterval(() => { fetchCurrentlyPlaying(); }, 15000);
+    nowPlayingInterval.current = window.setInterval(() => {
+      fetchCurrentlyPlaying();
+    }, 15000);
     fetchCurrentlyPlaying();
-    return () => { if (nowPlayingInterval.current) clearInterval(nowPlayingInterval.current); };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      if (nowPlayingInterval.current) clearInterval(nowPlayingInterval.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ── Remote device over the /ws relay ──────────────────────────────────────
@@ -469,7 +508,11 @@ function StickyPlayerWithData() {
   // Transport command → the ACTIVE device only (targeted, so controlling one
   // player never disturbs the others). Seek carries its position in `args`.
   const sendDeviceCommand = useCallback((action: string, args?: unknown) => {
-    controllerRef.current?.command(action, activeDeviceIdRef.current ?? undefined, args);
+    controllerRef.current?.command(
+      action,
+      activeDeviceIdRef.current ?? undefined,
+      args,
+    );
   }, []);
 
   // Publish the device-command bridge so library context menus (Play / Play Next
@@ -487,19 +530,22 @@ function StickyPlayerWithData() {
   // `primary_changed` (keeps every client in sync). It does NOT steal focus from
   // Spotify / the local engine — it only mirrors into the miniplayer when the
   // device source is (or becomes) active.
-  const adoptDevice = useCallback((id: string, map?: Record<string, RemoteDevice>) => {
-    const dev = (map ?? devicesRef.current)[id];
-    // Adopting our own registration would hand local playback to a loopback
-    // "remote" device (and stop scrobbling) — never do it.
-    if (isSelfDevice(id, dev?.name)) return;
-    setActiveDeviceId(id);
-    if (!dev) return;
-    if (playerRef.current === null || playerRef.current === "device") {
-      if (dev.nowPlaying) setNowPlaying(dev.nowPlaying);
-      setPlayer("device");
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const adoptDevice = useCallback(
+    (id: string, map?: Record<string, RemoteDevice>) => {
+      const dev = (map ?? devicesRef.current)[id];
+      // Adopting our own registration would hand local playback to a loopback
+      // "remote" device (and stop scrobbling) — never do it.
+      if (isSelfDevice(id, dev?.name)) return;
+      setActiveDeviceId(id);
+      if (!dev) return;
+      if (playerRef.current === null || playerRef.current === "device") {
+        if (dev.nowPlaying) setNowPlaying(dev.nowPlaying);
+        setPlayer("device");
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [],
+  );
 
   // The user picked a device in the source selector → show/control it AND make it
   // the primary (scrobble source), synced to the server + the user's other UIs.
@@ -509,7 +555,7 @@ function StickyPlayerWithData() {
     if (dev?.nowPlaying) setNowPlaying(dev.nowPlaying);
     setPlayer("device");
     controllerRef.current?.setPrimary(id);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -544,12 +590,15 @@ function StickyPlayerWithData() {
                   devicesRef.current[d.deviceId]?.nowPlaying ?? null,
                 )
               : null,
-            queue: Array.isArray(d.queue) ? d.queue.map(toRemoteQueueTrack) : [],
+            queue: Array.isArray(d.queue)
+              ? d.queue.map(toRemoteQueueTrack)
+              : [],
             queueIndex: d.queueIndex ?? 0,
           };
         }
         setDevices(map);
-        if (primaryDevice && map[primaryDevice]) adoptDevice(primaryDevice, map);
+        if (primaryDevice && map[primaryDevice])
+          adoptDevice(primaryDevice, map);
       })
       // A player pushed a track → upsert its entry in the device map.
       .on("nowPlaying", ({ deviceId, deviceName, track }) => {
@@ -599,14 +648,27 @@ function StickyPlayerWithData() {
         setDevices((prev) => {
           const dev = prev[deviceId];
           if (!dev?.nowPlaying) return prev;
-          return { ...prev, [deviceId]: { ...dev, nowPlaying: { ...dev.nowPlaying, isPlaying: playing } } };
+          return {
+            ...prev,
+            [deviceId]: {
+              ...dev,
+              nowPlaying: { ...dev.nowPlaying, isPlaying: playing },
+            },
+          };
         });
-        if (activeDeviceIdRef.current === deviceId && playerRef.current === "device") {
-          setNowPlaying((prev) => prev ? { ...prev, isPlaying: playing } : prev);
+        if (
+          activeDeviceIdRef.current === deviceId &&
+          playerRef.current === "device"
+        ) {
+          setNowPlaying((prev) =>
+            prev ? { ...prev, isPlaying: playing } : prev,
+          );
         }
       })
       // A player pushed its queue → mirror it (kept per-device for the panel).
-      .on("commandError", ({ deviceName, message }) => window.alert(`${deviceName || "Player"}: ${message}`))
+      .on("commandError", ({ deviceName, message }) =>
+        window.alert(`${deviceName || "Player"}: ${message}`),
+      )
       .on("queue", ({ deviceId, deviceName, index, queue }) => {
         if (!deviceId || isSelfDevice(deviceId, deviceName)) return;
         const q = Array.isArray(queue) ? queue.map(toRemoteQueueTrack) : [];
@@ -633,7 +695,10 @@ function StickyPlayerWithData() {
         });
         if (activeDeviceIdRef.current === deviceId) {
           setActiveDeviceId(null);
-          if (playerRef.current === "device") { setNowPlaying(null); setPlayer(null); }
+          if (playerRef.current === "device") {
+            setNowPlaying(null);
+            setPlayer(null);
+          }
         }
       })
       // The primary device changed (this client, another client, or auto-adopt)
@@ -649,7 +714,7 @@ function StickyPlayerWithData() {
       controller.disconnect();
       controllerRef.current = null;
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Start playback at `idx` of the UI queue.
@@ -682,7 +747,11 @@ function StickyPlayerWithData() {
     if (seekMs > 1000) {
       const onceTrack = () => {
         p.off("track", onceTrack);
-        try { p.seek(seekMs); } catch { /* not seekable yet */ }
+        try {
+          p.seek(seekMs);
+        } catch {
+          /* not seekable yet */
+        }
       };
       p.on("track", onceTrack);
     }
@@ -693,7 +762,7 @@ function StickyPlayerWithData() {
   const onPlay = async () => {
     if (player === "device") {
       sendDeviceCommand("play");
-      setNowPlaying((prev) => prev ? { ...prev, isPlaying: true } : prev);
+      setNowPlaying((prev) => (prev ? { ...prev, isPlaying: true } : prev));
       return;
     }
     if (player === "rockbox") {
@@ -703,11 +772,11 @@ function StickyPlayerWithData() {
       // seek to the saved elapsed time once the track is decoded.
       if (p.queue.length === 0 && queue.length > 0) {
         await startAtIndex(queueIndex, nowPlaying?.progress ?? 0);
-        setNowPlaying((prev) => prev ? { ...prev, isPlaying: true } : prev);
+        setNowPlaying((prev) => (prev ? { ...prev, isPlaying: true } : prev));
         return;
       }
       p.play();
-      setNowPlaying((prev) => prev ? { ...prev, isPlaying: true } : prev);
+      setNowPlaying((prev) => (prev ? { ...prev, isPlaying: true } : prev));
       return;
     }
     play();
@@ -716,12 +785,12 @@ function StickyPlayerWithData() {
   const onPause = () => {
     if (player === "device") {
       sendDeviceCommand("pause");
-      setNowPlaying((prev) => prev ? { ...prev, isPlaying: false } : prev);
+      setNowPlaying((prev) => (prev ? { ...prev, isPlaying: false } : prev));
       return;
     }
     if (player === "rockbox") {
       getRockboxPlayer().pause();
-      setNowPlaying((prev) => prev ? { ...prev, isPlaying: false } : prev);
+      setNowPlaying((prev) => (prev ? { ...prev, isPlaying: false } : prev));
       return;
     }
     pause();
@@ -754,12 +823,12 @@ function StickyPlayerWithData() {
   const onSeek = (position: number) => {
     if (player === "device") {
       sendDeviceCommand("seek", { position });
-      setNowPlaying((prev) => prev ? { ...prev, progress: position } : prev);
+      setNowPlaying((prev) => (prev ? { ...prev, progress: position } : prev));
       return;
     }
     if (player === "rockbox") {
       getRockboxPlayer().seek(position);
-      setNowPlaying((prev) => prev ? { ...prev, progress: position } : prev);
+      setNowPlaying((prev) => (prev ? { ...prev, progress: position } : prev));
       return;
     }
     seek(position);
@@ -802,7 +871,9 @@ function StickyPlayerWithData() {
       sendDeviceCommand("repeat", { mode: next });
       return;
     }
-    setRepeatMode((r: RepeatMode) => (r === "off" ? "all" : r === "all" ? "one" : "off"));
+    setRepeatMode((r: RepeatMode) =>
+      r === "off" ? "all" : r === "all" ? "one" : "off",
+    );
   };
 
   const onToggleMute = () => {
@@ -810,7 +881,9 @@ function StickyPlayerWithData() {
     setMutedState(nextMuted);
     if (player === "device") {
       lastLocalVolumeAt.current = Date.now();
-      sendDeviceCommand("volume", { volume: nextMuted ? 0 : (deviceVolume ?? volume) });
+      sendDeviceCommand("volume", {
+        volume: nextMuted ? 0 : (deviceVolume ?? volume),
+      });
       return;
     }
     const p = getRockboxPlayer();
@@ -830,7 +903,10 @@ function StickyPlayerWithData() {
     onNext,
     onPrevious,
     onToggleMute,
+    onVolumeChange,
     onSeek,
+    volume: deviceVolume ?? volume,
+    muted,
   });
   transportRef.current = {
     onPlay,
@@ -838,7 +914,10 @@ function StickyPlayerWithData() {
     onNext,
     onPrevious,
     onToggleMute,
+    onVolumeChange,
     onSeek,
+    volume: deviceVolume ?? volume,
+    muted,
   };
   const hasNowPlaying = !!nowPlaying;
   useEffect(() => {
@@ -861,6 +940,16 @@ function StickyPlayerWithData() {
         const target = Math.min(Math.max(0, (np.progress ?? 0) + deltaMs), max);
         transportRef.current.onSeek(target);
       },
+      volumeBy: (delta) => {
+        const t = transportRef.current;
+        const next = Math.min(
+          1,
+          Math.max(0, Math.round((t.volume + delta) * 100) / 100),
+        );
+        if (t.muted && delta > 0) t.onToggleMute();
+        t.onVolumeChange(next);
+        return next;
+      },
     });
     return () => setPlayerControls(null);
   }, [hasNowPlaying, setPlayerControls]);
@@ -877,7 +966,9 @@ function StickyPlayerWithData() {
         (!!prev.songUri && lovedByHash.uris.has(prev.songUri)) ||
         (!!prev.sha256 && lovedByHash.byHash.has(prev.sha256));
       const uri =
-        prev.songUri || (prev.sha256 ? lovedByHash.byHash.get(prev.sha256) : "") || "";
+        prev.songUri ||
+        (prev.sha256 ? lovedByHash.byHash.get(prev.sha256) : "") ||
+        "";
       if (prev.liked === isLoved && prev.songUri === uri) return prev;
       return { ...prev, liked: isLoved, songUri: uri };
     });
@@ -902,7 +993,8 @@ function StickyPlayerWithData() {
       .then((song) => {
         if (cancelled || !song) return;
         setNowPlaying((prev) => {
-          if (!prev || (prev.sha256 || `${prev.title}::${prev.artist}`) !== key) return prev;
+          if (!prev || (prev.sha256 || `${prev.title}::${prev.artist}`) !== key)
+            return prev;
           return {
             ...prev,
             songUri: prev.songUri || song.uri || "",
@@ -950,7 +1042,9 @@ function StickyPlayerWithData() {
     setNowPlaying((prev) =>
       prev ? { ...prev, liked: true, songUri: prev.songUri || resolved } : prev,
     );
-    await queryClient.invalidateQueries({ queryKey: ["infiniteFeed", feedUri] });
+    await queryClient.invalidateQueries({
+      queryKey: ["infiniteFeed", feedUri],
+    });
     await queryClient.invalidateQueries({ queryKey: ["lovedSha256s"] });
   };
 
@@ -960,7 +1054,9 @@ function StickyPlayerWithData() {
     setLiked({ ...liked, [resolved]: false });
     unlike(resolved);
     setNowPlaying((prev) =>
-      prev ? { ...prev, liked: false, songUri: prev.songUri || resolved } : prev,
+      prev
+        ? { ...prev, liked: false, songUri: prev.songUri || resolved }
+        : prev,
     );
     await queryClient.invalidateQueries({ queryKey: ["lovedSha256s"] });
   };
@@ -1115,7 +1211,8 @@ function StickyPlayerWithData() {
 
   const isRockbox = player === "rockbox";
   // Show the queue button for the local engine OR a remote device with a queue.
-  const showQueue = isRockbox || (player === "device" && !!activeDevice?.queue.length);
+  const showQueue =
+    isRockbox || (player === "device" && !!activeDevice?.queue.length);
   // The "…" track menu belongs to the players this app drives. Spotify is
   // controlled by Spotify — its queue is not ours to reorder, and the library
   // ids the menu's entries need do not exist for it.
@@ -1182,15 +1279,20 @@ function StickyPlayerWithData() {
             queue={activeDevice.queue}
             queueIndex={activeDevice.queueIndex}
             onClose={() => setQueuePanelOpen(false)}
-            onPlayIndex={(idx) => sendDeviceCommand("queue_jump", { index: idx })}
-            onRemove={(idx) => sendDeviceCommand("queue_remove", { index: idx })}
+            onPlayIndex={(idx) =>
+              sendDeviceCommand("queue_jump", { index: idx })
+            }
+            onRemove={(idx) =>
+              sendDeviceCommand("queue_remove", { index: idx })
+            }
             onReorder={(_newQueue, from, to) => {
               // Optimistic reorder of the mirrored queue; the device applies
               // the move and its next `queue` push confirms the same order.
               const id = activeDevice.deviceId;
               setDevices((prev) => {
                 const dev = prev[id];
-                if (!dev || from >= dev.queue.length || to >= dev.queue.length) return prev;
+                if (!dev || from >= dev.queue.length || to >= dev.queue.length)
+                  return prev;
                 const q = dev.queue.slice();
                 const [item] = q.splice(from, 1);
                 q.splice(to, 0, item);
@@ -1220,9 +1322,15 @@ function StickyPlayerWithData() {
           onPlaylist={() => setQueuePanelOpen((o) => !o)}
           onClose={() => setFullscreenOpen(false)}
           isUploadPlayer={isRockbox}
-          showVolume={isRockbox || (player === "device" && deviceVolume !== null)}
-          showShuffle={isRockbox || (player === "device" && deviceShuffle !== null)}
-          showRepeat={isRockbox || (player === "device" && deviceRepeat !== null)}
+          showVolume={
+            isRockbox || (player === "device" && deviceVolume !== null)
+          }
+          showShuffle={
+            isRockbox || (player === "device" && deviceShuffle !== null)
+          }
+          showRepeat={
+            isRockbox || (player === "device" && deviceRepeat !== null)
+          }
           showTrackMenu={showTrackMenu}
           trackQueued={trackQueued}
           volume={player === "device" ? (deviceVolume ?? volume) : volume}
@@ -1230,73 +1338,85 @@ function StickyPlayerWithData() {
           onVolumeChange={onVolumeChange}
           onToggleMute={onToggleMute}
           shuffle={player === "device" ? (deviceShuffle ?? false) : shuffle}
-          repeatMode={player === "device" ? (deviceRepeat ?? "off") : repeatMode}
+          repeatMode={
+            player === "device" ? (deviceRepeat ?? "off") : repeatMode
+          }
           onShuffle={onToggleShuffle}
           onRepeat={onCycleRepeat}
         />
       )}
 
-      {playerSelectorOpen && (() => {
-        const anchor = fullscreenOpen
-          ? fullscreenSpeakerRef.current
-          : speakerRef.current;
-        const rect = anchor?.getBoundingClientRect();
-        const left = rect ? rect.left + rect.width / 2 : 100;
-        const bottom = rect ? window.innerHeight - rect.top + 8 : 140;
-        return createPortal(
-          <>
-            <PlayerSelectorOverlay onClick={() => setPlayerSelectorOpen(false)} />
-            <PlayerSelectorPopup style={{ left, bottom }}>
-              {profile?.spotifyConnected && (
-                <PlayerSelectorItem
-                  active={player === "spotify"}
-                  onClick={() => { setPlayer("spotify"); fetchCurrentlyPlaying(); setPlayerSelectorOpen(false); }}
-                >
-                  <PlayerDot active={player === "spotify"} />
-                  Spotify
-                </PlayerSelectorItem>
-              )}
-              <PlayerSelectorItem
-                active={isRockbox}
-                onClick={() => {
-                  setPlayer("rockbox");
-                  setPlayerSelectorOpen(false);
-                }}
-              >
-                <PlayerDot active={isRockbox} />
-                This Device
-              </PlayerSelectorItem>
-              {/* One entry per connected player device. Several can be playing
-                  at once — selecting one shows/controls it and makes it the
-                  primary (scrobble source), synced across the user's clients. */}
-              {Object.values(devices).map((dev) => {
-                const isActive = player === "device" && activeDeviceId === dev.deviceId;
-                return (
+      {playerSelectorOpen &&
+        (() => {
+          const anchor = fullscreenOpen
+            ? fullscreenSpeakerRef.current
+            : speakerRef.current;
+          const rect = anchor?.getBoundingClientRect();
+          const left = rect ? rect.left + rect.width / 2 : 100;
+          const bottom = rect ? window.innerHeight - rect.top + 8 : 140;
+          return createPortal(
+            <>
+              <PlayerSelectorOverlay
+                onClick={() => setPlayerSelectorOpen(false)}
+              />
+              <PlayerSelectorPopup style={{ left, bottom }}>
+                {profile?.spotifyConnected && (
                   <PlayerSelectorItem
-                    key={dev.deviceId}
-                    active={isActive}
+                    active={player === "spotify"}
                     onClick={() => {
-                      // Devices play independently — switching which one the
-                      // miniplayer shows/controls must not pause local playback.
-                      selectDevice(dev.deviceId);
+                      setPlayer("spotify");
+                      fetchCurrentlyPlaying();
                       setPlayerSelectorOpen(false);
                     }}
                   >
-                    <PlayerDot active={isActive} />
-                    <PlayerSelectorLabel>
-                      {dev.name}
-                      {dev.nowPlaying?.title ? ` — ${dev.nowPlaying.title}` : ""}
-                    </PlayerSelectorLabel>
+                    <PlayerDot active={player === "spotify"} />
+                    Spotify
                   </PlayerSelectorItem>
-                );
-              })}
-            </PlayerSelectorPopup>
-          </>,
-          // Portal into #root (which carries the `.dark` class) — NOT document.body,
-          // which is outside #root and never gets the themed CSS variables.
-          document.getElementById("root") ?? document.body,
-        );
-      })()}
+                )}
+                <PlayerSelectorItem
+                  active={isRockbox}
+                  onClick={() => {
+                    setPlayer("rockbox");
+                    setPlayerSelectorOpen(false);
+                  }}
+                >
+                  <PlayerDot active={isRockbox} />
+                  This Device
+                </PlayerSelectorItem>
+                {/* One entry per connected player device. Several can be playing
+                  at once — selecting one shows/controls it and makes it the
+                  primary (scrobble source), synced across the user's clients. */}
+                {Object.values(devices).map((dev) => {
+                  const isActive =
+                    player === "device" && activeDeviceId === dev.deviceId;
+                  return (
+                    <PlayerSelectorItem
+                      key={dev.deviceId}
+                      active={isActive}
+                      onClick={() => {
+                        // Devices play independently — switching which one the
+                        // miniplayer shows/controls must not pause local playback.
+                        selectDevice(dev.deviceId);
+                        setPlayerSelectorOpen(false);
+                      }}
+                    >
+                      <PlayerDot active={isActive} />
+                      <PlayerSelectorLabel>
+                        {dev.name}
+                        {dev.nowPlaying?.title
+                          ? ` — ${dev.nowPlaying.title}`
+                          : ""}
+                      </PlayerSelectorLabel>
+                    </PlayerSelectorItem>
+                  );
+                })}
+              </PlayerSelectorPopup>
+            </>,
+            // Portal into #root (which carries the `.dark` class) — NOT document.body,
+            // which is outside #root and never gets the themed CSS variables.
+            document.getElementById("root") ?? document.body,
+          );
+        })()}
 
       <StickyPlayer
         nowPlaying={nowPlaying}
@@ -1316,9 +1436,11 @@ function StickyPlayerWithData() {
         fullscreenOpen={fullscreenOpen}
         onOpenFullscreen={() => setFullscreenOpen(true)}
         isUploadPlayer={isRockbox}
-          showVolume={isRockbox || (player === "device" && deviceVolume !== null)}
-          showShuffle={isRockbox || (player === "device" && deviceShuffle !== null)}
-          showRepeat={isRockbox || (player === "device" && deviceRepeat !== null)}
+        showVolume={isRockbox || (player === "device" && deviceVolume !== null)}
+        showShuffle={
+          isRockbox || (player === "device" && deviceShuffle !== null)
+        }
+        showRepeat={isRockbox || (player === "device" && deviceRepeat !== null)}
         showTrackMenu={showTrackMenu}
         trackQueued={trackQueued}
         shuffle={player === "device" ? (deviceShuffle ?? false) : shuffle}

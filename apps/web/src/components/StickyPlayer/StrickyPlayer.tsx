@@ -1,5 +1,4 @@
 import styled from "@emotion/styled";
-import { Link as DefaultLink, useNavigate } from "@tanstack/react-router";
 import {
   IconAdjustmentsHorizontal,
   IconArrowsShuffle,
@@ -12,13 +11,12 @@ import {
   IconVolume2,
   IconVolumeOff,
 } from "@tabler/icons-react";
-import type { RepeatMode } from "../../atoms/playback";
-import type { QueueTrack } from "../../atoms/queue";
+import { Link as DefaultLink, useNavigate } from "@tanstack/react-router";
 import { ProgressBar } from "baseui/progress-bar";
 import { LabelSmall } from "baseui/typography";
-import { useRef, useState, type RefObject } from "react";
-import { NowPlayingMenu } from "../NowPlayingMenu";
-import ScrollingText from "../ScrollingText/ScrollingText";
+import { type RefObject, useRef, useState } from "react";
+import type { RepeatMode } from "../../atoms/playback";
+import type { QueueTrack } from "../../atoms/queue";
 import { useTimeFormat } from "../../hooks/useFormat";
 import Heart from "../Icons/Heart";
 import HeartOutline from "../Icons/HeartOutline";
@@ -28,7 +26,8 @@ import Play from "../Icons/Play";
 import Playlist from "../Icons/Playlist";
 import Previous from "../Icons/Previous";
 import Speaker from "../Icons/Speaker";
-import VolumeKnob from "./VolumeKnob";
+import { NowPlayingMenu } from "../NowPlayingMenu";
+import ScrollingText from "../ScrollingText/ScrollingText";
 import {
   Button,
   Controls,
@@ -42,6 +41,7 @@ import {
   RightActions,
   styles,
 } from "./styles";
+import VolumeKnob from "./VolumeKnob";
 
 const Container = styled.div<{ embedded?: boolean }>`
   ${({ embedded }) =>

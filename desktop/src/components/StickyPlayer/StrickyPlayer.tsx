@@ -1,13 +1,22 @@
 import styled from "@emotion/styled";
+import {
+  IconAdjustmentsHorizontal,
+  IconArrowsShuffle,
+  IconDisc,
+  IconDots,
+  IconMaximize,
+  IconMusic,
+  IconRepeat,
+  IconRepeatOnce,
+  IconVolume2,
+  IconVolumeOff,
+} from "@tabler/icons-react";
 import { Link as DefaultLink, useNavigate } from "@tanstack/react-router";
-import { IconAdjustmentsHorizontal, IconArrowsShuffle, IconDisc, IconDots, IconMaximize, IconMusic, IconRepeat, IconRepeatOnce, IconVolume2, IconVolumeOff } from "@tabler/icons-react";
-import type { RepeatMode } from "../../atoms/playback";
-import type { QueueTrack } from "../../atoms/queue";
 import { ProgressBar } from "baseui/progress-bar";
 import { LabelSmall } from "baseui/typography";
-import { useRef, useState, type RefObject } from "react";
-import { NowPlayingMenu } from "../NowPlayingMenu";
-import ScrollingText from "../ScrollingText/ScrollingText";
+import { type RefObject, useRef, useState } from "react";
+import type { RepeatMode } from "../../atoms/playback";
+import type { QueueTrack } from "../../atoms/queue";
 import { useTimeFormat } from "../../hooks/useFormat";
 import Heart from "../Icons/Heart";
 import HeartOutline from "../Icons/HeartOutline";
@@ -17,7 +26,8 @@ import Play from "../Icons/Play";
 import Playlist from "../Icons/Playlist";
 import Previous from "../Icons/Previous";
 import Speaker from "../Icons/Speaker";
-import VolumeKnob from "./VolumeKnob";
+import { NowPlayingMenu } from "../NowPlayingMenu";
+import ScrollingText from "../ScrollingText/ScrollingText";
 import {
   Button,
   Controls,
@@ -31,11 +41,15 @@ import {
   RightActions,
   styles,
 } from "./styles";
+import VolumeKnob from "./VolumeKnob";
 
 const Container = styled.div<{ embedded?: boolean }>`
-  ${({ embedded }) => embedded ? `
+  ${({ embedded }) =>
+    embedded
+      ? `
     width: 100%;
-  ` : `
+  `
+      : `
     position: fixed;
     bottom: 0;
     left: 0;
@@ -49,14 +63,16 @@ const Container = styled.div<{ embedded?: boolean }>`
 `;
 
 const MiniPlayerWrapper = styled.div<{ embedded?: boolean }>`
-  padding: ${({ embedded }) => embedded ? "0 0 24px 0" : "24px"};
-  width: ${({ embedded }) => embedded ? "100%" : "auto"};
-  display: ${({ embedded }) => embedded ? "flex" : "block"};
-  justify-content: ${({ embedded }) => embedded ? "center" : "initial"};
+  padding: ${({ embedded }) => (embedded ? "0 0 24px 0" : "24px")};
+  width: ${({ embedded }) => (embedded ? "100%" : "auto")};
+  display: ${({ embedded }) => (embedded ? "flex" : "block")};
+  justify-content: ${({ embedded }) => (embedded ? "center" : "initial")};
 `;
 
 const MiniPlayer = styled.div<{ embedded?: boolean }>`
-  ${({ embedded }) => embedded ? `
+  ${({ embedded }) =>
+    embedded
+      ? `
     /* Frosted glass over the fullscreen backdrop: mostly transparent so the
        blurred album art clearly shows through. The fullscreen player is
        ALWAYS dark, so pin a dark glass tint — never the theme background
@@ -71,7 +87,8 @@ const MiniPlayer = styled.div<{ embedded?: boolean }>`
     @media (max-width: 1120px) {
       width: 100vw;
     }
-  ` : `
+  `
+      : `
     /* Frosted-glass panel: a translucent tint of the theme background with a
        blur of the content behind it (works in both light and dark). */
     background: color-mix(in srgb, var(--color-background) 80%, transparent);
@@ -341,157 +358,212 @@ function StickyPlayer(props: StickyPlayerProps) {
   }
 
   return (
-    <Container embedded={embedded} data-floating-player={!embedded || undefined}>
+    <Container
+      embedded={embedded}
+      data-floating-player={!embedded || undefined}
+    >
       <MiniPlayerWrapper embedded={embedded}>
         <MiniPlayer embedded={embedded}>
           <LeftSection>
-          {!fullscreenOpen && (
-            <CoverWrapper onClick={onOpenFullscreen}>
-              {(() => {
-                const albumPath = atUriToPath(nowPlaying?.albumUri);
-                const fallback = nowPlaying?.albumArt
-                  ? <Cover src={nowPlaying.albumArt} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-                  : <div className="w-[64px] h-[64px] rounded-[5px] bg-[var(--color-menu-hover)] flex items-center justify-center text-[var(--color-text-muted)]"><IconMusic size={20} /></div>;
-                return albumPath ? (
-                  <Link to={albumPath} onClick={(e) => e.stopPropagation()}>
-                    {nowPlaying?.albumArt
-                      ? <Cover src={nowPlaying.albumArt} key={nowPlaying.albumUri} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = "none"; }} />
-                      : <div className="w-[64px] h-[64px] rounded-[5px] bg-[var(--color-menu-hover)] flex items-center justify-center text-[var(--color-text-muted)]"><IconMusic size={20} /></div>}
-                  </Link>
-                ) : fallback;
-              })()}
-              <FullscreenOverlay className="fullscreen-icon">
-                <IconMaximize size={20} color="#fff" />
-              </FullscreenOverlay>
-            </CoverWrapper>
-          )}
-          <div className="flex-1 min-w-0 overflow-hidden">
-            {/* Title row: marquee + heart, so the like button sits exactly on
-                the title line instead of floating mid-bar. */}
-            <div className="flex flex-row items-center">
-              <div className="flex-1 min-w-0 overflow-hidden">
-                <ScrollingText key={`title-${nowPlaying?.songUri}`}>
-                  {(() => {
-                    const songPath = atUriToPath(nowPlaying?.songUri);
-                    return songPath ? (
-                      <Link
-                        to={songPath}
-                        style={{ fontWeight: 600 }}
-                        onClick={exitFullscreenOnNavigate}
-                      >
-                        {nowPlaying?.title}
-                      </Link>
-                    ) : (
-                      <span style={{ fontWeight: 600 }}>{nowPlaying?.title}</span>
-                    );
-                  })()}
-                </ScrollingText>
-              </div>
-              <div className="ml-[8px] flex-shrink-0 flex items-center">
-                {hasTrack && (
-                  <LikeButton
-                    onClick={() => {
-                      if (nowPlaying?.liked) {
-                        onDislike(nowPlaying!.songUri);
-                        return;
-                      }
-                      onLike(nowPlaying!.songUri);
-                    }}
-                  >
-                    {nowPlaying?.liked && <Heart color="var(--color-primary)" />}
-                    {!nowPlaying?.liked && <HeartOutline color={"var(--color-text)"} />}
-                  </LikeButton>
-                )}
-                {showTrackMenu && hasTrack && nowPlaying && (
-                  <LikeButton
-                    aria-label="Track options"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMenuAnchor(menuAnchor ? null : e.currentTarget);
-                    }}
-                  >
-                    <IconDots
-                      size={18}
-                      color={"var(--color-text)"}
-                    />
-                  </LikeButton>
-                )}
-                {menuAnchor && hasTrack && nowPlaying && (
-                  <NowPlayingMenu
-                    track={nowPlaying}
-                    queued={trackQueued}
-                    anchorEl={menuAnchor}
-                    onClose={() => setMenuAnchor(null)}
-                  />
-                )}
-              </div>
-            </div>
-            <ScrollingText key={`artist-${nowPlaying?.artistUri}`}>
-              {(() => {
-                const artistPath = atUriToPath(nowPlaying?.artistUri);
-                return artistPath ? (
-                  <Link
-                    to={artistPath}
-                    style={{
-                      fontFamily: "RockfordSansLight",
-                      fontWeight: 600,
-                    }}
-                    className={embedded ? "!text-[var(--color-text-muted)]" : "!text-[var(--color-text-muted)]"}
-                    onClick={exitFullscreenOnNavigate}
-                  >
-                    {nowPlaying?.artist}
-                  </Link>
-                ) : (
-                  <span
-                    style={{
-                      fontFamily: "RockfordSansLight",
-                      fontWeight: 600,
-                    }}
-                    className={embedded ? "text-[var(--color-text-muted)]" : "text-[var(--color-text-muted)]"}
-                  >
-                    {nowPlaying?.artist}
-                  </span>
-                );
-              })()}
-            </ScrollingText>
-            {nowPlaying?.album && (
-              <ScrollingText key={`album-${nowPlaying?.albumUri || nowPlaying?.album}`}>
+            {!fullscreenOpen && (
+              <CoverWrapper onClick={onOpenFullscreen}>
                 {(() => {
                   const albumPath = atUriToPath(nowPlaying?.albumUri);
-                  const linkClass = embedded
-                    ? "!text-[var(--color-text-muted)]"
-                    : "!text-[var(--color-text-muted)]";
-                  const mutedClass = embedded
-                    ? "text-[var(--color-text-muted)]"
-                    : "text-[var(--color-text-muted)]";
-                  const inner = (
-                    <span
-                      className="inline-flex items-center gap-[4px] text-[12px]"
-                      style={{ fontFamily: "RockfordSansLight", fontWeight: 600 }}
-                    >
-                      <IconDisc size={13} className="shrink-0" />
-                      {nowPlaying?.album}
-                    </span>
+                  const fallback = nowPlaying?.albumArt ? (
+                    <Cover
+                      src={nowPlaying.albumArt}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).style.display =
+                          "none";
+                      }}
+                    />
+                  ) : (
+                    <div className="w-[64px] h-[64px] rounded-[5px] bg-[var(--color-menu-hover)] flex items-center justify-center text-[var(--color-text-muted)]">
+                      <IconMusic size={20} />
+                    </div>
                   );
                   return albumPath ? (
-                    <Link
-                      to={albumPath}
-                      className={linkClass}
-                      onClick={exitFullscreenOnNavigate}
-                    >
-                      {inner}
+                    <Link to={albumPath} onClick={(e) => e.stopPropagation()}>
+                      {nowPlaying?.albumArt ? (
+                        <Cover
+                          src={nowPlaying.albumArt}
+                          key={nowPlaying.albumUri}
+                          onError={(e) => {
+                            (
+                              e.currentTarget as HTMLImageElement
+                            ).style.display = "none";
+                          }}
+                        />
+                      ) : (
+                        <div className="w-[64px] h-[64px] rounded-[5px] bg-[var(--color-menu-hover)] flex items-center justify-center text-[var(--color-text-muted)]">
+                          <IconMusic size={20} />
+                        </div>
+                      )}
                     </Link>
                   ) : (
-                    <span className={mutedClass}>{inner}</span>
+                    fallback
+                  );
+                })()}
+                <FullscreenOverlay className="fullscreen-icon">
+                  <IconMaximize size={20} color="#fff" />
+                </FullscreenOverlay>
+              </CoverWrapper>
+            )}
+            <div className="flex-1 min-w-0 overflow-hidden">
+              {/* Title row: marquee + heart, so the like button sits exactly on
+                the title line instead of floating mid-bar. */}
+              <div className="flex flex-row items-center">
+                <div className="flex-1 min-w-0 overflow-hidden">
+                  <ScrollingText key={`title-${nowPlaying?.songUri}`}>
+                    {(() => {
+                      const songPath = atUriToPath(nowPlaying?.songUri);
+                      return songPath ? (
+                        <Link
+                          to={songPath}
+                          style={{ fontWeight: 600 }}
+                          onClick={exitFullscreenOnNavigate}
+                        >
+                          {nowPlaying?.title}
+                        </Link>
+                      ) : (
+                        <span style={{ fontWeight: 600 }}>
+                          {nowPlaying?.title}
+                        </span>
+                      );
+                    })()}
+                  </ScrollingText>
+                </div>
+                <div className="ml-[8px] flex-shrink-0 flex items-center">
+                  {hasTrack && (
+                    <LikeButton
+                      onClick={() => {
+                        if (nowPlaying?.liked) {
+                          onDislike(nowPlaying!.songUri);
+                          return;
+                        }
+                        onLike(nowPlaying!.songUri);
+                      }}
+                    >
+                      {nowPlaying?.liked && (
+                        <Heart color="var(--color-primary)" />
+                      )}
+                      {!nowPlaying?.liked && (
+                        <HeartOutline color={"var(--color-text)"} />
+                      )}
+                    </LikeButton>
+                  )}
+                  {showTrackMenu && hasTrack && nowPlaying && (
+                    <LikeButton
+                      aria-label="Track options"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setMenuAnchor(menuAnchor ? null : e.currentTarget);
+                      }}
+                    >
+                      <IconDots size={18} color={"var(--color-text)"} />
+                    </LikeButton>
+                  )}
+                  {menuAnchor && hasTrack && nowPlaying && (
+                    <NowPlayingMenu
+                      track={nowPlaying}
+                      queued={trackQueued}
+                      anchorEl={menuAnchor}
+                      onClose={() => setMenuAnchor(null)}
+                    />
+                  )}
+                </div>
+              </div>
+              <ScrollingText key={`artist-${nowPlaying?.artistUri}`}>
+                {(() => {
+                  const artistPath = atUriToPath(nowPlaying?.artistUri);
+                  return artistPath ? (
+                    <Link
+                      to={artistPath}
+                      style={{
+                        fontFamily: "RockfordSansLight",
+                        fontWeight: 600,
+                      }}
+                      className={
+                        embedded
+                          ? "!text-[var(--color-text-muted)]"
+                          : "!text-[var(--color-text-muted)]"
+                      }
+                      onClick={exitFullscreenOnNavigate}
+                    >
+                      {nowPlaying?.artist}
+                    </Link>
+                  ) : (
+                    <span
+                      style={{
+                        fontFamily: "RockfordSansLight",
+                        fontWeight: 600,
+                      }}
+                      className={
+                        embedded
+                          ? "text-[var(--color-text-muted)]"
+                          : "text-[var(--color-text-muted)]"
+                      }
+                    >
+                      {nowPlaying?.artist}
+                    </span>
                   );
                 })()}
               </ScrollingText>
-            )}
-          </div>
+              {nowPlaying?.album && (
+                <ScrollingText
+                  key={`album-${nowPlaying?.albumUri || nowPlaying?.album}`}
+                >
+                  {(() => {
+                    const albumPath = atUriToPath(nowPlaying?.albumUri);
+                    const linkClass = embedded
+                      ? "!text-[var(--color-text-muted)]"
+                      : "!text-[var(--color-text-muted)]";
+                    const mutedClass = embedded
+                      ? "text-[var(--color-text-muted)]"
+                      : "text-[var(--color-text-muted)]";
+                    const inner = (
+                      <span
+                        className="inline-flex items-center gap-[4px] text-[12px]"
+                        style={{
+                          fontFamily: "RockfordSansLight",
+                          fontWeight: 600,
+                        }}
+                      >
+                        <IconDisc size={13} className="shrink-0" />
+                        {nowPlaying?.album}
+                      </span>
+                    );
+                    return albumPath ? (
+                      <Link
+                        to={albumPath}
+                        className={linkClass}
+                        onClick={exitFullscreenOnNavigate}
+                      >
+                        {inner}
+                      </Link>
+                    ) : (
+                      <span className={mutedClass}>{inner}</span>
+                    );
+                  })()}
+                </ScrollingText>
+              )}
+            </div>
           </LeftSection>
           <div className="ml-[16px]">
             <div className="h-[45px] min-w-[43px]"></div>
-            <LabelSmall style={{ color: embedded ? "color-mix(in srgb, var(--color-text) 80%, transparent)" : undefined, fontFamily: "var(--font-mono)" }} className={embedded ? "min-w-[43px]" : "!text-[var(--color-text)] min-w-[43px]"}>
+            <LabelSmall
+              style={{
+                color: embedded
+                  ? "color-mix(in srgb, var(--color-text) 80%, transparent)"
+                  : undefined,
+                fontFamily: "var(--font-mono)",
+              }}
+              className={
+                embedded
+                  ? "min-w-[43px]"
+                  : "!text-[var(--color-text)] min-w-[43px]"
+              }
+            >
               {formatTime(nowPlaying?.progress || 0)}
             </LabelSmall>
           </div>
@@ -500,38 +572,99 @@ function StickyPlayer(props: StickyPlayerProps) {
               {(showShuffle ?? isUploadPlayer) && (
                 <button
                   onClick={onShuffle}
-                  style={{ background: "transparent", border: "none", cursor: "pointer", width: 36, display: "flex", alignItems: "center", justifyContent: "center" }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    cursor: "pointer",
+                    width: 36,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
                 >
-                  <IconArrowsShuffle size={16} color={shuffle ? "var(--color-primary)" : (embedded ? "color-mix(in srgb, var(--color-text) 50%, transparent)" : "var(--color-text-muted)")} />
+                  <IconArrowsShuffle
+                    size={16}
+                    color={
+                      shuffle
+                        ? "var(--color-primary)"
+                        : embedded
+                          ? "color-mix(in srgb, var(--color-text) 50%, transparent)"
+                          : "var(--color-text-muted)"
+                    }
+                  />
                 </button>
               )}
-              <PreviousButton onClick={onPrevious} style={{ backgroundColor: "transparent" }}>
+              <PreviousButton
+                onClick={onPrevious}
+                style={{ backgroundColor: "transparent" }}
+              >
                 <Previous color={"var(--color-text)"} />
               </PreviousButton>
               {!isPlaying && (
-                <PlayButton onClick={onPlay} style={embedded ? { backgroundColor: "color-mix(in srgb, var(--color-text) 15%, transparent)" } : undefined}>
+                <PlayButton
+                  onClick={onPlay}
+                  style={
+                    embedded
+                      ? {
+                          backgroundColor:
+                            "color-mix(in srgb, var(--color-text) 15%, transparent)",
+                        }
+                      : undefined
+                  }
+                >
                   <div className="mt-[5px] mr-[3px]">
                     <Play color={"var(--color-text)"} small />
                   </div>
                 </PlayButton>
               )}
               {isPlaying && (
-                <PlayButton onClick={onPause} style={embedded ? { backgroundColor: "color-mix(in srgb, var(--color-text) 15%, transparent)" } : undefined}>
+                <PlayButton
+                  onClick={onPause}
+                  style={
+                    embedded
+                      ? {
+                          backgroundColor:
+                            "color-mix(in srgb, var(--color-text) 15%, transparent)",
+                        }
+                      : undefined
+                  }
+                >
                   <Pause color={"var(--color-text)"} small />
                 </PlayButton>
               )}
-              <NextButton onClick={onNext} style={{ backgroundColor: "transparent" }}>
+              <NextButton
+                onClick={onNext}
+                style={{ backgroundColor: "transparent" }}
+              >
                 <Next color={"var(--color-text)"} />
               </NextButton>
               {(showRepeat ?? isUploadPlayer) && (
                 <button
                   onClick={onRepeat}
-                  style={{ background: "transparent", border: "none", cursor: "pointer", width: 36, display: "flex", alignItems: "center", justifyContent: "center" }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    cursor: "pointer",
+                    width: 36,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
                 >
-                  {repeatMode === "one"
-                    ? <IconRepeatOnce size={16} color="var(--color-primary)" />
-                    : <IconRepeat size={16} color={repeatMode === "all" ? "var(--color-primary)" : (embedded ? "color-mix(in srgb, var(--color-text) 50%, transparent)" : "var(--color-text-muted)")} />
-                  }
+                  {repeatMode === "one" ? (
+                    <IconRepeatOnce size={16} color="var(--color-primary)" />
+                  ) : (
+                    <IconRepeat
+                      size={16}
+                      color={
+                        repeatMode === "all"
+                          ? "var(--color-primary)"
+                          : embedded
+                            ? "color-mix(in srgb, var(--color-text) 50%, transparent)"
+                            : "var(--color-text-muted)"
+                      }
+                    />
+                  )}
                 </button>
               )}
             </Controls>
@@ -550,7 +683,15 @@ function StickyPlayer(props: StickyPlayerProps) {
           </MainWrapper>
           <div className="mr-[16px]">
             <div className="h-[45px]"></div>
-            <LabelSmall style={{ color: embedded ? "color-mix(in srgb, var(--color-text) 80%, transparent)" : undefined, fontFamily: "var(--font-mono)" }} className="!text-[var(--color-text)]">
+            <LabelSmall
+              style={{
+                color: embedded
+                  ? "color-mix(in srgb, var(--color-text) 80%, transparent)"
+                  : undefined,
+                fontFamily: "var(--font-mono)",
+              }}
+              className="!text-[var(--color-text)]"
+            >
               {formatTime(nowPlaying?.duration || 0)}
             </LabelSmall>
           </div>
@@ -561,15 +702,24 @@ function StickyPlayer(props: StickyPlayerProps) {
               if (!codecLabel && !rateLabel) return null;
               return (
                 <Badges>
-                  {codecLabel && <NeonBadge neon="var(--color-blue)">{codecLabel}</NeonBadge>}
-                  {rateLabel && <NeonBadge neon="var(--color-primary)">{rateLabel}</NeonBadge>}
+                  {codecLabel && (
+                    <NeonBadge neon="var(--color-blue)">{codecLabel}</NeonBadge>
+                  )}
+                  {rateLabel && (
+                    <NeonBadge neon="var(--color-primary)">
+                      {rateLabel}
+                    </NeonBadge>
+                  )}
                 </Badges>
               );
             })()}
             <Button
               ref={speakerRef}
               onClick={onSpeaker}
-              style={{ backgroundColor: "transparent", color: "var(--color-text)" }}
+              style={{
+                backgroundColor: "transparent",
+                color: "var(--color-text)",
+              }}
             >
               <Speaker />
             </Button>
@@ -577,13 +727,35 @@ function StickyPlayer(props: StickyPlayerProps) {
               <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <button
                   onClick={onToggleMute}
-                  style={{ background: "transparent", border: "none", cursor: "pointer", display: "flex", alignItems: "center", padding: 4 }}
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    cursor: "pointer",
+                    display: "flex",
+                    alignItems: "center",
+                    padding: 4,
+                  }}
                   title={muted ? "Unmute" : "Mute"}
                 >
-                  {muted
-                    ? <IconVolumeOff size={18} color={embedded ? "color-mix(in srgb, var(--color-text) 70%, transparent)" : "var(--color-text-muted)"} />
-                    : <IconVolume2 size={18} color={embedded ? "color-mix(in srgb, var(--color-text) 70%, transparent)" : "var(--color-text-muted)"} />
-                  }
+                  {muted ? (
+                    <IconVolumeOff
+                      size={18}
+                      color={
+                        embedded
+                          ? "color-mix(in srgb, var(--color-text) 70%, transparent)"
+                          : "var(--color-text-muted)"
+                      }
+                    />
+                  ) : (
+                    <IconVolume2
+                      size={18}
+                      color={
+                        embedded
+                          ? "color-mix(in srgb, var(--color-text) 70%, transparent)"
+                          : "var(--color-text-muted)"
+                      }
+                    />
+                  )}
                 </button>
                 <VolumeKnob
                   value={volume}

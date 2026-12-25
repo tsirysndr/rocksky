@@ -19,6 +19,8 @@ export type PlayerControls = {
   toggleMute: () => void;
   /** Seek by a signed delta in milliseconds, clamped to the track bounds. */
   seekBy: (deltaMs: number) => void;
+  /** Change the volume by a signed 0..1 delta, clamped; raising it unmutes. */
+  volumeBy: (delta: number) => number;
 };
 
 export const playerControlsAtom = atom<PlayerControls | null>(null);
