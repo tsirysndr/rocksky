@@ -135,50 +135,30 @@ export const Value = styled.span`
   font-variant-numeric: tabular-nums;
 `;
 
-export const Slider = styled.input`
-  flex: 1;
-  max-width: 240px;
-  cursor: pointer;
-  /* Fully custom track + thumb: WKWebView ignores accent-color on range
-     inputs and its native track is invisible on the dark theme. */
-  appearance: none;
-  -webkit-appearance: none;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(150, 150, 172, 0.6);
-  background: color-mix(in srgb, var(--color-text) 45%, transparent);
-  outline: none;
+// Knobs sit side by side and wrap on narrow screens.
+export const KnobRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 28px;
+  padding: 8px 0 4px;
+`;
 
-  &::-webkit-slider-thumb {
-    appearance: none;
-    -webkit-appearance: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: none;
-    background: var(--color-primary);
-    box-shadow: 0 0 6px var(--range-glow), 0 0 14px var(--range-glow);
-  }
-
-  &::-moz-range-track {
-    height: 4px;
-    border-radius: 2px;
-    background: rgba(150, 150, 172, 0.6);
-    background: color-mix(in srgb, var(--color-text) 45%, transparent);
-  }
-
-  &::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    border: none;
-    background: var(--color-primary);
-    box-shadow: 0 0 6px var(--range-glow), 0 0 14px var(--range-glow);
+// Selects and toggles on the left, the knobs they govern on the right.
+export const Split = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 32px;
+  align-items: center;
+  @media (max-width: 640px) {
+    grid-template-columns: 1fr;
   }
 `;
 
-export const SliderRow = styled(Row)`
-  gap: 20px;
+export const Divider = styled.div`
+  width: 1px;
+  align-self: stretch;
+  background: var(--color-border);
 `;
 
 export const Select = styled.select`

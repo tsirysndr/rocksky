@@ -10,23 +10,33 @@ import {
 } from "../../../../api/equalizer-presets";
 import { EQ_BANDS, EQ_BANDS_HZ, EQ_Q } from "../../../../atoms/equalizer";
 import { profileAtom } from "../../../../atoms/profile";
+import Knob from "../../../../components/Knob/Knob";
 import { useAudioSettings } from "../../../../hooks/useAudioSettings";
 import {
   Card,
   CardHeader,
   CardHint,
   CardTitle,
+  Divider,
   Label,
   Row,
   Section,
   Toggle,
 } from "../styles";
 
+// The ten band faders, then the precut knob set apart by a hairline.
+const BandsRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+`;
+
 const SlidersGrid = styled.div`
+  flex: 1;
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 8px;
-  margin-top: 20px;
   align-items: end;
 `;
 
@@ -100,15 +110,15 @@ function formatGain(db: number) {
 
 // 10 named presets matching common defaults. Gains in tenths of dB.
 const PRESETS: { name: string; gains: number[] }[] = [
-  { name: "Flat",         gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
-  { name: "Rock",         gains: [50, 30, -10, -20, -10, 20, 40, 50, 50, 50] },
-  { name: "Pop",          gains: [-10, 20, 40, 50, 30, 0, -10, -10, 0, 10] },
-  { name: "Jazz",         gains: [30, 20, 10, 20, -10, -10, 0, 10, 20, 30] },
-  { name: "Classical",    gains: [40, 30, 20, 10, -10, -10, 0, 10, 20, 30] },
-  { name: "Bass Boost",   gains: [80, 60, 40, 10, -10, -20, -20, -20, 0, 0] },
+  { name: "Flat", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  { name: "Rock", gains: [50, 30, -10, -20, -10, 20, 40, 50, 50, 50] },
+  { name: "Pop", gains: [-10, 20, 40, 50, 30, 0, -10, -10, 0, 10] },
+  { name: "Jazz", gains: [30, 20, 10, 20, -10, -10, 0, 10, 20, 30] },
+  { name: "Classical", gains: [40, 30, 20, 10, -10, -10, 0, 10, 20, 30] },
+  { name: "Bass Boost", gains: [80, 60, 40, 10, -10, -20, -20, -20, 0, 0] },
   { name: "Treble Boost", gains: [0, 0, 0, -10, -20, 10, 30, 50, 60, 70] },
-  { name: "Vocal",        gains: [-30, -20, -10, 20, 40, 40, 30, 10, 0, -10] },
-  { name: "Electronic",   gains: [40, 30, 0, -20, -20, 0, 10, 20, 40, 50] },
+  { name: "Vocal", gains: [-30, -20, -10, 20, 40, 40, 30, 10, 0, -10] },
+  { name: "Electronic", gains: [40, 30, 0, -20, -20, 0, 10, 20, 40, 50] },
 ];
 
 function detectPreset(
@@ -171,7 +181,11 @@ function EqCurve({
     >
       <defs>
         <linearGradient id="eq-fill-page" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity={enabled ? 0.32 : 0.1} />
+          <stop
+            offset="0%"
+            stopColor={color}
+            stopOpacity={enabled ? 0.32 : 0.1}
+          />
           <stop offset="100%" stopColor={color} stopOpacity={0} />
         </linearGradient>
       </defs>
@@ -212,6 +226,7 @@ export function Equalizer() {
   const profile = useAtomValue(profileAtom);
   const queryClient = useQueryClient();
   const enabled = data?.eqEnabled ?? false;
+  const precut = data?.eqPrecut ?? 0;
   // Frequency is fixed by band index — ignore any stale persisted cutoff so the
   // labels are always the canonical 32 Hz … 16 kHz set.
   const bands = (
@@ -361,7 +376,9 @@ export function Equalizer() {
                 </PresetChip>
               ))}
               {visibleSaved.length === 0 && visibleBuiltin.length === 0 && (
-                <LabelHintInline>No presets match "{presetFilter}"</LabelHintInline>
+                <LabelHintInline>
+                  No presets match "{presetFilter}"
+                </LabelHintInline>
               )}
             </PresetButtons>
           </PresetPicker>
@@ -384,7 +401,8 @@ export function Equalizer() {
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && presetName.trim()) savePreset.mutate();
+                  if (e.key === "Enter" && presetName.trim())
+                    savePreset.mutate();
                 }}
               />
               <SaveButton
@@ -401,28 +419,42 @@ export function Equalizer() {
           <EqCurve bands={bands} enabled={enabled} />
         </CurveBox>
 
-        <SlidersGrid>
-          {bands.map((band, i) => {
-            // Keep half-dB precision — rockbox stores tenths, so 1 step = 0.5 dB.
-            const gainDb = band.gain / 10;
-            return (
-              <BandCol key={i}>
-                <GainText>{formatGain(gainDb)}</GainText>
-                <VertSlider
-                  type="range"
-                  aria-label={`${formatFreq(band.cutoff)} gain`}
-                  min={-24}
-                  max={24}
-                  step={0.5}
-                  value={gainDb}
-                  disabled={!enabled}
-                  onChange={(e) => setBand(i, Number(e.target.value))}
-                />
-                <FreqText>{formatFreq(band.cutoff)}</FreqText>
-              </BandCol>
-            );
-          })}
-        </SlidersGrid>
+        <BandsRow>
+          <SlidersGrid>
+            {bands.map((band, i) => {
+              // Keep half-dB precision — rockbox stores tenths, so 1 step = 0.5 dB.
+              const gainDb = band.gain / 10;
+              return (
+                <BandCol key={i}>
+                  <GainText>{formatGain(gainDb)}</GainText>
+                  <VertSlider
+                    type="range"
+                    aria-label={`${formatFreq(band.cutoff)} gain`}
+                    min={-24}
+                    max={24}
+                    step={0.5}
+                    value={gainDb}
+                    disabled={!enabled}
+                    onChange={(e) => setBand(i, Number(e.target.value))}
+                  />
+                  <FreqText>{formatFreq(band.cutoff)}</FreqText>
+                </BandCol>
+              );
+            })}
+          </SlidersGrid>
+          <Divider />
+          <Knob
+            label="Precut"
+            title="Attenuation applied before the EQ so boosted bands cannot clip, 0 to 24 dB"
+            value={precut}
+            min={0}
+            max={240}
+            step={5}
+            format={(v) => `-${(v / 10).toFixed(1)} dB`}
+            disabled={!enabled}
+            onChange={(v) => actions.setEqualizer({ precut: v })}
+          />
+        </BandsRow>
       </Card>
     </Section>
   );

@@ -1,4 +1,8 @@
-import { REPLAYGAIN_INT_TO_MODE, useAudioSettings } from "../../../../hooks/useAudioSettings";
+import Knob from "../../../../components/Knob/Knob";
+import {
+  REPLAYGAIN_INT_TO_MODE,
+  useAudioSettings,
+} from "../../../../hooks/useAudioSettings";
 import {
   Card,
   CardHeader,
@@ -9,10 +13,8 @@ import {
   Row,
   Section,
   Select,
-  Slider,
-  SliderRow,
+  Split,
   Toggle,
-  Value,
 } from "../styles";
 
 function fmtPreamp(tenths: number) {
@@ -24,7 +26,7 @@ function fmtPreamp(tenths: number) {
 export function ReplayGain() {
   const { data, actions } = useAudioSettings();
   const mode = data
-    ? REPLAYGAIN_INT_TO_MODE[data.replaygainSettings.type] ?? "disabled"
+    ? (REPLAYGAIN_INT_TO_MODE[data.replaygainSettings.type] ?? "disabled")
     : "disabled";
   const preamp = data?.replaygainSettings.preamp ?? 0;
   const noclip = data?.replaygainSettings.noclip ?? false;
@@ -43,62 +45,65 @@ export function ReplayGain() {
           </div>
         </CardHeader>
 
-        <SliderRow>
-          <Label>
-            Mode
-            <LabelHint>Which Replay Gain tag to honor</LabelHint>
-          </Label>
-          <Select
-            value={mode}
-            onChange={(e) =>
-              actions.setReplayGain({
-                mode: e.target.value as
-                  | "disabled"
-                  | "track"
-                  | "album"
-                  | "trackIfShuffling",
-              })
-            }
-          >
-            <option value="disabled">Off</option>
-            <option value="track">Track</option>
-            <option value="album">Album</option>
-            <option value="trackIfShuffling">Track when shuffling, else album</option>
-          </Select>
-        </SliderRow>
+        <Split>
+          <div>
+            <Row>
+              <Label>
+                Mode
+                <LabelHint>Which Replay Gain tag to honor</LabelHint>
+              </Label>
+              <Select
+                value={mode}
+                onChange={(e) =>
+                  actions.setReplayGain({
+                    mode: e.target.value as
+                      | "disabled"
+                      | "track"
+                      | "album"
+                      | "trackIfShuffling",
+                  })
+                }
+              >
+                <option value="disabled">Off</option>
+                <option value="track">Track</option>
+                <option value="album">Album</option>
+                <option value="trackIfShuffling">
+                  Track when shuffling, else album
+                </option>
+              </Select>
+            </Row>
 
-        <SliderRow>
-          <Label>
-            Pre-amplification
-            <LabelHint>Boost applied after gain normalization, ±12 dB</LabelHint>
-          </Label>
-          <Slider
-            type="range"
+            <Row>
+              <Label>
+                Prevent clipping
+                <LabelHint>
+                  Reduce volume when boosted output would clip the DAC
+                </LabelHint>
+              </Label>
+              <Toggle
+                on={noclip}
+                onClick={() =>
+                  actions.setReplayGain({ preventClipping: !noclip })
+                }
+                aria-label="Toggle prevent clipping"
+              />
+            </Row>
+          </div>
+
+          <Knob
+            label="Pre-amp"
+            title="Boost applied after gain normalization, ±12 dB"
+            value={preamp}
             min={-120}
             max={120}
             step={5}
-            value={preamp}
+            origin={0}
+            size={64}
+            format={fmtPreamp}
             disabled={disabled}
-            onChange={(e) =>
-              actions.setReplayGain({ preamp: Number(e.target.value) })
-            }
+            onChange={(v) => actions.setReplayGain({ preamp: v })}
           />
-          <Value>{fmtPreamp(preamp)}</Value>
-        </SliderRow>
-
-        <Row>
-          <Label>
-            Prevent clipping
-            <LabelHint>
-              Reduce volume when boosted output would clip the DAC
-            </LabelHint>
-          </Label>
-          <Toggle
-            on={noclip}
-            onClick={() => actions.setReplayGain({ preventClipping: !noclip })}
-            aria-label="Toggle prevent clipping"
-          />
-        </Row>
+        </Split>
       </Card>
     </Section>
   );
