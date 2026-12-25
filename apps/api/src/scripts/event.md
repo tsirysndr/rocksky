@@ -157,3 +157,30 @@ Records are the source of truth and Jetstream mirrors every change:
 - Delete the `app.rocksky.event.music` record to take the event off
   Rocksky while keeping the calendar event for other apps. Deleting the
   calendar record removes it as well.
+
+## Importing a tour from Bandsintown
+
+`bun event:bandsintown -- <handle|did> <artist name>` reads the artist's
+upcoming shows from the Bandsintown public API and publishes the same two
+records for each one, with the Bandsintown event id in `externalIds`, the
+venue address and coordinates, the lineup (the imported artist as
+headliner, the rest as support, or everyone as performer at a festival)
+and the first available ticket offer. Venue wall-clock times are turned
+into instants with the venue's time zone, looked up from its coordinates.
+
+```sh
+cd apps/api
+BANDSINTOWN_APP_ID=… bun event:bandsintown -- rocksky.app Slipknot --dry-run
+BANDSINTOWN_APP_ID=… bun event:bandsintown -- rocksky.app Slipknot --genre Metal --poster --yes
+```
+
+Shows already indexed (same Bandsintown id, or the same artist on the same
+day) are skipped unless `--force` is given. `--from events.json` reads a
+saved API response (the array, or `{ "artist": …, "events": […] }`) instead
+of calling Bandsintown, which also serves as the offline test path.
+`--limit n` caps the number of shows, `--poster` uploads the artist's
+Bandsintown photo as the thumbnail of every event.
+
+The app id comes from https://artists.bandsintown.com/support/api-installation.
+bandsintown.com itself sits behind Cloudflare and rejects curl and headless
+browsers, so there is no page-scraping fallback.

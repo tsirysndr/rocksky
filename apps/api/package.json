@@ -37,6 +37,7 @@
     "lint": "biome lint src",
     "feed": "tsx ./src/scripts/feed.ts",
     "event": "tsx ./src/scripts/event.ts",
+    "event:bandsintown": "tsx ./src/scripts/bandsintown.ts",
     "dedup": "bun ./src/scripts/dedup.ts",
     "dedup:records": "tsx ./src/scripts/dedup-records.ts",
     "seed:feed": "tsx ./src/scripts/seed-feed.ts",
@@ -94,6 +95,7 @@
     "effect": "^3.14.22",
     "envalid": "^8.0.0",
     "express": "^5.1.0",
+    "firebase-admin": "^14.5.0",
     "hono": "^4.4.7",
     "http-proxy-middleware": "^3.0.5",
     "ioredis": "^5.8.1",
@@ -114,13 +116,13 @@
     "redlock": "^5.0.0-beta.2",
     "sharp": "^0.33.5",
     "typesense": "^3.0.6",
+    "tz-lookup": "^6.1.25",
     "undici": "^7.18.2",
     "unstorage": "^1.14.4",
     "url": "^0.11.4",
     "uuid": "^11.1.0",
     "ws": "^8.18.1",
-    "zod": "^3.24.1",
-    "firebase-admin": "^14.5.0"
+    "zod": "^3.24.1"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.2.3",
