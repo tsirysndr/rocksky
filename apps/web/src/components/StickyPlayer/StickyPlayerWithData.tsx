@@ -340,6 +340,15 @@ function StickyPlayerWithData() {
   // Suppress the device's echo briefly after a local slider move, so a stale
   // ~2s-old push can't snap the thumb back mid-drag.
   const lastLocalVolumeAt = useRef(0);
+  // After a local change, device volume reports are echoes of commands still
+  // being applied; accept them again once the device reaches the requested
+  // level, or after a generous timeout if it never does.
+  const volumeSync = useRef<{ target: number; at: number } | null>(null);
+  const volumeSend = useRef<{
+    timer: ReturnType<typeof setTimeout> | null;
+    pending: number | null;
+    last: number;
+  }>({ timer: null, pending: null, last: 0 });
   // Same pattern for shuffle and repeat: the device's own state, mirrored from
   // its pushes; `null` means the device doesn't advertise the control and the
   // button is hidden rather than shown wrong.
@@ -609,8 +618,16 @@ function StickyPlayerWithData() {
           setNowPlaying(np);
           if (playerRef.current === null) setPlayer("device");
           lastFetchedRef.current = Date.now();
-          if (Date.now() - lastLocalVolumeAt.current > 2500) {
-            setDeviceVolume(track.volume ?? null);
+          const sync = volumeSync.current;
+          if (
+            !sync ||
+            Math.abs((track.volume ?? -1) - sync.target) < 0.015 ||
+            Date.now() - sync.at > 8000
+          ) {
+            volumeSync.current = null;
+            if (Date.now() - lastLocalVolumeAt.current > 2500) {
+              setDeviceVolume(track.volume ?? null);
+            }
           }
           if (Date.now() - lastLocalShuffleAt.current > 2500) {
             setDeviceShuffle(track.shuffle ?? null);
@@ -830,10 +847,40 @@ function StickyPlayerWithData() {
 
   // ── Volume ────────────────────────────────────────────────────────────────
 
+  // A knob drag produces dozens of values a second; the device and the cast
+  // receiver get at most one every 150 ms, always ending on the final one.
+  const sendVolume = (v: number) => {
+    const s = volumeSend.current;
+    const dispatch = (value: number) => {
+      s.last = Date.now();
+      if (playerRef.current === "cast") castAction(webCast.volume(value));
+      else sendDeviceCommand("volume", { volume: value });
+    };
+    const elapsed = Date.now() - s.last;
+    if (elapsed >= 150 && !s.timer) {
+      dispatch(v);
+      return;
+    }
+    s.pending = v;
+    if (!s.timer) {
+      s.timer = setTimeout(
+        () => {
+          s.timer = null;
+          if (s.pending !== null) {
+            const next = s.pending;
+            s.pending = null;
+            dispatch(next);
+          }
+        },
+        Math.max(0, 150 - elapsed),
+      );
+    }
+  };
+
   const onVolumeChange = (v: number) => {
     if (player === "cast") {
       setVolumeState(v);
-      castAction(webCast.volume(v));
+      sendVolume(v);
       return;
     }
     setVolumeState(v);
@@ -842,8 +889,9 @@ function StickyPlayerWithData() {
     // than spinning up the local engine (which isn't the thing making sound).
     if (player === "device") {
       lastLocalVolumeAt.current = Date.now();
+      volumeSync.current = { target: muted ? 0 : v, at: Date.now() };
       setDeviceVolume(v);
-      sendDeviceCommand("volume", { volume: muted ? 0 : v });
+      sendVolume(muted ? 0 : v);
       return;
     }
     const p = getRockboxPlayer();
@@ -884,6 +932,10 @@ function StickyPlayerWithData() {
     setMutedState(nextMuted);
     if (player === "device") {
       lastLocalVolumeAt.current = Date.now();
+      volumeSync.current = {
+        target: nextMuted ? 0 : (deviceVolume ?? volume),
+        at: Date.now(),
+      };
       sendDeviceCommand("volume", {
         volume: nextMuted ? 0 : (deviceVolume ?? volume),
       });
