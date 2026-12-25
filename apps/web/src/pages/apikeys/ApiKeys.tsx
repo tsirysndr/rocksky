@@ -163,7 +163,7 @@ function ApiKeys() {
               <Plus
                 size={24}
                 style={{
-                  color: "white",
+                  color: "var(--color-on-primary)",
                 }}
               />
             )}
