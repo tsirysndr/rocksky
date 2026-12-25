@@ -206,148 +206,150 @@ function ApiKeys() {
           </span>
         </HelpNote>
         {apiKeys.isLoading && !apiKeys.data && <ApiKeysSkeleton />}
-        <TableBuilder
-          data={apiKeys.data}
-          emptyMessage="No API keys found"
-          overrides={{
-            TableBody: {
-              style: {
-                backgroundColor: "var(--color-background)",
-              },
-            },
-            TableHeadRow: {
-              style: {
-                backgroundColor: "var(--color-background)",
-              },
-            },
-            Table: {
-              style: {
-                backgroundColor: "var(--color-background)",
-              },
-            },
-            TableHeadCell: {
-              style: {
-                backgroundColor: "var(--color-background)",
-                color: "var(--color-text)",
-              },
-            },
-            TableBodyRow: {
-              style: {
-                backgroundColor: "var(--color-background)",
-                ":hover": {
-                  backgroundColor: "var(--color-menu-hover)",
+        {!(apiKeys.isLoading && !apiKeys.data) && (
+          <TableBuilder
+            data={apiKeys.data}
+            emptyMessage="No API keys found"
+            overrides={{
+              TableBody: {
+                style: {
+                  backgroundColor: "var(--color-background)",
                 },
               },
-            },
-          }}
-        >
-          <TableBuilderColumn header="Name">
-            {(row: ApiKey) => (
-              <div className="flex flex-row items-center">{row.name}</div>
-            )}
-          </TableBuilderColumn>
-          <TableBuilderColumn
-            header="Keys"
-            overrides={{
-              TableBodyCell: {
+              TableHeadRow: {
                 style: {
-                  width: "300px",
+                  backgroundColor: "var(--color-background)",
+                },
+              },
+              Table: {
+                style: {
+                  backgroundColor: "var(--color-background)",
+                },
+              },
+              TableHeadCell: {
+                style: {
+                  backgroundColor: "var(--color-background)",
+                  color: "var(--color-text)",
+                },
+              },
+              TableBodyRow: {
+                style: {
+                  backgroundColor: "var(--color-background)",
+                  ":hover": {
+                    backgroundColor: "var(--color-menu-hover)",
+                  },
                 },
               },
             }}
           >
-            {(row: ApiKey) => (
-              <div className="w-[300px]">
-                <div>API Key:</div>
-                <Code>{row.apiKey}</Code>
-                <StatefulTooltip content="Copy API Key">
-                  <Copy
-                    onClick={() => copy(row.apiKey)}
-                    size={18}
-                    color="var(--color-text)"
-                    className="ml-[5px] cursor-pointer"
-                  />
-                </StatefulTooltip>
-                <div style={{ marginTop: "5px" }}>Shared Secret:</div>
-                <Code>{row.sharedSecret}</Code>
-                <StatefulTooltip content="Copy Shared Secret">
-                  <Copy
-                    onClick={() => copy(row.sharedSecret)}
-                    size={18}
-                    color="var(--color-text)"
-                    className="ml-[5px] cursor-pointer"
-                  />
-                </StatefulTooltip>
-              </div>
-            )}
-          </TableBuilderColumn>
-          <TableBuilderColumn header="Description">
-            {(row: ApiKey) => <div>{row.description}</div>}
-          </TableBuilderColumn>
-          <TableBuilderColumn
-            header="Action"
-            overrides={{
-              TableBodyCell: {
-                style: {
-                  width: "150px",
+            <TableBuilderColumn header="Name">
+              {(row: ApiKey) => (
+                <div className="flex flex-row items-center">{row.name}</div>
+              )}
+            </TableBuilderColumn>
+            <TableBuilderColumn
+              header="Keys"
+              overrides={{
+                TableBodyCell: {
+                  style: {
+                    width: "300px",
+                  },
                 },
-              },
-            }}
-          >
-            {(row: ApiKey) => (
-              <div className="w-[150px]">
-                {(enabled[row.id] || row.enabled) && (
-                  <Button
-                    kind="secondary"
-                    onClick={() => onDisable(row.id)}
-                    overrides={{
-                      BaseButton: {
-                        style: {
-                          backgroundColor: "var(--color-default-button)",
-                          color: "var(--color-text)",
-                          ":hover": {
-                            backgroundColor:
-                              "var(--color-default-button) !important",
-                            opacity: 0.8,
+              }}
+            >
+              {(row: ApiKey) => (
+                <div className="w-[300px]">
+                  <div>API Key:</div>
+                  <Code>{row.apiKey}</Code>
+                  <StatefulTooltip content="Copy API Key">
+                    <Copy
+                      onClick={() => copy(row.apiKey)}
+                      size={18}
+                      color="var(--color-text)"
+                      className="ml-[5px] cursor-pointer"
+                    />
+                  </StatefulTooltip>
+                  <div style={{ marginTop: "5px" }}>Shared Secret:</div>
+                  <Code>{row.sharedSecret}</Code>
+                  <StatefulTooltip content="Copy Shared Secret">
+                    <Copy
+                      onClick={() => copy(row.sharedSecret)}
+                      size={18}
+                      color="var(--color-text)"
+                      className="ml-[5px] cursor-pointer"
+                    />
+                  </StatefulTooltip>
+                </div>
+              )}
+            </TableBuilderColumn>
+            <TableBuilderColumn header="Description">
+              {(row: ApiKey) => <div>{row.description}</div>}
+            </TableBuilderColumn>
+            <TableBuilderColumn
+              header="Action"
+              overrides={{
+                TableBodyCell: {
+                  style: {
+                    width: "150px",
+                  },
+                },
+              }}
+            >
+              {(row: ApiKey) => (
+                <div className="w-[150px]">
+                  {(enabled[row.id] || row.enabled) && (
+                    <Button
+                      kind="secondary"
+                      onClick={() => onDisable(row.id)}
+                      overrides={{
+                        BaseButton: {
+                          style: {
+                            backgroundColor: "var(--color-default-button)",
+                            color: "var(--color-text)",
+                            ":hover": {
+                              backgroundColor:
+                                "var(--color-default-button) !important",
+                              opacity: 0.8,
+                            },
                           },
                         },
-                      },
-                    }}
-                  >
-                    Disable
-                  </Button>
-                )}
-                {!enabled[row.id] && !row.enabled && (
-                  <Button
-                    kind="secondary"
-                    onClick={() => onEnable(row.id)}
-                    overrides={{
-                      BaseButton: {
-                        style: {
-                          backgroundColor: "var(--color-default-button)",
-                          color: "var(--color-text)",
-                          ":hover": {
-                            backgroundColor:
-                              "var(--color-default-button) !important",
-                            opacity: 0.8,
+                      }}
+                    >
+                      Disable
+                    </Button>
+                  )}
+                  {!enabled[row.id] && !row.enabled && (
+                    <Button
+                      kind="secondary"
+                      onClick={() => onEnable(row.id)}
+                      overrides={{
+                        BaseButton: {
+                          style: {
+                            backgroundColor: "var(--color-default-button)",
+                            color: "var(--color-text)",
+                            ":hover": {
+                              backgroundColor:
+                                "var(--color-default-button) !important",
+                              opacity: 0.8,
+                            },
                           },
                         },
-                      },
-                    }}
-                  >
-                    Enable
-                  </Button>
-                )}
-                <Trash
-                  onClick={() => onDelete(row.id)}
-                  size={20}
-                  color="var(--color-text)"
-                  className="ml-[10px] mt-[-3px] cursor-pointer"
-                />
-              </div>
-            )}
-          </TableBuilderColumn>
-        </TableBuilder>
+                      }}
+                    >
+                      Enable
+                    </Button>
+                  )}
+                  <Trash
+                    onClick={() => onDelete(row.id)}
+                    size={20}
+                    color="var(--color-text)"
+                    className="ml-[10px] mt-[-3px] cursor-pointer"
+                  />
+                </div>
+              )}
+            </TableBuilderColumn>
+          </TableBuilder>
+        )}
       </div>
       <Modal
         isOpen={isOpen}

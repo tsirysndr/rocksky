@@ -156,79 +156,81 @@ function AccessTokens() {
 
         {tokens.isLoading && !tokens.data && <AccessTokensSkeleton />}
 
-        <TableBuilder
-          data={tokens.data}
-          emptyMessage="No access tokens yet"
-          overrides={{
-            TableBody: {
-              style: { backgroundColor: "var(--color-background)" },
-            },
-            TableHeadRow: {
-              style: { backgroundColor: "var(--color-background)" },
-            },
-            Table: {
-              style: { backgroundColor: "var(--color-background)" },
-            },
-            TableHeadCell: {
-              style: {
-                backgroundColor: "var(--color-background)",
-                color: "var(--color-text)",
+        {!(tokens.isLoading && !tokens.data) && (
+          <TableBuilder
+            data={tokens.data}
+            emptyMessage="No access tokens yet"
+            overrides={{
+              TableBody: {
+                style: { backgroundColor: "var(--color-background)" },
               },
-            },
-            TableBodyRow: {
-              style: {
-                backgroundColor: "var(--color-background)",
-                ":hover": {
-                  backgroundColor: "var(--color-menu-hover)",
+              TableHeadRow: {
+                style: { backgroundColor: "var(--color-background)" },
+              },
+              Table: {
+                style: { backgroundColor: "var(--color-background)" },
+              },
+              TableHeadCell: {
+                style: {
+                  backgroundColor: "var(--color-background)",
+                  color: "var(--color-text)",
                 },
               },
-            },
-          }}
-        >
-          <TableBuilderColumn header="Name">
-            {(row: AccessToken) => (
-              <span className="text-[var(--color-text)]">{row.name}</span>
-            )}
-          </TableBuilderColumn>
-          <TableBuilderColumn header="Token">
-            {(row: AccessToken) => (
-              <span className="text-[var(--color-text-muted)] font-mono">
-                ••••{row.lastFour}
-              </span>
-            )}
-          </TableBuilderColumn>
-          <TableBuilderColumn header="Created">
-            {(row: AccessToken) => (
-              <span className="text-[var(--color-text-muted)]">
-                {new Date(row.createdAt).toLocaleString()}
-              </span>
-            )}
-          </TableBuilderColumn>
-          <TableBuilderColumn header="Last used">
-            {(row: AccessToken) => (
-              <span className="text-[var(--color-text-muted)]">
-                {row.lastUsedAt
-                  ? new Date(row.lastUsedAt).toLocaleString()
-                  : "—"}
-              </span>
-            )}
-          </TableBuilderColumn>
-          <TableBuilderColumn
-            header="Action"
-            overrides={{
-              TableBodyCell: { style: { width: "80px" } },
+              TableBodyRow: {
+                style: {
+                  backgroundColor: "var(--color-background)",
+                  ":hover": {
+                    backgroundColor: "var(--color-menu-hover)",
+                  },
+                },
+              },
             }}
           >
-            {(row: AccessToken) => (
-              <Trash
-                onClick={() => onDelete(row.id)}
-                size={20}
-                color="var(--color-text)"
-                className="cursor-pointer"
-              />
-            )}
-          </TableBuilderColumn>
-        </TableBuilder>
+            <TableBuilderColumn header="Name">
+              {(row: AccessToken) => (
+                <span className="text-[var(--color-text)]">{row.name}</span>
+              )}
+            </TableBuilderColumn>
+            <TableBuilderColumn header="Token">
+              {(row: AccessToken) => (
+                <span className="text-[var(--color-text-muted)] font-mono">
+                  ••••{row.lastFour}
+                </span>
+              )}
+            </TableBuilderColumn>
+            <TableBuilderColumn header="Created">
+              {(row: AccessToken) => (
+                <span className="text-[var(--color-text-muted)]">
+                  {new Date(row.createdAt).toLocaleString()}
+                </span>
+              )}
+            </TableBuilderColumn>
+            <TableBuilderColumn header="Last used">
+              {(row: AccessToken) => (
+                <span className="text-[var(--color-text-muted)]">
+                  {row.lastUsedAt
+                    ? new Date(row.lastUsedAt).toLocaleString()
+                    : "—"}
+                </span>
+              )}
+            </TableBuilderColumn>
+            <TableBuilderColumn
+              header="Action"
+              overrides={{
+                TableBodyCell: { style: { width: "80px" } },
+              }}
+            >
+              {(row: AccessToken) => (
+                <Trash
+                  onClick={() => onDelete(row.id)}
+                  size={20}
+                  color="var(--color-text)"
+                  className="cursor-pointer"
+                />
+              )}
+            </TableBuilderColumn>
+          </TableBuilder>
+        )}
       </div>
 
       <Modal

@@ -6,6 +6,7 @@ import { Input } from "baseui/input";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "baseui/modal";
 import copy from "copy-to-clipboard";
 import { useState } from "react";
+import ContentLoader from "react-content-loader";
 import { Controller, useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import z from "zod";
@@ -16,6 +17,30 @@ import {
 } from "../../hooks/useAccessToken";
 import Main from "../../layouts/Main";
 import { AccessToken, CreatedAccessToken } from "../../types/access-token";
+
+
+function TokensSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="px-4">
+      {Array.from({ length: rows }).map((_, i) => (
+        <ContentLoader
+          key={i}
+          speed={1.6}
+          width="100%"
+          height={92}
+          viewBox="0 0 360 92"
+          backgroundColor="var(--color-skeleton-background)"
+          foregroundColor="var(--color-skeleton-foreground)"
+        >
+          <rect x="0" y="4" rx="12" ry="12" width="360" height="80" />
+          <rect x="16" y="20" rx="3" ry="3" width="140" height="14" fill="var(--color-background)" />
+          <rect x="16" y="46" rx="4" ry="4" width="240" height="12" fill="var(--color-background)" />
+          <rect x="296" y="26" rx="14" ry="14" width="48" height="28" fill="var(--color-background)" />
+        </ContentLoader>
+      ))}
+    </div>
+  );
+}
 
 const schema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -178,6 +203,8 @@ export default function AccessTokensPage() {
           Use as <code>Authorization: Bearer …</code>. The full secret is only
           shown once at creation.
         </p>
+
+        {tokens.isLoading && !tokens.data && <TokensSkeleton />}
 
         {tokens.data?.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 gap-3">
