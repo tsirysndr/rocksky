@@ -52,7 +52,7 @@ export function wrappedAltText({
     `${formatMinutes(totalListeningTimeMinutes)} of music`,
   ];
 
-  const artists = topArtists.slice(0, 3);
+  const artists = topArtists.slice(0, 5);
   if (artists.length > 0) {
     lines.push(
       `Top Artists: ${artists
@@ -69,7 +69,7 @@ export function wrappedAltText({
     lines.push(`Top Albums: ${albums.map((a) => a.title).join("; ")}`);
   }
 
-  const tracks = topTracks.slice(0, 3);
+  const tracks = topTracks.slice(0, 5);
   if (tracks.length > 0) {
     lines.push(
       `Top Tracks: ${tracks

@@ -44,33 +44,33 @@ const Chevron = styled(IconChevronDown)`
 `;
 
 export default function WrappedSelect<T extends string | number>({
-  value,
-  options,
-  onChange,
-  ariaLabel,
+	value,
+	options,
+	onChange,
+	ariaLabel,
 }: {
-  value: T;
-  options: { id: T; label: string }[];
-  onChange: (value: T) => void;
-  ariaLabel: string;
+	value: T;
+	options: { id: T; label: string }[];
+	onChange: (value: T) => void;
+	ariaLabel: string;
 }) {
-  return (
-    <Wrapper>
-      <Select
-        aria-label={ariaLabel}
-        value={String(value)}
-        onChange={(e) => {
-          const picked = options.find((o) => String(o.id) === e.target.value);
-          if (picked) onChange(picked.id);
-        }}
-      >
-        {options.map((o) => (
-          <option key={String(o.id)} value={String(o.id)}>
-            {o.label}
-          </option>
-        ))}
-      </Select>
-      <Chevron size={16} />
-    </Wrapper>
-  );
+	return (
+		<Wrapper>
+			<Select
+				aria-label={ariaLabel}
+				value={String(value)}
+				onChange={(e) => {
+					const picked = options.find((o) => String(o.id) === e.target.value);
+					if (picked) onChange(picked.id);
+				}}
+			>
+				{options.map((o) => (
+					<option key={String(o.id)} value={String(o.id)}>
+						{o.label}
+					</option>
+				))}
+			</Select>
+			<Chevron size={16} />
+		</Wrapper>
+	);
 }

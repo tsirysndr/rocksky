@@ -1,19 +1,28 @@
-import UserAvatar from "../../components/UserAvatar";
+import {
+  IconCalendar,
+  IconCheck,
+  IconClock,
+  IconCopy,
+  IconDownload,
+  IconFlame,
+  IconMicrophone2,
+  IconMusic,
+  IconSparkles,
+  IconUser,
+} from "@tabler/icons-react";
 import { Link } from "@tanstack/react-router";
+import copy from "copy-to-clipboard";
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart,
   Bar,
+  BarChart,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
 } from "recharts";
-import { profileAtom } from "../../atoms/profile";
-import { useWrappedQuery } from "../../hooks/useWrapped";
-import Main from "../../layouts/Main";
 import {
   WRAPPED_PERIODS,
   type WrappedAlbum,
@@ -21,22 +30,13 @@ import {
   type WrappedPeriod,
   type WrappedTrack,
 } from "../../api/wrapped";
-import {
-  IconDownload,
-  IconMusic,
-  IconUser,
-  IconCalendar,
-  IconClock,
-  IconFlame,
-  IconSparkles,
-  IconMicrophone2,
-  IconCopy,
-  IconCheck,
-} from "@tabler/icons-react";
-import copy from "copy-to-clipboard";
+import { profileAtom } from "../../atoms/profile";
+import UserAvatar from "../../components/UserAvatar";
+import { useWrappedQuery } from "../../hooks/useWrapped";
+import Main from "../../layouts/Main";
 import { downloadNodeAsPng, resolveImages } from "../../lib/shareImage";
-import { activityData, activityTitle, scopeLabel, titleLabel } from "./period";
 import { wrappedAltText } from "./altText";
+import { activityData, activityTitle, scopeLabel, titleLabel } from "./period";
 import WrappedSelect from "./WrappedSelect";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -211,7 +211,8 @@ function StatCard({
       className="rounded-2xl p-5 flex flex-col gap-3"
       style={{
         background: "color-mix(in srgb, var(--color-text) 5%, transparent)",
-        border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
+        border:
+          "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
       }}
     >
       <div
@@ -250,7 +251,13 @@ function StatCard({
 
 const SHARE_CARD_WIDTH = 600;
 const SHARE_CARD_HEIGHT = 900;
-const RANK_COLORS = ["var(--color-primary)", "var(--color-purple)", "var(--color-blue)"];
+const RANK_COLORS = [
+  "var(--color-primary)",
+  "var(--color-purple)",
+  "var(--color-blue)",
+  "var(--color-pink)",
+  "var(--color-genre)",
+];
 
 function CardLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -427,7 +434,7 @@ function ShareCard({
           <div>
             <CardLabel>Top Artists</CardLabel>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {topArtists.slice(0, 3).map((a, i) => (
+              {topArtists.slice(0, 5).map((a, i) => (
                 <div
                   key={a.id}
                   style={{ display: "flex", alignItems: "center", gap: 10 }}
@@ -461,7 +468,8 @@ function ShareCard({
                         width: 28,
                         height: 28,
                         borderRadius: "50%",
-                        background: "color-mix(in srgb, var(--color-text) 10%, transparent)",
+                        background:
+                          "color-mix(in srgb, var(--color-text) 10%, transparent)",
                         flexShrink: 0,
                       }}
                     />
@@ -524,7 +532,8 @@ function ShareCard({
                         width: "100%",
                         aspectRatio: "1 / 1",
                         borderRadius: 8,
-                        background: "color-mix(in srgb, var(--color-text) 10%, transparent)",
+                        background:
+                          "color-mix(in srgb, var(--color-text) 10%, transparent)",
                       }}
                     />
                   )}
@@ -552,7 +561,7 @@ function ShareCard({
           <div>
             <CardLabel>Top Tracks</CardLabel>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {topTracks.slice(0, 3).map((t, i) => (
+              {topTracks.slice(0, 5).map((t, i) => (
                 <div
                   key={t.id}
                   style={{
@@ -560,9 +569,11 @@ function ShareCard({
                     alignItems: "center",
                     gap: 10,
                     padding: "8px 12px",
-                    background: "color-mix(in srgb, var(--color-text) 6%, transparent)",
+                    background:
+                      "color-mix(in srgb, var(--color-text) 6%, transparent)",
                     borderRadius: 12,
-                    border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
+                    border:
+                      "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
                   }}
                 >
                   <span
@@ -594,7 +605,8 @@ function ShareCard({
                         width: 36,
                         height: 36,
                         borderRadius: 6,
-                        background: "color-mix(in srgb, var(--color-text) 10%, transparent)",
+                        background:
+                          "color-mix(in srgb, var(--color-text) 10%, transparent)",
                         flexShrink: 0,
                       }}
                     />
@@ -669,23 +681,32 @@ function WrappedSkeleton() {
       {/* Hero stats card */}
       <div
         className="rounded-3xl h-44 sm:h-52"
-        style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
+        style={{
+          background: "color-mix(in srgb, var(--color-text) 5%, transparent)",
+        }}
       />
       {/* Top Artists: section label + #1 hero + 4 rows */}
       <div className="space-y-3">
         <div
           className="h-3 w-32 rounded-full"
-          style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
+          style={{
+            background: "color-mix(in srgb, var(--color-text) 8%, transparent)",
+          }}
         />
         <div
           className="rounded-3xl h-24"
-          style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
+          style={{
+            background: "color-mix(in srgb, var(--color-text) 5%, transparent)",
+          }}
         />
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
             className="rounded-2xl h-14"
-            style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
+            style={{
+              background:
+                "color-mix(in srgb, var(--color-text) 4%, transparent)",
+            }}
           />
         ))}
       </div>
@@ -693,17 +714,24 @@ function WrappedSkeleton() {
       <div className="space-y-3">
         <div
           className="h-3 w-28 rounded-full"
-          style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
+          style={{
+            background: "color-mix(in srgb, var(--color-text) 8%, transparent)",
+          }}
         />
         <div
           className="rounded-3xl h-24"
-          style={{ background: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
+          style={{
+            background: "color-mix(in srgb, var(--color-text) 5%, transparent)",
+          }}
         />
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
             className="rounded-2xl h-14"
-            style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
+            style={{
+              background:
+                "color-mix(in srgb, var(--color-text) 4%, transparent)",
+            }}
           />
         ))}
       </div>
@@ -711,14 +739,19 @@ function WrappedSkeleton() {
       <div className="space-y-3">
         <div
           className="h-3 w-28 rounded-full"
-          style={{ background: "color-mix(in srgb, var(--color-text) 8%, transparent)" }}
+          style={{
+            background: "color-mix(in srgb, var(--color-text) 8%, transparent)",
+          }}
         />
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
           {[...Array(6)].map((_, i) => (
             <div
               key={i}
               className="rounded-2xl aspect-square"
-              style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
+              style={{
+                background:
+                  "color-mix(in srgb, var(--color-text) 4%, transparent)",
+              }}
             />
           ))}
         </div>
@@ -726,7 +759,9 @@ function WrappedSkeleton() {
       {/* Monthly chart placeholder */}
       <div
         className="rounded-3xl h-48"
-        style={{ background: "color-mix(in srgb, var(--color-text) 4%, transparent)" }}
+        style={{
+          background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
+        }}
       />
     </div>
   );
@@ -769,9 +804,9 @@ export default function WrappedPage() {
     let cancelled = false;
     resolveImages([
       profile?.avatar,
-      ...(data?.topArtists.slice(0, 3).map((a) => a.picture) ?? []),
+      ...(data?.topArtists.slice(0, 5).map((a) => a.picture) ?? []),
       ...(data?.topAlbums.slice(0, 6).map((a) => a.albumArt) ?? []),
-      ...(data?.topTracks.slice(0, 3).map((t) => t.albumArt) ?? []),
+      ...(data?.topTracks.slice(0, 5).map((t) => t.albumArt) ?? []),
     ]).then((map) => {
       if (!cancelled) setResolvedImages(map);
     });
@@ -894,8 +929,10 @@ export default function WrappedPage() {
           <div
             className="wrapped-section rounded-2xl p-10 text-center"
             style={{
-              background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-              border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
+              background:
+                "color-mix(in srgb, var(--color-text) 4%, transparent)",
+              border:
+                "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
             }}
           >
             <p
@@ -918,8 +955,10 @@ export default function WrappedPage() {
             <div
               className="wrapped-section rounded-3xl p-8 sm:p-10 mb-6 relative overflow-hidden"
               style={{
-                background: "linear-gradient(135deg, color-mix(in srgb, var(--color-background) 78%, var(--color-purple)) 0%, color-mix(in srgb, var(--color-background) 90%, var(--color-purple)) 60%, var(--color-background) 100%)",
-                border: "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
+                background:
+                  "linear-gradient(135deg, color-mix(in srgb, var(--color-background) 78%, var(--color-purple)) 0%, color-mix(in srgb, var(--color-background) 90%, var(--color-purple)) 60%, var(--color-background) 100%)",
+                border:
+                  "1px solid color-mix(in srgb, var(--color-text) 8%, transparent)",
               }}
             >
               {/* Glow blobs */}
@@ -1024,7 +1063,8 @@ export default function WrappedPage() {
                     style={{
                       background:
                         "linear-gradient(135deg, color-mix(in srgb, var(--color-purple) 20%, transparent) 0%, color-mix(in srgb, var(--color-primary) 10%, transparent) 100%)",
-                      border: "1px solid color-mix(in srgb, var(--color-purple) 25%, transparent)",
+                      border:
+                        "1px solid color-mix(in srgb, var(--color-purple) 25%, transparent)",
                     }}
                   >
                     {data.topArtists[0].picture && (
@@ -1091,8 +1131,10 @@ export default function WrappedPage() {
                       <div
                         className="rounded-2xl px-[10px] py-[8px] flex items-center gap-4"
                         style={{
-                          background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                          border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
+                          background:
+                            "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                          border:
+                            "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
                         }}
                       >
                         <span
@@ -1137,7 +1179,8 @@ export default function WrappedPage() {
                     style={{
                       background:
                         "linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 18%, transparent) 0%, color-mix(in srgb, var(--color-purple) 10%, transparent) 100%)",
-                      border: "1px solid color-mix(in srgb, var(--color-primary) 25%, transparent)",
+                      border:
+                        "1px solid color-mix(in srgb, var(--color-primary) 25%, transparent)",
                     }}
                   >
                     {data.topTracks[0].albumArt && (
@@ -1208,8 +1251,10 @@ export default function WrappedPage() {
                       <div
                         className="rounded-2xl px-[10px] py-[10px] flex items-center gap-4"
                         style={{
-                          background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                          border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
+                          background:
+                            "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                          border:
+                            "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
                         }}
                       >
                         <span
@@ -1266,8 +1311,10 @@ export default function WrappedPage() {
                       <div
                         className="rounded-2xl overflow-hidden group cursor-pointer"
                         style={{
-                          background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                          border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
+                          background:
+                            "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                          border:
+                            "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
                         }}
                       >
                         {album.albumArt ? (
@@ -1289,7 +1336,9 @@ export default function WrappedPage() {
                             className="text-xs font-bold"
                             style={{
                               color:
-                                i === 0 ? "var(--color-primary)" : "var(--color-text-muted)",
+                                i === 0
+                                  ? "var(--color-primary)"
+                                  : "var(--color-text-muted)",
                             }}
                           >
                             #{i + 1}
@@ -1321,8 +1370,10 @@ export default function WrappedPage() {
               <div
                 className="wrapped-section rounded-3xl p-[15px] sm:p-8 mt-[50px] mb-6"
                 style={{
-                  background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                  border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
+                  background:
+                    "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                  border:
+                    "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
                 }}
               >
                 <SectionLabel>{activityTitle(period, year)}</SectionLabel>
@@ -1345,10 +1396,13 @@ export default function WrappedPage() {
                     />
                     <YAxis hide />
                     <Tooltip
-                      cursor={{ fill: "color-mix(in srgb, var(--color-text) 5%, transparent)" }}
+                      cursor={{
+                        fill: "color-mix(in srgb, var(--color-text) 5%, transparent)",
+                      }}
                       contentStyle={{
                         background: "var(--color-input-background)",
-                        border: "1px solid color-mix(in srgb, var(--color-purple) 40%, transparent)",
+                        border:
+                          "1px solid color-mix(in srgb, var(--color-purple) 40%, transparent)",
                         borderRadius: 10,
                         color: "var(--color-text)",
                         fontFamily: "'Space Grotesk', sans-serif",
@@ -1384,8 +1438,14 @@ export default function WrappedPage() {
                         x2="0"
                         y2="1"
                       >
-                        <stop offset="0%" style={{ stopColor: "var(--color-primary)" }} />
-                        <stop offset="100%" style={{ stopColor: "var(--color-purple)" }} />
+                        <stop
+                          offset="0%"
+                          style={{ stopColor: "var(--color-primary)" }}
+                        />
+                        <stop
+                          offset="100%"
+                          style={{ stopColor: "var(--color-purple)" }}
+                        />
                       </linearGradient>
                     </defs>
                   </BarChart>
@@ -1440,13 +1500,18 @@ export default function WrappedPage() {
                     <div
                       className="rounded-2xl p-[15px]"
                       style={{
-                        background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                        border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
+                        background:
+                          "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                        border:
+                          "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
                       }}
                     >
                       <div className="flex items-center gap-2 mb-3">
                         <div className="mr-[5px]">
-                          <IconSparkles size={14} color="var(--color-warning)" />
+                          <IconSparkles
+                            size={14}
+                            color="var(--color-warning)"
+                          />
                         </div>
                         <SectionLabel>First scrobble of {scope}</SectionLabel>
                       </div>
@@ -1488,8 +1553,10 @@ export default function WrappedPage() {
                     <div
                       className="rounded-2xl p-[15px]"
                       style={{
-                        background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                        border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
+                        background:
+                          "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                        border:
+                          "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
                       }}
                     >
                       <div className="flex items-center gap-2 mb-3">
@@ -1538,8 +1605,10 @@ export default function WrappedPage() {
             <div
               className="wrapped-section rounded-3xl p-[18px] sm:p-8"
               style={{
-                background: "color-mix(in srgb, var(--color-text) 4%, transparent)",
-                border: "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
+                background:
+                  "color-mix(in srgb, var(--color-text) 4%, transparent)",
+                border:
+                  "1px solid color-mix(in srgb, var(--color-text) 7%, transparent)",
               }}
             >
               <SectionLabel>Share your Wrapped</SectionLabel>
@@ -1591,7 +1660,8 @@ export default function WrappedPage() {
                     disabled={downloading}
                     className="flex items-center gap-2 px-6 py-3 rounded-full font-bold text-[var(--color-on-primary)] transition-opacity"
                     style={{
-                      background: "linear-gradient(135deg, var(--color-primary), var(--color-purple))",
+                      background:
+                        "linear-gradient(135deg, var(--color-primary), var(--color-purple))",
                       opacity: downloading ? 0.6 : 1,
                       cursor: downloading ? "not-allowed" : "pointer",
                       border: "none",

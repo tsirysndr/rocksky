@@ -4,7 +4,20 @@ import {
   type WrappedPeriod,
 } from "../../api/wrapped";
 
-const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTH_LABELS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "2026" for a calendar year, "the last 2 weeks" for a rolling window. */
