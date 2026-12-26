@@ -77,6 +77,23 @@ export interface DjHostEntry {
 const ANNOUNCE_INTERVAL_MS = 5000;
 const HOST_STALE_MS = 16000;
 
+// Every tab of a browser profile registers its own relay device, so a
+// console would otherwise list its sibling tabs on the same machine as
+// engines. Announcements carry a per-profile id and a console drops its own.
+let browserId: string | null = null;
+function ownBrowserId(): string {
+  if (browserId) return browserId;
+  try {
+    const stored = localStorage.getItem("dj:browser-id");
+    if (stored) return (browserId = stored);
+    const fresh = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem("dj:browser-id", fresh);
+    return (browserId = fresh);
+  } catch {
+    return (browserId = Math.random().toString(36).slice(2));
+  }
+}
+
 type SignalFrame = {
   deviceId: string;
   action: string;
@@ -123,6 +140,7 @@ function announce() {
     kind: "present",
     name: host.name,
     ready: host.available,
+    browser: ownBrowserId(),
   });
 }
 
@@ -177,10 +195,13 @@ export function dispatchDjSignal(frame: SignalFrame) {
     message?: string;
     name?: string;
     ready?: boolean;
+    browser?: string;
   } | null;
   if (!p) return;
   if (p.kind === "present") {
-    if (!frame.deviceId || frame.deviceId === relay?.deviceId) return;
+    if (!frame.deviceId) return;
+    if (frame.deviceId === relay?.deviceId || p.browser === ownBrowserId())
+      return;
     hosts.set(frame.deviceId, {
       deviceId: frame.deviceId,
       name: p.name || "Browser",
