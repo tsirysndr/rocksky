@@ -34,6 +34,7 @@ impl Broadcast {
         }
     }
 
+    #[cfg(test)]
     pub fn held(&self) -> bool {
         self.held
     }

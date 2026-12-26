@@ -173,6 +173,7 @@ mod tests {
         Pcm {
             samples,
             sample_rate: rate,
+            replay_gain: None,
         }
     }
 

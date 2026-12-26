@@ -294,7 +294,8 @@ state
 │   ├── loop { start, end, beats }, loopBeats, jumpBeats
 │   ├── gain, eq[3], kills[3], filter, fader
 │   ├── fx { kind, on, amount, param }
-│   └── headphones
+│   ├── headphones
+│   └── replayGain                dB applied from the file's tags, null when untagged
 └── mixer
     ├── crossfader, master, masterBpm
     ├── masterMode, masterManualBpm
@@ -322,7 +323,7 @@ sequenceDiagram
     S->>W: fetch, decode, analyse
     Note over W: console's stream URL first,<br/>then uploadId / trackId through the resolver
     Note over W: symphonia, else Rockbox codecs<br/>(WavPack, TTA, APE, Musepack, Opus…)
-    Note over W: peaks · beat offset · tempo when the library has none
+    Note over W: peaks · beat offset · tempo when the library has none · ReplayGain tags
     W->>E: Loaded (pcm, bpm, beatOffset)
     E-->>C: state (duration, bpm, loading: false)
     S-->>C: peaks (sliced)
@@ -356,7 +357,11 @@ flowchart LR
   glides over about 15 ms, and telemetry leaves through atomics so the
   service never touches the audio thread.
 - **Decks** read decoded stereo at the file's own rate with a fractional
-  step, so a 96 kHz file on a 48 kHz output needs no resampler. Loops wrap
+  step, so a 96 kHz file on a 48 kHz output needs no resampler. Every
+  engine, playerd and browser alike, applies the track's ReplayGain from
+  the file's tags by default, folded into the trim and held back so the
+  tagged peak cannot clip; `replayGain` in the deck state says what was
+  applied. Loops wrap
   sample-accurately. Keylock is granular overlap-add with 1024-frame hops
   under a Hann window, the same algorithm as the browser's worklet.
 - **EQ** is the browser console's circuit ported to biquads: per band a wide

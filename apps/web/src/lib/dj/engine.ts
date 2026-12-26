@@ -23,6 +23,7 @@ import {
   rockboxDecoderAvailable,
 } from "./rockboxDecode";
 import type { Signaller } from "./signal";
+import { readReplayGain, replayGainFactor } from "./replaygain";
 import { atPhraseBoundary, planTransition } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
@@ -88,6 +89,8 @@ export interface DeckState {
   filter: number;
   fader: number;
   headphones: boolean;
+  /** Track gain in dB applied from the file's tags; null when untagged. */
+  replayGain: number | null;
 }
 
 export interface MixerState {
@@ -187,6 +190,7 @@ const initialDeck = (): DeckState => ({
   filter: 0,
   fader: 1,
   headphones: false,
+  replayGain: null,
 });
 
 const dB = (v: number) => 10 ** (v / 20);
@@ -213,6 +217,7 @@ class Deck {
   private lastTime = 0;
   private rateNow = 0;
   private bend = 1;
+  private replay = 1;
   private cuePreview = false;
   private abort: AbortController | null = null;
   private level = new Float32Array(2048);
@@ -405,6 +410,8 @@ class Deck {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const bytes = await res.arrayBuffer();
       if (abort.signal.aborted) return;
+      // decodeAudioData detaches the buffer, so the tags are read first.
+      const rg = readReplayGain(bytes);
       const buffer = await this.engine.decode(
         bytes,
         res.headers.get("content-type"),
@@ -423,6 +430,8 @@ class Deck {
         (_, c) => buffer.getChannelData(c).slice(),
       );
       this.peaks = peaks;
+      this.replay = replayGainFactor(rg);
+      this.applyTrim();
       this.post(
         { type: "load", channels },
         channels.map((c) => c.buffer),
@@ -434,6 +443,7 @@ class Deck {
         duration: buffer.duration,
         bpm,
         beatOffset,
+        replayGain: rg?.gainDb ?? null,
       });
       this.engine.recomputeMaster();
       if (this.state.sync) this.sync(true);
@@ -449,6 +459,8 @@ class Deck {
     if (this.remote) this.cmd("unload");
     else this.post({ type: "unload" });
     this.peaks = null;
+    this.replay = 1;
+    if (!this.remote) this.applyTrim();
     this.patch({
       ...initialDeck(),
       gain: this.state.gain,
@@ -855,8 +867,14 @@ class Deck {
       this.cmdRt("gain", { value: v });
       return;
     }
+    this.applyTrim();
+  }
+
+  /** The trim knob and the track's ReplayGain, folded into one gain. */
+  private applyTrim() {
+    if (!this.trim) return;
     this.trim.gain.setTargetAtTime(
-      dB(v * 12),
+      dB(this.state.gain * 12) * this.replay,
       this.engine.ctx.currentTime,
       0.02,
     );
@@ -1189,6 +1207,7 @@ export class DjEngine {
         keylock: r.keylock,
         fx: r.fx as FxState,
         headphones: r.headphones,
+        replayGain: r.replayGain ?? null,
       };
       if (!track) this.decks[id].peaks = null;
     }

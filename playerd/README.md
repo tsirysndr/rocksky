@@ -669,7 +669,8 @@ ice_servers = ["stun:stun.l.google.com:19302"]
 ```
 
 The engine opens its output only when a console connects and is independent
-of the regular queue. With the [live HLS broadcast](#live-hls-broadcast)
+of the regular queue. Tracks play at ReplayGain level when their tags carry
+one, like the regular player. With the [live HLS broadcast](#live-hls-broadcast)
 enabled, the DJ mix takes the stream over whenever a deck plays and hands it
 back to the regular player a moment after the last deck stops. The wire
 protocol, signalling and engine are described in

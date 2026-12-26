@@ -93,6 +93,7 @@ function deckOut(d: DeckState): RemoteDeckState {
     fader: d.fader,
     fx: d.fx,
     headphones: d.headphones,
+    replayGain: d.replayGain,
   };
 }
 

@@ -48,6 +48,7 @@ export interface RemoteDeckState {
   fader: number;
   fx: { kind: string; on: boolean; amount: number; param: number };
   headphones: boolean;
+  replayGain?: number | null;
 }
 
 export interface RemoteState {

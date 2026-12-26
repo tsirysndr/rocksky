@@ -227,6 +227,9 @@ pub struct DeckState {
     pub fader: f32,
     pub fx: FxState,
     pub headphones: bool,
+    /// Track gain in dB the engine applies from the file's tags.
+    #[serde(rename = "replayGain")]
+    pub replay_gain: Option<f32>,
 }
 
 impl Default for DeckState {
@@ -255,6 +258,7 @@ impl Default for DeckState {
             fader: 1.0,
             fx: FxState::default(),
             headphones: false,
+            replay_gain: None,
         }
     }
 }

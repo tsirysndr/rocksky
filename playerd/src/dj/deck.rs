@@ -233,6 +233,7 @@ mod tests {
         Arc::new(Pcm {
             samples,
             sample_rate: 48000,
+            replay_gain: None,
         })
     }
 
@@ -273,6 +274,7 @@ mod tests {
             Arc::new(Pcm {
                 samples: vec![0.0; 2 * 2000],
                 sample_rate: 96000,
+                replay_gain: None,
             }),
             48000,
         );
@@ -296,6 +298,7 @@ mod tests {
         let pcm = Arc::new(Pcm {
             samples,
             sample_rate: rate,
+            replay_gain: None,
         });
         let zero_crossings = |keylock: bool| {
             let mut d = Deck::new();

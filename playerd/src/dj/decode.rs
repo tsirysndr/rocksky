@@ -20,6 +20,63 @@ pub struct Pcm {
     /// Interleaved stereo samples.
     pub samples: Vec<f32>,
     pub sample_rate: u32,
+    /// The track's ReplayGain tags, when the file carries them.
+    pub replay_gain: Option<ReplayGainTag>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReplayGainTag {
+    pub gain_db: f32,
+    pub peak: Option<f32>,
+}
+
+impl ReplayGainTag {
+    /// The linear factor to apply, held back so the track's peak cannot clip.
+    pub fn factor(self) -> f32 {
+        let mut factor = 10f32.powf(self.gain_db / 20.0);
+        if let Some(peak) = self.peak.filter(|p| *p > 0.0) {
+            factor = factor.min(1.0 / peak);
+        }
+        factor
+    }
+}
+
+fn parse_db(text: &str) -> Option<f32> {
+    let trimmed = text.trim();
+    let end = trimmed
+        .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '-' || c == '+'))
+        .unwrap_or(trimmed.len());
+    trimmed[..end].parse::<f32>().ok()
+}
+
+/// ReplayGain from symphonia's tag list: the standard tags first, then the
+/// raw keys for containers whose mapping symphonia does not know.
+fn replay_gain_from_tags(tags: &[symphonia::core::meta::Tag]) -> Option<ReplayGainTag> {
+    use symphonia::core::meta::{RawValue, StandardTag};
+    let mut gain = None;
+    let mut peak = None;
+    for tag in tags {
+        match &tag.std {
+            Some(StandardTag::ReplayGainTrackGain(v)) => gain = parse_db(v),
+            Some(StandardTag::ReplayGainTrackPeak(v)) => peak = parse_db(v),
+            _ => {
+                let key = tag.raw.key.to_ascii_lowercase();
+                let text = match &tag.raw.value {
+                    RawValue::String(s) => Some(s.to_string()),
+                    RawValue::Float(f) => Some(f.to_string()),
+                    _ => None,
+                };
+                if let Some(text) = text {
+                    if key.ends_with("replaygain_track_gain") {
+                        gain = gain.or_else(|| parse_db(&text));
+                    } else if key.ends_with("replaygain_track_peak") {
+                        peak = peak.or_else(|| parse_db(&text));
+                    }
+                }
+            }
+        }
+    }
+    gain.map(|gain_db| ReplayGainTag { gain_db, peak })
 }
 
 impl Pcm {
@@ -60,6 +117,12 @@ fn decode_rockbox(bytes: &[u8], ext: &str) -> Result<Pcm> {
         std::env::temp_dir().join(format!("playerd-dj-{}-{stamp}.{ext}", std::process::id()));
     std::fs::write(&path, bytes).with_context(|| format!("writing {}", path.display()))?;
     let decoded = rockbox_codecs::decode_file_sync(&path).map_err(|e| anyhow::anyhow!("{e}"));
+    let replay_gain = rockbox_metadata::read(&path).ok().and_then(|m| {
+        m.replaygain.track_gain_db.map(|gain_db| ReplayGainTag {
+            gain_db,
+            peak: m.replaygain.track_peak,
+        })
+    });
     let _ = std::fs::remove_file(&path);
     let decoded = decoded?;
     if decoded.pcm.is_empty() || decoded.sample_rate == 0 {
@@ -68,6 +131,7 @@ fn decode_rockbox(bytes: &[u8], ext: &str) -> Result<Pcm> {
     Ok(Pcm {
         samples: decoded.pcm.iter().map(|&s| s as f32 / 32768.0).collect(),
         sample_rate: decoded.sample_rate,
+        replay_gain,
     })
 }
 
@@ -137,6 +201,10 @@ fn decode_symphonia(bytes: Vec<u8>, hint: Option<&str>) -> Result<Pcm> {
         .clone();
     let mut decoder = symphonia::default::get_codecs()
         .make_audio_decoder(&codec_params, &AudioDecoderOptions::default())?;
+    let mut replay_gain = format
+        .metadata()
+        .skip_to_latest()
+        .and_then(|rev| replay_gain_from_tags(&rev.media.tags));
     let mut sample_rate = 0u32;
     let mut samples: Vec<f32> = Vec::new();
     let mut interleaved: Vec<f32> = Vec::new();
@@ -183,9 +251,17 @@ fn decode_symphonia(bytes: Vec<u8>, hint: Option<&str>) -> Result<Pcm> {
     if samples.is_empty() || sample_rate == 0 {
         bail!("nothing decoded");
     }
+    // Tags that only turned up while reading (Ogg comment headers come after the probe).
+    if replay_gain.is_none() {
+        replay_gain = format
+            .metadata()
+            .skip_to_latest()
+            .and_then(|rev| replay_gain_from_tags(&rev.media.tags));
+    }
     Ok(Pcm {
         samples,
         sample_rate,
+        replay_gain,
     })
 }
 
@@ -227,6 +303,70 @@ mod tests {
         );
         let peak = pcm.samples.iter().fold(0f32, |m, s| m.max(s.abs()));
         assert!(peak > 0.3 && peak <= 1.0, "{peak}");
+    }
+
+    fn tagged(ext: &str, codec_args: &[&str]) -> Option<Vec<u8>> {
+        let dir = std::env::temp_dir().join("playerd-dj-decode-tests");
+        std::fs::create_dir_all(&dir).ok()?;
+        let path = dir.join(format!("tagged.{ext}"));
+        let status = std::process::Command::new("ffmpeg")
+            .args([
+                "-y",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=440:duration=1",
+            ])
+            .args([
+                "-metadata",
+                "REPLAYGAIN_TRACK_GAIN=-6.50 dB",
+                "-metadata",
+                "REPLAYGAIN_TRACK_PEAK=0.80",
+            ])
+            .args(codec_args)
+            .arg(&path)
+            .status()
+            .ok()?;
+        status
+            .success()
+            .then(|| std::fs::read(&path).ok())
+            .flatten()
+    }
+
+    #[test]
+    fn replay_gain_tags_are_read_from_flac_mp3_and_opus() {
+        for (ext, args) in [
+            ("flac", vec!["-ac", "2"]),
+            ("mp3", vec!["-ac", "2", "-id3v2_version", "3"]),
+            ("opus", vec!["-ac", "2", "-c:a", "libopus"]),
+        ] {
+            let Some(bytes) = tagged(ext, &args) else {
+                return;
+            };
+            let pcm = decode(bytes, Some(ext)).unwrap();
+            let rg = pcm
+                .replay_gain
+                .unwrap_or_else(|| panic!("no replaygain in {ext}"));
+            assert!((rg.gain_db + 6.5).abs() < 0.01, "{ext}: {}", rg.gain_db);
+            let peak = rg.peak.unwrap_or_else(|| panic!("no peak in {ext}"));
+            assert!((peak - 0.8).abs() < 1e-3, "{ext}: {peak}");
+        }
+    }
+
+    #[test]
+    fn replay_gain_factor_respects_the_peak() {
+        let quiet = ReplayGainTag {
+            gain_db: -6.0206,
+            peak: None,
+        };
+        assert!((quiet.factor() - 0.5).abs() < 1e-3);
+        let loud = ReplayGainTag {
+            gain_db: 6.0,
+            peak: Some(0.8),
+        };
+        assert!((loud.factor() - 1.25).abs() < 1e-3);
     }
 
     #[test]

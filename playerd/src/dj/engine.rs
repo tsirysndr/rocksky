@@ -345,6 +345,8 @@ struct Channel {
     filter: SweepFilter,
     effect: Option<Effect>,
     cue_send: Smooth,
+    /// ReplayGain factor for the loaded track, folded into the trim.
+    replay: f32,
     trim: Smooth,
     fader: Smooth,
     cross: Smooth,
@@ -393,6 +395,7 @@ impl Mixer {
             filter: SweepFilter::new(rate as f32),
             effect: None,
             cue_send: Smooth::new(0.0),
+            replay: 1.0,
             trim: Smooth::new(1.0),
             fader: Smooth::new(1.0),
             cross: Smooth::new(std::f32::consts::FRAC_1_SQRT_2),
@@ -470,7 +473,7 @@ impl Mixer {
                 if ch.deck.take_ended() {
                     ended[i] = true;
                 }
-                let t = ch.trim.value;
+                let t = ch.trim.value * ch.replay;
                 frame[0] *= t;
                 frame[1] *= t;
                 ch.eq.process(&mut frame);
@@ -578,6 +581,7 @@ impl Mixer {
                 let ch = &mut self.channels[deck];
                 ch.deck.unload();
                 ch.cue_preview = false;
+                ch.replay = 1.0;
                 self.bump();
             }
             EngineMsg::Loaded {
@@ -587,11 +591,14 @@ impl Mixer {
                 beat_offset,
             } => {
                 let duration = pcm.duration_secs();
+                let replay_gain = pcm.replay_gain;
+                self.channels[deck].replay = replay_gain.map(|rg| rg.factor()).unwrap_or(1.0);
                 self.channels[deck].deck.load(pcm, self.rate);
                 let mut s = self.state.lock().unwrap();
                 let d = Self::deck_state(&mut s, deck);
                 d.loading = false;
                 d.duration = duration;
+                d.replay_gain = replay_gain.map(|rg| rg.gain_db);
                 d.bpm = bpm;
                 d.beat_offset = beat_offset;
                 let pitch = d.pitch as f64;
