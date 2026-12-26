@@ -6,6 +6,7 @@
 //! thread; the logical state lives behind a mutex the audio thread only
 //! takes when a command changes it.
 
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
@@ -16,7 +17,8 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use super::deck::{Deck, Loop};
 use super::decode::Pcm;
 use super::eq::{ChannelEq, Smooth, SweepFilter};
-use super::protocol::{Command, DeckState, LoopState, State, TrackRef};
+use super::fx::{Effect, FxKind};
+use super::protocol::{Command, DeckState, FxState, LoopState, State, TrackRef};
 
 pub const PITCH_RANGE: f32 = 16.0;
 const LOOP_SIZES: [f32; 9] = [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0];
@@ -39,7 +41,42 @@ pub enum EngineMsg {
         deck: usize,
         error: String,
     },
+    /// Where the cue bus goes: a ring the headphone stream drains, or nowhere.
+    CueRing(Option<Arc<CueRing>>),
     Shutdown,
+}
+
+/// Interleaved stereo frames at the engine rate, written by the mixer and
+/// read by the headphone stream. Bounded so a stalled reader never grows it.
+pub struct CueRing {
+    frames: Mutex<VecDeque<f32>>,
+    capacity: usize,
+}
+
+impl CueRing {
+    fn new(rate: u32) -> Self {
+        CueRing {
+            frames: Mutex::new(VecDeque::new()),
+            capacity: (rate as usize / 4) * 2,
+        }
+    }
+
+    fn push(&self, frame: [f32; 2]) {
+        let mut q = self.frames.lock().unwrap();
+        if q.len() + 2 > self.capacity {
+            return;
+        }
+        q.push_back(frame[0]);
+        q.push_back(frame[1]);
+    }
+
+    fn pop(&self) -> Option<[f32; 2]> {
+        let mut q = self.frames.lock().unwrap();
+        if q.len() < 2 {
+            return None;
+        }
+        Some([q.pop_front().unwrap(), q.pop_front().unwrap()])
+    }
 }
 
 /// Telemetry the audio thread publishes every block.
@@ -81,6 +118,15 @@ pub struct Engine {
     pub state: Arc<Mutex<State>>,
     pub telemetry: Arc<Telemetry>,
     pub sample_rate: u32,
+    cue_stop: Mutex<Option<Arc<AtomicBool>>>,
+}
+
+/// Names of every output the host offers, for the headphone picker.
+pub fn output_device_names() -> Vec<String> {
+    let host = cpal::default_host();
+    host.output_devices()
+        .map(|devices| devices.filter_map(|d| d.name().ok()).collect())
+        .unwrap_or_default()
 }
 
 impl Engine {
@@ -98,6 +144,7 @@ impl Engine {
         let (tx, rx) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let mixer = Mixer::new(sample_rate, state.clone(), telemetry.clone(), rx);
+        state.lock().unwrap().mixer.headphone_devices = output_device_names();
         std::thread::Builder::new()
             .name("dj-audio".into())
             .spawn(move || run_audio_thread(device, default, channels, mixer, ready_tx))?;
@@ -110,7 +157,52 @@ impl Engine {
             state,
             telemetry,
             sample_rate,
+            cue_stop: Mutex::new(None),
         })
+    }
+
+    /// Routes the cue bus to the named output, or closes it. Blocking: opens
+    /// a stream, so call it off the async runtime.
+    pub fn set_headphone_device(&self, name: Option<String>) -> Result<()> {
+        if let Some(stop) = self.cue_stop.lock().unwrap().take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+        let _ = self.tx.send(EngineMsg::CueRing(None));
+        let devices = output_device_names();
+        let result = match &name {
+            None => Ok(()),
+            Some(name) => {
+                let host = cpal::default_host();
+                let device = host
+                    .output_devices()?
+                    .find(|d| d.name().ok().as_deref() == Some(name.as_str()))
+                    .ok_or_else(|| anyhow!("no output named {name}"))?;
+                let ring = Arc::new(CueRing::new(self.sample_rate));
+                let stop = Arc::new(AtomicBool::new(false));
+                let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
+                let engine_rate = self.sample_rate;
+                let thread_ring = ring.clone();
+                let thread_stop = stop.clone();
+                std::thread::Builder::new()
+                    .name("dj-cue".into())
+                    .spawn(move || {
+                        run_cue_thread(device, engine_rate, thread_ring, thread_stop, ready_tx)
+                    })?;
+                ready_rx
+                    .recv()
+                    .map_err(|_| anyhow!("cue thread died"))?
+                    .map_err(|e| anyhow!(e))?;
+                *self.cue_stop.lock().unwrap() = Some(stop);
+                let _ = self.tx.send(EngineMsg::CueRing(Some(ring)));
+                Ok(())
+            }
+        };
+        let mut s = self.state.lock().unwrap();
+        s.mixer.headphone_devices = devices;
+        s.mixer.headphone_device = if result.is_ok() { name } else { None };
+        drop(s);
+        self.telemetry.version.fetch_add(1, Ordering::Relaxed);
+        result
     }
 
     pub fn send(&self, msg: EngineMsg) {
@@ -124,8 +216,73 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
+        if let Some(stop) = self.cue_stop.lock().unwrap().take() {
+            stop.store(true, Ordering::Relaxed);
+        }
         let _ = self.tx.send(EngineMsg::Shutdown);
     }
+}
+
+/// Drains the cue ring into a second output, resampling linearly when that
+/// device runs at another rate. Underruns play silence rather than block.
+fn run_cue_thread(
+    device: cpal::Device,
+    engine_rate: u32,
+    ring: Arc<CueRing>,
+    stop: Arc<AtomicBool>,
+    ready: Sender<Result<(), String>>,
+) {
+    let default = match device.default_output_config() {
+        Ok(c) => c,
+        Err(e) => {
+            let _ = ready.send(Err(format!("cue output config: {e}")));
+            return;
+        }
+    };
+    let out_rate = default.sample_rate().0;
+    let channels = default.channels() as usize;
+    let config: cpal::StreamConfig = default.into();
+    let step = engine_rate as f64 / out_rate as f64;
+    let mut last = [0f32; 2];
+    let mut next = [0f32; 2];
+    let mut frac = 1.0f64;
+    let stream = device.build_output_stream(
+        &config,
+        move |data: &mut [f32], _| {
+            for frame in data.chunks_mut(channels.max(1)) {
+                frac += step;
+                while frac >= 1.0 {
+                    last = next;
+                    next = ring.pop().unwrap_or([0.0, 0.0]);
+                    frac -= 1.0;
+                }
+                let f = frac as f32;
+                let l = last[0] + (next[0] - last[0]) * f;
+                let r = last[1] + (next[1] - last[1]) * f;
+                for (c, slot) in frame.iter_mut().enumerate() {
+                    *slot = if c == 0 { l } else { r };
+                }
+            }
+        },
+        |e| tracing::warn!(error = %e, "dj cue stream error"),
+        None,
+    );
+    let stream = match stream {
+        Ok(s) => s,
+        Err(e) => {
+            let _ = ready.send(Err(format!("cannot open cue output: {e}")));
+            return;
+        }
+    };
+    if let Err(e) = stream.play() {
+        let _ = ready.send(Err(format!("cannot start cue output: {e}")));
+        return;
+    }
+    let _ = ready.send(Ok(()));
+    while !stop.load(Ordering::Relaxed) {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    drop(stream);
 }
 
 fn run_audio_thread(
@@ -182,6 +339,8 @@ struct Channel {
     deck: Deck,
     eq: ChannelEq,
     filter: SweepFilter,
+    effect: Option<Effect>,
+    cue_send: Smooth,
     trim: Smooth,
     fader: Smooth,
     cross: Smooth,
@@ -201,6 +360,7 @@ struct Mixer {
     clock: u64,
     stopped: bool,
     master_peak: f32,
+    cue: Option<Arc<CueRing>>,
 }
 
 fn db(v: f32) -> f32 {
@@ -226,6 +386,8 @@ impl Mixer {
             deck: Deck::new(),
             eq: ChannelEq::new(rate as f32),
             filter: SweepFilter::new(rate as f32),
+            effect: None,
+            cue_send: Smooth::new(0.0),
             trim: Smooth::new(1.0),
             fader: Smooth::new(1.0),
             cross: Smooth::new(std::f32::consts::FRAC_1_SQRT_2),
@@ -244,6 +406,7 @@ impl Mixer {
             clock: 0,
             stopped: false,
             master_peak: 0.0,
+            cue: None,
         }
     }
 
@@ -276,6 +439,10 @@ impl Mixer {
         for ch in &mut self.channels {
             ch.eq.settle(coeff);
             ch.filter.settle(coeff);
+            if let Some(fx) = ch.effect.as_mut() {
+                fx.settle(coeff);
+            }
+            ch.cue_send.step(coeff);
             ch.trim.step(coeff);
             ch.fader.step(coeff);
             ch.cross.step(coeff);
@@ -287,6 +454,7 @@ impl Mixer {
         let mut ended = [false; 2];
         for f in 0..frames {
             let mut mix = [0f32; 2];
+            let mut cue = [0f32; 2];
             for (i, ch) in self.channels.iter_mut().enumerate() {
                 let mut frame = ch.deck.render();
                 if ch.deck.take_ended() {
@@ -297,6 +465,12 @@ impl Mixer {
                 frame[1] *= t;
                 ch.eq.process(&mut frame);
                 ch.filter.process(&mut frame);
+                if let Some(fx) = ch.effect.as_mut() {
+                    fx.process(&mut frame);
+                }
+                let send = ch.cue_send.value;
+                cue[0] += frame[0] * send;
+                cue[1] += frame[1] * send;
                 let g = ch.fader.value * ch.fader.value;
                 frame[0] *= g;
                 frame[1] *= g;
@@ -320,6 +494,9 @@ impl Mixer {
             mix[0] *= gain;
             mix[1] *= gain;
             self.master_peak = self.master_peak.max(mix[0].abs().max(mix[1].abs()));
+            if let Some(ring) = &self.cue {
+                ring.push(cue);
+            }
             let base = f * out_channels;
             for c in 0..out_channels {
                 out[base + c] = mix[c.min(1)];
@@ -360,6 +537,7 @@ impl Mixer {
     fn handle(&mut self, msg: EngineMsg) {
         match msg {
             EngineMsg::Shutdown => self.stopped = true,
+            EngineMsg::CueRing(ring) => self.cue = ring,
             EngineMsg::LoadStarted { deck, track } => {
                 let mut s = self.state.lock().unwrap();
                 let d = Self::deck_state(&mut s, deck);
@@ -468,6 +646,10 @@ impl Mixer {
     /// Master tempo: the playing deck the crossfader favours, else any loaded deck.
     fn recompute_master(&mut self) {
         let mut s = self.state.lock().unwrap();
+        if s.mixer.master_mode == "manual" {
+            s.mixer.master_bpm = Some(s.mixer.master_manual_bpm);
+            return;
+        }
         let weight = |i: usize| {
             let x = s.mixer.crossfader;
             let c = if i == 0 {
@@ -779,6 +961,81 @@ impl Mixer {
                     self.sync(i, on);
                 }
             }
+            Keylock { deck, on } => {
+                if let Some(i) = deck_index(&deck) {
+                    self.channels[i].deck.keylock = on;
+                    let mut s = self.state.lock().unwrap();
+                    Self::deck_state(&mut s, i).keylock = on;
+                    drop(s);
+                    self.bump();
+                }
+            }
+            Fx {
+                deck,
+                kind,
+                on,
+                amount,
+                param,
+            } => {
+                let Some(i) = deck_index(&deck) else { return };
+                let Some(parsed) = FxKind::parse(&kind) else {
+                    return;
+                };
+                let ch = &mut self.channels[i];
+                if !on {
+                    ch.effect = None;
+                } else if ch.effect.as_ref().map(|e| e.kind) != Some(parsed) {
+                    ch.effect = Some(Effect::new(parsed, self.rate as f32));
+                }
+                if let Some(fx) = ch.effect.as_mut() {
+                    fx.set(amount, param);
+                }
+                let mut s = self.state.lock().unwrap();
+                Self::deck_state(&mut s, i).fx = FxState {
+                    kind: parsed.name().into(),
+                    on,
+                    amount: amount.clamp(0.0, 1.0),
+                    param: param.clamp(0.0, 1.0),
+                };
+                drop(s);
+                self.bump();
+            }
+            Headphones { deck, on } => {
+                if let Some(i) = deck_index(&deck) {
+                    self.channels[i].cue_send.target = if on { 1.0 } else { 0.0 };
+                    let mut s = self.state.lock().unwrap();
+                    Self::deck_state(&mut s, i).headphones = on;
+                    drop(s);
+                    self.bump();
+                }
+            }
+            HeadphoneDevice { .. } => {}
+            MasterMode { mode, bpm } => {
+                let manual = mode == "manual";
+                {
+                    let mut s = self.state.lock().unwrap();
+                    s.mixer.master_mode = if manual {
+                        "manual".into()
+                    } else {
+                        "auto".into()
+                    };
+                    if bpm > 0.0 {
+                        s.mixer.master_manual_bpm =
+                            ((bpm.clamp(40.0, 240.0)) * 100.0).round() / 100.0;
+                    }
+                }
+                self.recompute_master();
+                for i in 0..2 {
+                    let synced = {
+                        let s = self.state.lock().unwrap();
+                        (if i == 0 { &s.a } else { &s.b }).sync
+                    };
+                    if synced {
+                        self.sync(i, true);
+                    }
+                }
+                self.bump();
+            }
             Eq { deck, band, value } => {
                 if let Some(i) = deck_index(&deck) {
                     if (band as usize) < 3 {
@@ -881,7 +1138,11 @@ impl Mixer {
             let od = if other == 0 { &s.a } else { &s.b };
             let md = if i == 0 { &s.a } else { &s.b };
             (
-                self.effective_bpm(&s, other),
+                if s.mixer.master_mode == "manual" {
+                    Some(s.mixer.master_manual_bpm)
+                } else {
+                    self.effective_bpm(&s, other)
+                },
                 md.bpm,
                 od.bpm,
                 od.beat_offset as f64,

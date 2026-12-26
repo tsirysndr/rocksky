@@ -116,6 +116,28 @@ pub enum Command {
         deck: String,
         on: bool,
     },
+    Keylock {
+        deck: String,
+        on: bool,
+    },
+    Fx {
+        deck: String,
+        kind: String,
+        on: bool,
+        amount: f32,
+        param: f32,
+    },
+    Headphones {
+        deck: String,
+        on: bool,
+    },
+    HeadphoneDevice {
+        name: Option<String>,
+    },
+    MasterMode {
+        mode: String,
+        bpm: f32,
+    },
     Eq {
         deck: String,
         band: u8,
@@ -158,6 +180,25 @@ pub struct LoopState {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct FxState {
+    pub kind: String,
+    pub on: bool,
+    pub amount: f32,
+    pub param: f32,
+}
+
+impl Default for FxState {
+    fn default() -> Self {
+        FxState {
+            kind: "echo".into(),
+            on: false,
+            amount: 0.5,
+            param: 0.4,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct DeckState {
     pub track: Option<TrackRef>,
     pub loading: bool,
@@ -170,6 +211,7 @@ pub struct DeckState {
     #[serde(rename = "beatOffset")]
     pub beat_offset: f32,
     pub sync: bool,
+    pub keylock: bool,
     pub cue: f64,
     pub hotcues: Vec<Option<f64>>,
     #[serde(rename = "loop")]
@@ -183,6 +225,8 @@ pub struct DeckState {
     pub kills: [bool; 3],
     pub filter: f32,
     pub fader: f32,
+    pub fx: FxState,
+    pub headphones: bool,
 }
 
 impl Default for DeckState {
@@ -198,6 +242,7 @@ impl Default for DeckState {
             key: None,
             beat_offset: 0.0,
             sync: false,
+            keylock: false,
             cue: 0.0,
             hotcues: vec![None; 8],
             looping: None,
@@ -208,6 +253,8 @@ impl Default for DeckState {
             kills: [false; 3],
             filter: 0.0,
             fader: 1.0,
+            fx: FxState::default(),
+            headphones: false,
         }
     }
 }
@@ -218,6 +265,14 @@ pub struct MixerState {
     pub master: f32,
     #[serde(rename = "masterBpm")]
     pub master_bpm: Option<f32>,
+    #[serde(rename = "masterMode")]
+    pub master_mode: String,
+    #[serde(rename = "masterManualBpm")]
+    pub master_manual_bpm: f32,
+    #[serde(rename = "headphoneDevice")]
+    pub headphone_device: Option<String>,
+    #[serde(rename = "headphoneDevices")]
+    pub headphone_devices: Vec<String>,
 }
 
 impl Default for MixerState {
@@ -226,6 +281,10 @@ impl Default for MixerState {
             crossfader: 0.5,
             master: 1.0,
             master_bpm: None,
+            master_mode: "auto".into(),
+            master_manual_bpm: 128.0,
+            headphone_device: None,
+            headphone_devices: Vec::new(),
         }
     }
 }

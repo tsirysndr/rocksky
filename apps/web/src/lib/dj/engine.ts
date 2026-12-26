@@ -1,14 +1,14 @@
 import {
-  type Peaks,
   analyzeTempo,
   beatLength,
   beatPhase,
   computePeaks,
   estimateBeatOffset,
   nearestBeat,
+  type Peaks,
 } from "./analysis";
-import { type DjEq, createEq } from "./eq";
-import { type Effect, type FxKind, createEffect } from "./fx";
+import { createEq, type DjEq } from "./eq";
+import { createEffect, type Effect, type FxKind } from "./fx";
 import {
   type ConnectionPhase,
   type RemoteDeckState,
@@ -605,7 +605,10 @@ class Deck {
 
   setKeylock(on: boolean) {
     this.patch({ keylock: on });
-    if (this.remote) return;
+    if (this.remote) {
+      this.cmd("keylock", { on });
+      return;
+    }
     this.post({ type: "keylock", on });
   }
 
@@ -810,6 +813,12 @@ class Deck {
     const fx = { ...this.state.fx, ...patch };
     if (this.remote) {
       this.patch({ fx });
+      this.cmd("fx", {
+        kind: fx.kind,
+        on: fx.on,
+        amount: fx.amount,
+        param: fx.param,
+      });
       return;
     }
     const ctx = this.engine.ctx;
@@ -915,7 +924,10 @@ class Deck {
 
   setHeadphones(on: boolean) {
     this.patch({ headphones: on });
-    if (this.remote) return;
+    if (this.remote) {
+      this.cmd("headphones", { on });
+      return;
+    }
     this.cueSend.gain.setTargetAtTime(
       on ? 1 : 0,
       this.engine.ctx.currentTime,
@@ -1057,8 +1069,10 @@ class DjEngine {
   async connectRemote(signaller: Signaller, name: string): Promise<void> {
     this.disconnectRemote();
     const session = new RemoteDjSession(signaller);
-    for (const deck of Object.values(this.decks)) {
-      if (this.ctx) deck.pause();
+    // The graph may still be booting when the console opens; a deck without
+    // its worklet has nothing to pause.
+    if (this.state.ready) {
+      for (const deck of Object.values(this.decks)) deck.pause();
     }
     this.remote = session;
     this.state = {
@@ -1161,6 +1175,9 @@ class DjEngine {
         kills: r.kills,
         filter: r.filter,
         fader: r.fader,
+        keylock: r.keylock,
+        fx: r.fx as FxState,
+        headphones: r.headphones,
       };
       if (!track) this.decks[id].peaks = null;
     }
@@ -1171,10 +1188,14 @@ class DjEngine {
         ...this.state.mixer,
         crossfader: remote.mixer.crossfader,
         master: remote.mixer.master,
-        masterBpm:
-          this.state.mixer.masterMode === "manual"
-            ? this.state.mixer.masterBpm
-            : remote.mixer.masterBpm,
+        masterBpm: remote.mixer.masterBpm,
+        masterMode: remote.mixer.masterMode,
+        masterManualBpm: remote.mixer.masterManualBpm,
+        headphoneDevice: remote.mixer.headphoneDevice,
+        headphoneDevices: remote.mixer.headphoneDevices.map((name) => ({
+          id: name,
+          label: name,
+        })),
       },
     };
     this.emit();
@@ -1274,7 +1295,7 @@ class DjEngine {
 
   recomputeMaster() {
     const { mixer, decks } = this.state;
-    if (this.remote && mixer.masterMode !== "manual") return;
+    if (this.remote) return;
     if (mixer.masterMode === "manual") {
       if (mixer.masterBpm !== mixer.masterManualBpm)
         this.patchMixer({ masterBpm: mixer.masterManualBpm });
@@ -1299,6 +1320,14 @@ class DjEngine {
 
   setMasterMode(mode: "auto" | "manual") {
     this.patchMixer({ masterMode: mode });
+    if (this.remote) {
+      this.remote.send({
+        t: "master_mode",
+        mode,
+        bpm: this.state.mixer.masterManualBpm,
+      });
+      return;
+    }
     this.recomputeMaster();
     for (const id of ["a", "b"] as DeckId[])
       if (this.state.decks[id].sync) this.decks[id].sync(true);
@@ -1313,6 +1342,10 @@ class DjEngine {
       ),
     );
     this.patchMixer({ masterManualBpm: bpm, masterMode: "manual" });
+    if (this.remote) {
+      this.remote.send({ t: "master_mode", mode: "manual", bpm });
+      return;
+    }
     this.recomputeMaster();
     for (const id of ["a", "b"] as DeckId[])
       if (this.state.decks[id].sync) this.decks[id].sync(true);
@@ -1557,6 +1590,7 @@ class DjEngine {
   }
 
   async refreshHeadphoneDevices() {
+    if (this.remote) return;
     if (!navigator.mediaDevices?.enumerateDevices) return;
     try {
       const all = await navigator.mediaDevices.enumerateDevices();
@@ -1573,8 +1607,12 @@ class DjEngine {
   }
 
   async setHeadphoneDevice(id: string | null) {
-    const audio = this.cueAudio;
     this.patchMixer({ headphoneDevice: id });
+    if (this.remote) {
+      this.remote.send({ t: "headphone_device", name: id });
+      return;
+    }
+    const audio = this.cueAudio;
     if (!audio) return;
     if (id === null) {
       audio.pause();

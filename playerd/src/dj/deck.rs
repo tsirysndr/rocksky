@@ -1,7 +1,10 @@
 //! One deck: a decoded track read at a signed, fractional rate with
 //! sample-accurate loops and cues. Mirrors the browser worklet so a set
-//! behaves the same wherever it renders. Keylock and effects come in a later
-//! milestone.
+//! behaves the same wherever it renders.
+//!
+//! Keylock is granular overlap-add: fixed output grains of 2·HOP frames
+//! under a Hann window, each read from the nominal position at speed 1, so
+//! the pitch stays put while the grain starts move at the playback rate.
 
 use std::sync::Arc;
 
@@ -14,8 +17,15 @@ pub struct Loop {
     pub end: f64,
 }
 
+const HOP: usize = 1024;
+
 pub struct Deck {
     pub pcm: Option<Arc<Pcm>>,
+    pub keylock: bool,
+    grain_a: f64,
+    grain_b: f64,
+    grain_phase: usize,
+    window: Arc<[f32]>,
     /// Position in track frames.
     pub pos: f64,
     /// Base rate (1 = normal) including pitch; negative plays backwards.
@@ -33,8 +43,16 @@ pub struct Deck {
 
 impl Deck {
     pub fn new() -> Self {
+        let window: Vec<f32> = (0..2 * HOP)
+            .map(|k| 0.5 - 0.5 * ((std::f32::consts::PI * k as f32) / HOP as f32).cos())
+            .collect();
         Deck {
             pcm: None,
+            keylock: false,
+            grain_a: 0.0,
+            grain_b: -(HOP as f64),
+            grain_phase: 0,
+            window: window.into(),
             pos: 0.0,
             rate: 1.0,
             scrub: None,
@@ -55,6 +73,7 @@ impl Deck {
         self.looping = None;
         self.ramp = None;
         self.ended = false;
+        self.reset_grains();
     }
 
     pub fn unload(&mut self) {
@@ -79,6 +98,13 @@ impl Deck {
 
     pub fn seek_frames(&mut self, frames: f64) {
         self.pos = frames.clamp(0.0, self.frames());
+        self.reset_grains();
+    }
+
+    fn reset_grains(&mut self) {
+        self.grain_a = self.pos;
+        self.grain_b = self.pos - HOP as f64;
+        self.grain_phase = 0;
     }
 
     pub fn backspin(&mut self, output_rate: u32) {
@@ -131,7 +157,30 @@ impl Deck {
         if r == 0.0 {
             return [0.0, 0.0];
         }
-        let out = [self.read(&pcm, 0, self.pos), self.read(&pcm, 1, self.pos)];
+        let stretch = self.keylock
+            && self.scrub.is_none()
+            && self.ramp.is_none()
+            && r > 0.0
+            && (r - 1.0).abs() > 0.001;
+        let out = if stretch {
+            if self.grain_phase >= HOP {
+                self.grain_phase = 0;
+                self.grain_b = self.grain_a;
+                self.grain_a = self.pos;
+            }
+            let k = self.grain_phase;
+            let wa = self.window[k];
+            let wb = self.window[k + HOP];
+            let a = self.grain_a + k as f64;
+            let b = self.grain_b + (HOP + k) as f64;
+            self.grain_phase += 1;
+            [
+                self.read(&pcm, 0, a) * wa + self.read(&pcm, 0, b) * wb,
+                self.read(&pcm, 1, a) * wa + self.read(&pcm, 1, b) * wb,
+            ]
+        } else {
+            [self.read(&pcm, 0, self.pos), self.read(&pcm, 1, self.pos)]
+        };
         if let Some((from, to, left, total, pause)) = self.ramp {
             if left <= 1 {
                 self.ramp = None;
@@ -232,6 +281,38 @@ mod tests {
             d.render();
         }
         assert!((d.pos - 200.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn keylock_keeps_the_period_while_the_playhead_moves_faster() {
+        let rate = 48000u32;
+        let frames = 48000usize;
+        let mut samples = Vec::with_capacity(frames * 2);
+        for i in 0..frames {
+            let v = (2.0 * std::f32::consts::PI * 100.0 * i as f32 / rate as f32).sin();
+            samples.push(v);
+            samples.push(v);
+        }
+        let pcm = Arc::new(Pcm {
+            samples,
+            sample_rate: rate,
+        });
+        let zero_crossings = |keylock: bool| {
+            let mut d = Deck::new();
+            d.load(pcm.clone(), rate);
+            d.keylock = keylock;
+            d.rate = 1.25;
+            d.playing = true;
+            let mut out = Vec::new();
+            for _ in 0..24000 {
+                out.push(d.render()[0]);
+            }
+            out.windows(2).filter(|w| w[0] <= 0.0 && w[1] > 0.0).count()
+        };
+        let plain = zero_crossings(false);
+        let locked = zero_crossings(true);
+        assert!((plain as i32 - 62).abs() <= 2, "{plain}");
+        assert!((locked as i32 - 50).abs() <= 3, "{locked}");
     }
 
     #[test]

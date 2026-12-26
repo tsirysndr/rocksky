@@ -5,7 +5,7 @@
 // either matters, so a lost datagram costs nothing.
 
 import type { Peaks } from "./analysis";
-import { type Packable, decode, encode } from "./msgpack";
+import { decode, encode, type Packable } from "./msgpack";
 import type { Signaller } from "./signal";
 
 export const REMOTE_PROTOCOL_VERSION = 1;
@@ -35,6 +35,7 @@ export interface RemoteDeckState {
   key: string | null;
   beatOffset: number;
   sync: boolean;
+  keylock: boolean;
   cue: number;
   hotcues: (number | null)[];
   loop: { start: number; end: number; beats: number } | null;
@@ -45,12 +46,22 @@ export interface RemoteDeckState {
   kills: [boolean, boolean, boolean];
   filter: number;
   fader: number;
+  fx: { kind: string; on: boolean; amount: number; param: number };
+  headphones: boolean;
 }
 
 export interface RemoteState {
   a: RemoteDeckState;
   b: RemoteDeckState;
-  mixer: { crossfader: number; master: number; masterBpm: number | null };
+  mixer: {
+    crossfader: number;
+    master: number;
+    masterBpm: number | null;
+    masterMode: "auto" | "manual";
+    masterManualBpm: number;
+    headphoneDevice: string | null;
+    headphoneDevices: string[];
+  };
 }
 
 export interface DeckFrame {

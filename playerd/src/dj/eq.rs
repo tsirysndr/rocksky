@@ -23,6 +23,7 @@ pub enum Kind {
     Peaking,
     Lowshelf,
     Highshelf,
+    Allpass,
 }
 
 impl Biquad {
@@ -63,6 +64,14 @@ impl Biquad {
                     1.0 - alpha,
                 )
             }
+            Kind::Allpass => (
+                1.0 - alpha,
+                -2.0 * cos,
+                1.0 + alpha,
+                1.0 + alpha,
+                -2.0 * cos,
+                1.0 - alpha,
+            ),
             Kind::Peaking => (
                 1.0 + alpha * a,
                 -2.0 * cos,

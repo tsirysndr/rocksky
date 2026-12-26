@@ -208,11 +208,6 @@ function EngineSettings() {
           </Mini>
         )}
       </div>
-      {remote?.phase === "connected" && (
-        <Note>
-          Effects, keylock and headphone cue stay in this browser for now.
-        </Note>
-      )}
     </div>
   );
 }

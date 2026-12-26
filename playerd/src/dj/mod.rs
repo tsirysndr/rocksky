@@ -7,6 +7,7 @@ pub mod deck;
 pub mod decode;
 pub mod engine;
 pub mod eq;
+pub mod fx;
 pub mod protocol;
 pub mod rtc;
 pub mod tempo;
@@ -382,6 +383,20 @@ impl DjService {
                     });
                     engine.send(EngineMsg::Command(Command::Unload { deck }));
                 }
+            }
+            Command::HeadphoneDevice { name } => {
+                let engine = engine.clone();
+                let peer = peer.clone();
+                tokio::task::spawn_blocking(move || {
+                    if let Err(e) = engine.set_headphone_device(name) {
+                        tracing::warn!(error = %e, "dj headphone output");
+                        let msg = protocol::encode(&Event::Error {
+                            message: format!("Headphones: {e}"),
+                        });
+                        tokio::runtime::Handle::current()
+                            .block_on(async move { peer.send(CTL, msg).await });
+                    }
+                });
             }
             other => engine.send(EngineMsg::Command(other)),
         }
