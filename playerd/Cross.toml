@@ -1,0 +1,10 @@
+[build.env]
+# The SDK is a path dependency in the root workspace, so the whole checkout
+# must be visible in the container: export ROCKSKY_ROOT=<repo root>.
+volumes = ["ROCKSKY_ROOT"]
+
+[target.aarch64-unknown-linux-gnu]
+pre-build = [
+    "dpkg --add-architecture $CROSS_DEB_ARCH",
+    "apt-get update && apt-get --assume-yes install libasound2-dev:$CROSS_DEB_ARCH",
+]
