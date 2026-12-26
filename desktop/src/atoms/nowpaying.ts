@@ -7,6 +7,7 @@ export const nowPlayingAtom = atom<{
   songUri: string;
   albumUri: string;
   album?: string;
+  albumArtist?: string;
   duration: number;
   progress: number;
   albumArt?: string;

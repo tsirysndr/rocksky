@@ -1,3 +1,4 @@
+import { consola } from "consola";
 import dayjs from "dayjs";
 import { useAtomValue } from "jotai";
 import { useEffect, useRef } from "react";
@@ -6,7 +7,6 @@ import { nowPlayingAtom } from "../atoms/nowpaying";
 import { playerAtom } from "../atoms/player";
 import { queueAtom, queueIndexAtom } from "../atoms/queue";
 import { isTauri } from "../lib/tauri";
-import { consola } from "consola";
 
 // Submit scrobble when the user has listened to at least 50% of the track
 // or 4 minutes, whichever comes first — mirrors the Last.fm scrobble spec.
@@ -55,8 +55,11 @@ export function useUploadScrobble() {
     if ((player !== "rockbox" && player !== "dj") || !nowPlaying) return;
 
     const { sha256, title, artist, albumArt, duration, progress } = nowPlaying;
-    const album = queue[queueIndex]?.album ?? nowPlaying.album;
-    const albumArtist = queue[queueIndex]?.albumArtist ?? artist;
+    // The queue atoms belong to the regular player; the DJ decks keep their own
+    // programme, so their scrobbles must not borrow a stale queue entry.
+    const queued = player === "dj" ? undefined : queue[queueIndex];
+    const album = queued?.album ?? nowPlaying.album;
+    const albumArtist = queued?.albumArtist ?? nowPlaying.albumArtist ?? artist;
 
     // Use sha256 when available, otherwise fall back to title+artist for dedup
     const dedupeKey = sha256 || `${title}::${artist}`;
@@ -75,13 +78,13 @@ export function useUploadScrobble() {
       albumArt,
       duration,
       timestamp: Math.floor(startedAtRef.current / 1000),
-      trackNumber: queue[queueIndex]?.trackNumber ?? undefined,
-      copyrightMessage: queue[queueIndex]?.copyrightMessage ?? undefined,
-      genres: queue[queueIndex]?.genre ? [queue[queueIndex].genre!] : undefined,
-      releaseDate: queue[queueIndex]?.releaseDate
-        ? dayjs(queue[queueIndex].releaseDate).format("YYYY-MM-DD")
+      trackNumber: queued?.trackNumber ?? undefined,
+      copyrightMessage: queued?.copyrightMessage ?? undefined,
+      genres: queued?.genre ? [queued.genre] : undefined,
+      releaseDate: queued?.releaseDate
+        ? dayjs(queued.releaseDate).format("YYYY-MM-DD")
         : undefined,
-      year: queue[queueIndex]?.year ?? undefined,
+      year: queued?.year ?? undefined,
     }).catch((err) => {
       consola.error("[scrobble] failed to submit scrobble", err);
       // Allow retry on next render by resetting the flag

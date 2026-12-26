@@ -37,6 +37,7 @@ export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
     songUri: "",
     albumUri: "",
     album: track.album,
+    albumArtist: track.albumArtist,
     duration: Math.round((s.duration || track.duration) * 1000),
     progress: Math.round(deck.position() * 1000),
     albumArt: track.art ?? undefined,

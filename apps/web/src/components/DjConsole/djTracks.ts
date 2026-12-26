@@ -10,6 +10,7 @@ export function queueTrackToDjTrack(t: QueueTrack): DjTrack | null {
     title: t.title,
     artist: t.artist,
     album: t.album,
+    albumArtist: t.albumArtist || undefined,
     art: t.albumArt,
     duration: t.duration / 1000,
     url: t.streamUrl,

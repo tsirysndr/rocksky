@@ -39,6 +39,7 @@ export interface DjTrack {
   title: string;
   artist: string;
   album?: string;
+  albumArtist?: string;
   art: string | null;
   duration: number;
   url: string;
