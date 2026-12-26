@@ -91,10 +91,15 @@ const BpmButton = styled.button`
   }
 `;
 
+const GearAnchor = styled.div`
+  position: relative;
+  flex: none;
+  display: grid;
+`;
+
 const SettingsPanel = styled(Popover)`
   top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
   width: 250px;
   margin-top: 6px;
 `;
@@ -395,14 +400,17 @@ export function MasterPanel() {
   return (
     <MasterBox>
       <MasterVu>
-        <Gear
-          type="button"
-          active={settingsOpen}
-          onClick={() => setSettingsOpen((o) => !o)}
-          title="Engine, headphones and MIDI"
-        >
-          <IconSettings size={14} />
-        </Gear>
+        <GearAnchor>
+          <Gear
+            type="button"
+            active={settingsOpen}
+            onClick={() => setSettingsOpen((o) => !o)}
+            title="Engine, headphones and MIDI"
+          >
+            <IconSettings size={14} />
+          </Gear>
+          {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
+        </GearAnchor>
         <Bars>
           <Bar tint="var(--dj-muted)">
             <i ref={masterL} />
@@ -451,7 +459,6 @@ export function MasterPanel() {
           <i ref={beatB} />
         </Bar>
       </Bars>
-      {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
     </MasterBox>
   );
 }
