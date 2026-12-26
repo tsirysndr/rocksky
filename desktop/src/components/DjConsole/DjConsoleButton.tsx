@@ -31,40 +31,42 @@ const Launch = styled.button<{ active: boolean }>`
 
 export function DjConsoleButton() {
   const { enabled, open, setOpen } = useDjConsole();
-  const [compact, setCompact] = useAtom(djConsoleCompactAtom);
   if (!enabled) return null;
   return (
-    <>
-      {open && (
-        <Launch
-          type="button"
-          active={false}
-          aria-pressed={compact}
-          onClick={() => setCompact(!compact)}
-          title={compact ? "Show the decks" : "Hide the decks, keep the header"}
-          style={{ paddingInline: 10 }}
-        >
-          {compact ? (
-            <IconLayoutBottombarExpand size={17} />
-          ) : (
-            <IconLayoutBottombarCollapse size={17} />
-          )}
-        </Launch>
+    <Launch
+      type="button"
+      active={open}
+      aria-pressed={open}
+      onClick={() => setOpen(!open)}
+      title={
+        open ? "Hide the DJ console (Shift+D)" : "Show the DJ console (Shift+D)"
+      }
+      aria-keyshortcuts="Shift+D"
+    >
+      <IconVinyl size={17} /> DJ <kbd>⇧ D</kbd>
+    </Launch>
+  );
+}
+
+/** Folds the decks away, keeping the console's header strip. Sits by the page title. */
+export function DjCompactButton() {
+  const { enabled, open } = useDjConsole();
+  const [compact, setCompact] = useAtom(djConsoleCompactAtom);
+  if (!enabled || !open) return null;
+  return (
+    <Launch
+      type="button"
+      active={false}
+      aria-pressed={compact}
+      onClick={() => setCompact(!compact)}
+      title={compact ? "Show the decks" : "Hide the decks, keep the header"}
+      style={{ paddingInline: 10 }}
+    >
+      {compact ? (
+        <IconLayoutBottombarExpand size={17} />
+      ) : (
+        <IconLayoutBottombarCollapse size={17} />
       )}
-      <Launch
-        type="button"
-        active={open}
-        aria-pressed={open}
-        onClick={() => setOpen(!open)}
-        title={
-          open
-            ? "Hide the DJ console (Shift+D)"
-            : "Show the DJ console (Shift+D)"
-        }
-        aria-keyshortcuts="Shift+D"
-      >
-        <IconVinyl size={17} /> DJ <kbd>⇧ D</kbd>
-      </Launch>
-    </>
+    </Launch>
   );
 }

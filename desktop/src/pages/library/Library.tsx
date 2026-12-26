@@ -4,6 +4,7 @@ import {
   queueTrackToDjTrack,
 } from "../../components/DjConsole/djTracks";
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
+import { DjCompactButton } from "../../components/DjConsole/DjConsoleButton";
 import styled from "@emotion/styled";
 import {
   IconAlertTriangle,
@@ -1401,6 +1402,7 @@ export default function Library({
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <LibraryBackButton />
             <Title>My Library</Title>
+            <DjCompactButton />
           </div>
           <HeaderActions>
             {sourceSwitcher}

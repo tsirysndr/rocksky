@@ -1,4 +1,5 @@
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
+import { DjCompactButton } from "../../components/DjConsole/DjConsoleButton";
 import { djDragProps } from "../../components/DjConsole/djTracks";
 import { useAtom } from "jotai";
 import { libraryAlbumSelectionAtom } from "../../atoms/librarySource";
@@ -711,6 +712,7 @@ export default function RemoteLibrary({
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <LibraryBackButton />
             <Title>{source.name}</Title>
+            <DjCompactButton />
           </div>
           {sourceSwitcher}
         </Header>

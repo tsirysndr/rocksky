@@ -46,6 +46,7 @@ import {
   queueTrackToDjTrack,
 } from "../../components/DjConsole/djTracks";
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
+import { DjCompactButton } from "../../components/DjConsole/DjConsoleButton";
 import { DropdownPortal } from "../../components/DropdownPortal";
 import PlaylistSearch from "../../components/PlaylistSearch";
 import TrackAnalysis, {
@@ -1659,6 +1660,7 @@ export default function Library() {
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <LibraryBackButton />
             <Title>My Library</Title>
+            <DjCompactButton />
           </div>
           <div
             style={{
