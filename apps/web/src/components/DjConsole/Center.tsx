@@ -23,8 +23,7 @@ const CenterBox = styled.div`
 
 const Waves = styled.div`
   position: relative;
-  flex: 1;
-  min-height: 160px;
+  height: 170px;
   background: var(--dj-panel);
   overflow: hidden;
 `;

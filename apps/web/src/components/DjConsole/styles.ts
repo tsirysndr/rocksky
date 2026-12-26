@@ -39,7 +39,7 @@ export const Top = styled.div`
 
 export const Bottom = styled.div`
   display: grid;
-  grid-template-columns: minmax(186px, 1.2fr) 76px minmax(170px, 1fr) 76px minmax(186px, 1.2fr);
+  grid-template-columns: minmax(186px, 360px) 76px minmax(170px, 1fr) 76px minmax(186px, 360px);
   gap: 6px;
   padding: 8px 8px 10px;
 `;
@@ -205,6 +205,8 @@ export const PopoverTitle = styled.div`
 `;
 
 export const Canvas = styled.canvas`
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
