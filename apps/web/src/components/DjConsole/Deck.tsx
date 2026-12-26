@@ -94,6 +94,16 @@ const Spinner = styled.div`
   pointer-events: none;
 `;
 
+const PlatterArt = styled.img`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  pointer-events: none;
+`;
+
 const PlatterDot = styled.div`
   position: absolute;
   top: 1px;
@@ -111,8 +121,9 @@ const Backspin = styled.button<{ active?: boolean }>`
   padding: 0;
   display: grid;
   place-items: center;
-  background: ${({ active }) => (active ? "color-mix(in srgb, var(--deck) 25%, transparent)" : "transparent")};
+  background: ${({ active }) => (active ? "color-mix(in srgb, var(--deck) 25%, transparent)" : "color-mix(in srgb, var(--dj-deep) 75%, transparent)")};
   color: ${({ active }) => (active ? "var(--deck)" : "var(--dj-muted)")};
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-border) 60%, transparent);
   cursor: pointer;
   &:hover {
     background: ${({ active }) => (active ? "color-mix(in srgb, var(--deck) 25%, transparent)" : "var(--dj-button)")};
@@ -403,6 +414,9 @@ export function Deck({ side }: { side: DeckId }) {
             onPointerCancel={onJogUp}
           >
             <Spinner ref={spinnerRef}>
+              {state.track?.art && (
+                <PlatterArt src={state.track.art} alt="" draggable={false} />
+              )}
               <PlatterDot />
             </Spinner>
             <Backspin
