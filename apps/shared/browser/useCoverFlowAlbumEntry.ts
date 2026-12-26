@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef } from "react";
 
+const ENTRY_MS = 520;
+
+/** Grow the cover until it nearly fills the shorter side of the viewport. */
+function zoomScale(cover: HTMLElement): number {
+	const size = cover.getBoundingClientRect?.().width || 0;
+	const viewport = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+	if (!size || !viewport) return 2.4;
+	return Math.min(4, Math.max(1.8, (viewport * 0.92) / size));
+}
+
 /** Animate before removing the modal from the browser's top layer. */
 export async function animateAlbumEntry(
 	screen: HTMLElement,
@@ -33,14 +43,13 @@ export async function animateAlbumEntry(
 						filter: getComputedStyle(cover).filter,
 					},
 					{
-						transform:
-							"translate(-50%, -50%) translateZ(260px) rotateY(0deg) scale(1.12)",
+						transform: `translate(-50%, -50%) translateZ(0px) rotateY(0deg) scale(${zoomScale(cover)})`,
 						filter: "brightness(1)",
 					},
 				],
 				{
-					duration: 320,
-					easing: "cubic-bezier(.2,.75,.2,1)",
+					duration: ENTRY_MS,
+					easing: "cubic-bezier(.3,.7,.1,1)",
 					fill: "forwards",
 				},
 			),
@@ -50,14 +59,14 @@ export async function animateAlbumEntry(
 				animations.push(
 					sibling.animate(
 						[{ opacity: getComputedStyle(sibling).opacity }, { opacity: 0 }],
-						{ duration: 180, fill: "forwards" },
+						{ duration: 200, fill: "forwards" },
 					),
 				);
 		}
 		animations.push(
 			screen.animate(
-				[{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }],
-				{ duration: 320, easing: "ease-in", fill: "forwards" },
+				[{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }],
+				{ duration: ENTRY_MS, easing: "ease-in", fill: "forwards" },
 			),
 		);
 		await Promise.all(animations.map((animation) => animation.finished));
