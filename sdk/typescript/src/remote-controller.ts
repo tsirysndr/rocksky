@@ -51,6 +51,12 @@ export interface RemoteControllerEvents {
    * `command_error` channel but not an error.
    */
   custom(event: { deviceId: string; deviceName: string; action: string; payload: Json }): void;
+  /**
+   * A command relayed to this client. Controllers normally only send
+   * commands, but an extension (such as a browser acting as a DJ engine) can
+   * answer `dj.*` actions addressed to this connection's device id.
+   */
+  command(event: { action: string; args: Json }): void;
   /** The full device snapshot (on connect + reconnect). */
   devices(payload: { primaryDevice: string | null; devices: RemoteDevice[] }): void;
   deviceRegistered(payload: { deviceId: string; name: string }): void;
@@ -100,6 +106,7 @@ export class RemoteController {
   private readonly debug: (...args: unknown[]) => void;
 
   private handlers: { [K in EventName]?: EventHandler<K> } = {};
+  private registeredId: string | null = null;
 
   constructor(private readonly opts: RemoteControllerOptions) {
     this.url = opts.url ?? DEFAULT_REMOTE_WS;
@@ -235,6 +242,25 @@ export class RemoteController {
     this.command("audio_settings", target, settings as unknown as Json);
   }
 
+  /** This connection's device id, once the server has registered it. */
+  get deviceId(): string | null {
+    return this.registeredId;
+  }
+
+  /**
+   * Send an extension frame to every client on the account. It rides the
+   * relay's `command_error` channel (the one device frame broadcast verbatim)
+   * and is delivered to the other clients' `custom` handlers.
+   */
+  signal(action: string, payload?: Json): void {
+    this.send({
+      type: "message",
+      device_id: this.registeredId ?? undefined,
+      token: this.getToken(),
+      data: { type: "command_error", action, message: "", payload: payload ?? null },
+    });
+  }
+
   /** Send an arbitrary command (escape hatch). */
   command(action: string, target?: string, args?: Json): void {
     const payload: Json = { type: "command", action, token: this.getToken() };
@@ -315,8 +341,15 @@ export class RemoteController {
   private handle(msg: Json): void {
     // The registration reply carries no event (a controller doesn't need its own
     // id to control other devices).
-    if (msg.status === "registered") return;
+    if (msg.status === "registered") {
+      this.registeredId = msg.deviceId ?? msg.device_id ?? this.registeredId;
+      return;
+    }
     switch (msg.type) {
+      case "command":
+        if (typeof msg.action === "string")
+          this.handlers.command?.({ action: msg.action, args: msg.args ?? null });
+        break;
       case "devices":
         this.handlers.devices?.({
           primaryDevice: msg.primary_device ?? null,

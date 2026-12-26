@@ -17,6 +17,7 @@ with the DJ engine is still an ordinary player device.
 - [Signalling](#signalling)
   - [Loopback: a playerd on the same machine](#loopback-a-playerd-on-the-same-machine)
   - [Relay: any playerd on the account](#relay-any-playerd-on-the-account)
+  - [A browser as the engine](#a-browser-as-the-engine)
 - [Session lifecycle](#session-lifecycle)
 - [Messages](#messages)
   - [Commands, console to engine](#commands-console-to-engine)
@@ -165,6 +166,40 @@ Signal payloads, all keyed by the console's `session` id:
 | daemon → console   | `dj.signal` | `{ session, kind: "answer", sdp }`                           |
 | daemon → console   | `dj.signal` | `{ session, kind: "ice", candidate }`                        |
 | daemon → console   | `dj.signal` | `{ session, kind: "error", message }`                        |
+
+### A browser as the engine
+
+Any web or desktop console on the account can serve as the engine for
+another one, over the same relay route. The hosting browser wraps its own
+Web Audio engine in a `DjHost` that answers `dj.offer` exactly as playerd
+does, and announces itself every 5 s with a session-less
+`dj.signal { kind: "present", name, ready }` frame, which the relay
+broadcasts to the account's clients. Consoles keep a list of hosts seen in
+the last 16 s and show the ready ones under "Audio engine" as
+"Chrome on macOS (browser)" and the like; opening that list also sends an
+untargeted `dj.probe` command so every host announces at once. A host is
+`ready` once its console has been opened there (the audio graph needs a
+user gesture) and while it is not itself driving a remote engine.
+
+```mermaid
+sequenceDiagram
+    participant A as Console A (controller)
+    participant R as Relay
+    participant B as Console B (DjHost)
+    B->>R: command_error dj.signal { kind: "present", name, ready } (every 5 s)
+    R->>A: custom dj.signal → listed as "Chrome on macOS (browser)"
+    A->>R: command dj.offer { session, sdp } → B's device id
+    R->>B: command dj.offer
+    B->>R: command_error dj.signal { session, kind: "answer", sdp }
+    R->>A: custom dj.signal
+    A->>B: data channels (LAN host candidates, else STUN)
+    A->>B: hello · load · play · eq …
+    B-->>A: welcome · state · peaks · frame
+```
+
+On the host, commands map one to one onto the local deck and mixer methods,
+so the host's own console keeps mirroring what the remote console does. The
+host picks headphone outputs by label, since device ids are per browser.
 
 ## Session lifecycle
 
@@ -394,4 +429,5 @@ quick cue tap does not flap the stream.
 | Custom commands and `signal()`     | `crates/rocksky-sdk/src/remote_player.rs`                  |
 | `custom` controller event          | `sdk/typescript/src/remote-controller.ts`                  |
 | Console session, msgpack codec     | `apps/web/src/lib/dj/{remote,msgpack,signal,engineLink}.ts` (mirrored in `desktop/`) |
+| Browser as engine                  | `apps/web/src/lib/dj/host.ts` (`DjHost`, `RtcAnswerer`), announcements in `signal.ts` |
 | Engine switch inside the console   | `apps/web/src/lib/dj/engine.ts` (`connectRemote`, `applyRemoteState`) |

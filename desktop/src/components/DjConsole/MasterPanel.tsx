@@ -1,14 +1,20 @@
 import styled from "@emotion/styled";
 import { IconSettings, IconX } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { devicesAtom } from "../../atoms/devices";
 import { type DjEngineChoice, djEngineAtom } from "../../atoms/djConsole";
 import { beatPhase } from "../../lib/dj/analysis";
 import { type DeckId, dj } from "../../lib/dj/engine";
 import { reconnectDjEngine } from "../../lib/dj/engineLink";
 import { midi } from "../../lib/dj/midi";
-import { discoverLoopback } from "../../lib/dj/signal";
+import { discoverLoopback, djHosts, probeDjHosts } from "../../lib/dj/signal";
 import Knob from "../Knob/Knob";
 import {
   Bar,
@@ -146,8 +152,10 @@ function EngineSettings() {
   const devices = useAtomValue(devicesAtom);
   const [choice, setChoice] = useAtom(djEngineAtom);
   const [loopback, setLoopback] = useState<string | null>(null);
+  const browsers = useSyncExternalStore(djHosts.subscribe, djHosts.getSnapshot);
   useEffect(() => {
     let live = true;
+    probeDjHosts();
     void discoverLoopback().then((found) => {
       if (live) setLoopback(found ? found.name : null);
     });
@@ -162,7 +170,9 @@ function EngineSettings() {
     else {
       const id = value.slice("device:".length);
       const d = devices[id];
+      const b = browsers.find((h) => h.deviceId === id);
       if (d) setChoice({ kind: "device", deviceId: id, name: d.name });
+      else if (b) setChoice({ kind: "device", deviceId: id, name: b.name });
     }
   };
   const status = remote
@@ -195,11 +205,20 @@ function EngineSettings() {
             {d.name}
           </option>
         ))}
-        {choice.kind === "device" && !devices[choice.deviceId] && (
-          <option value={`device:${choice.deviceId}`}>
-            {choice.name} (offline)
-          </option>
-        )}
+        {browsers
+          .filter((h) => h.ready && !devices[h.deviceId])
+          .map((h) => (
+            <option key={h.deviceId} value={`device:${h.deviceId}`}>
+              {h.name} (browser)
+            </option>
+          ))}
+        {choice.kind === "device" &&
+          !devices[choice.deviceId] &&
+          !browsers.some((h) => h.deviceId === choice.deviceId) && (
+            <option value={`device:${choice.deviceId}`}>
+              {choice.name} (offline)
+            </option>
+          )}
       </select>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <Note style={{ flex: 1 }}>{status}</Note>

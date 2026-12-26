@@ -20,6 +20,7 @@ import {
   type RemoteDevice,
   type RemoteNowPlaying,
 } from "../../atoms/devices";
+import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { feedGeneratorUriAtom } from "../../atoms/feed";
 import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
@@ -30,16 +31,7 @@ import {
 } from "../../atoms/playback";
 import { playerAtom } from "../../atoms/player";
 import { playerControlsAtom } from "../../atoms/playerControls";
-import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { profileAtom } from "../../atoms/profile";
-import {
-  djNowPlaying,
-  djQueueAsTracks,
-  djTransport,
-  useDjPlayerBridge,
-} from "../DjConsole/djPlayer";
-import { useDjState } from "../DjConsole/useDj";
-import { MANUAL_MIX_SECONDS, dj } from "../../lib/dj/engine";
 import {
   queueAtom,
   queueIndexAtom,
@@ -63,11 +55,23 @@ import {
   registerTracks,
   streamUrlFor,
 } from "../../lib/audio/rockbox-engine";
+import { dj, MANUAL_MIX_SECONDS } from "../../lib/dj/engine";
+import {
+  dispatchDjCommand,
+  dispatchDjSignal,
+  registerDjRelay,
+} from "../../lib/dj/signal";
 import { onMediaControl, pushNowPlaying } from "../../lib/native-media";
 import { setSessionSource } from "../../lib/native-session";
-import { dispatchDjSignal, registerDjRelay } from "../../lib/dj/signal";
 import { rocksky } from "../../lib/rocksky";
 import { isTauri } from "../../lib/tauri";
+import {
+  djNowPlaying,
+  djQueueAsTracks,
+  djTransport,
+  useDjPlayerBridge,
+} from "../DjConsole/djPlayer";
+import { useDjState } from "../DjConsole/useDj";
 import FullscreenPlayer from "../FullscreenPlayer/FullscreenPlayer";
 import { QueuePanel } from "../QueuePanel/QueuePanel";
 import StickyPlayer from "./StrickyPlayer";
@@ -599,6 +603,7 @@ function StickyPlayerWithData() {
 
     controller
       .on("custom", dispatchDjSignal)
+      .on("command", dispatchDjCommand)
       // Snapshot of the players already streaming when we connected.
       .on("devices", ({ primaryDevice, devices }) => {
         const map: Record<string, RemoteDevice> = {};

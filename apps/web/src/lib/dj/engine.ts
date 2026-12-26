@@ -366,11 +366,15 @@ class Deck {
         key: track.key ?? null,
       });
       this.cmd("load", { track: trackRef(track) as never });
+      // The engine's state overrides the optimistic patch above, and a
+      // snapshot already in flight may still show the previous track, so a
+      // mismatch only counts as a refusal once the engine had time to answer.
+      const sent = performance.now();
       await this.engine.waitFor(() => {
         const d = this.state;
-        return (
-          d.track?.id !== track.id || (!d.loading && !!d.duration) || !!d.error
-        );
+        if (d.track?.id === track.id)
+          return (!d.loading && !!d.duration) || !!d.error;
+        return performance.now() - sent > 2000;
       }, 120_000);
       return;
     }
@@ -968,7 +972,7 @@ function trackFromRef(ref: RemoteTrackRef): DjTrack {
   };
 }
 
-class DjEngine {
+export class DjEngine {
   ctx!: AudioContext;
   remote: RemoteDjSession | null = null;
   private rttTimer: number | null = null;
@@ -1098,6 +1102,12 @@ class DjEngine {
       });
     try {
       await session.connect();
+      await this.waitFor(
+        () => this.remote !== session || session.name !== "",
+        3000,
+      );
+      if (this.remote === session && session.name)
+        this.patchRemote({ name: session.name, phase: "connected" });
     } catch (cause) {
       if (this.remote === session) {
         this.patchRemote({
