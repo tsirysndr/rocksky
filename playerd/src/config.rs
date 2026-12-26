@@ -90,6 +90,7 @@ pub struct Config {
     pub mpd: MpdConfig,
     pub mpris: MprisConfig,
     pub hls: crate::hls::HlsConfig,
+    pub dj: crate::dj::DjConfig,
 }
 
 #[derive(Deserialize, Clone)]
@@ -248,6 +249,7 @@ impl Default for Config {
             mpd: MpdConfig::default(),
             mpris: MprisConfig::default(),
             hls: crate::hls::HlsConfig::default(),
+            dj: crate::dj::DjConfig::default(),
         }
     }
 }

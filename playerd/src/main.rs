@@ -8,6 +8,7 @@ mod analysis;
 mod autodj;
 mod config;
 mod control;
+mod dj;
 mod engine;
 mod hls;
 mod mcp;
@@ -275,8 +276,18 @@ async fn main() -> Result<()> {
     tokio::spawn(autodj::run(shared.clone(), autodj));
     tokio::spawn(remote::command_loop(
         shared.clone(),
-        Resolver::new(&config, token),
+        Resolver::new(&config, token.clone()),
     ));
+    if config.dj.enabled {
+        if let Err(error) = dj::DjService::start(
+            &config.dj,
+            config.effective_name(),
+            Resolver::new(&config, token),
+            remote.clone(),
+        ) {
+            tracing::warn!(%error, "dj engine unavailable");
+        }
+    }
     tokio::spawn(remote::status_loop(shared.clone()));
     tokio::spawn(async move {
         loop {

@@ -19,6 +19,11 @@ hlsd-core = { path = "vendor/hlsd-core", features = ["aac"] }
 tower-http = { version = "0.6", features = ["cors"] }
 tempfile = "3"
 clap = { version = "4", features = ["derive", "env"] }
+cpal = "0.15"
+bytes = "1"
+rmp-serde = "1"
+serde_bytes = "0.11"
+webrtc = "0.17"
 dirs = "6"
 ebur128 = "0.1"
 gethostname = "1"
@@ -37,6 +42,9 @@ tokio = { version = "1", features = ["fs", "io-std", "io-util", "macros", "net",
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+rmpv = { version = "1", features = ["with-serde"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "4.4", default-features = false, features = ["tokio"] }

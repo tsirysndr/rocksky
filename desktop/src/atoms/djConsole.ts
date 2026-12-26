@@ -31,3 +31,16 @@ export const djMixerSettingsAtom = atomWithStorage<DjMixerSettings>(
   undefined,
   { getOnInit: true },
 );
+
+/** Where the mix is rendered: this browser, or a playerd reached by signalling. */
+export type DjEngineChoice =
+  | { kind: "local" }
+  | { kind: "loopback" }
+  | { kind: "device"; deviceId: string; name: string };
+
+export const djEngineAtom = atomWithStorage<DjEngineChoice>(
+  "dj:engine",
+  { kind: "local" },
+  undefined,
+  { getOnInit: true },
+);

@@ -1,9 +1,14 @@
 import styled from "@emotion/styled";
 import { IconSettings, IconX } from "@tabler/icons-react";
+import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { devicesAtom } from "../../atoms/devices";
+import { type DjEngineChoice, djEngineAtom } from "../../atoms/djConsole";
 import { beatPhase } from "../../lib/dj/analysis";
 import { type DeckId, dj } from "../../lib/dj/engine";
+import { reconnectDjEngine } from "../../lib/dj/engineLink";
 import { midi } from "../../lib/dj/midi";
+import { discoverLoopback } from "../../lib/dj/signal";
 import Knob from "../Knob/Knob";
 import {
   Bar,
@@ -15,7 +20,7 @@ import {
   PopoverTitle,
   Scope,
 } from "./styles";
-import { useDjState, useAnimationFrame, useMidiState } from "./useDj";
+import { useAnimationFrame, useDjState, useMidiState } from "./useDj";
 
 const MasterBox = styled.div`
   position: relative;
@@ -128,6 +133,90 @@ const Note = styled.p`
   color: var(--dj-muted);
 `;
 
+const encodeChoice = (c: DjEngineChoice) =>
+  c.kind === "device" ? `device:${c.deviceId}` : c.kind;
+
+function EngineSettings() {
+  const { remote } = useDjState();
+  const devices = useAtomValue(devicesAtom);
+  const [choice, setChoice] = useAtom(djEngineAtom);
+  const [loopback, setLoopback] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    void discoverLoopback().then((found) => {
+      if (live) setLoopback(found ? found.name : null);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const players = Object.values(devices);
+  const onChange = (value: string) => {
+    if (value === "local") setChoice({ kind: "local" });
+    else if (value === "loopback") setChoice({ kind: "loopback" });
+    else {
+      const id = value.slice("device:".length);
+      const d = devices[id];
+      if (d) setChoice({ kind: "device", deviceId: id, name: d.name });
+    }
+  };
+  const status = remote
+    ? remote.phase === "connected"
+      ? `Connected to ${remote.name}${
+          remote.rttMs !== null ? ` · ${Math.round(remote.rttMs)} ms` : ""
+        }`
+      : remote.phase === "connecting"
+        ? `Connecting to ${remote.name}…`
+        : remote.error || "Not connected."
+    : "The mix plays in this browser.";
+  return (
+    <div>
+      <label htmlFor="dj-engine">Audio engine</label>
+      <select
+        id="dj-engine"
+        value={encodeChoice(choice)}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        <option value="local">This browser</option>
+        {(loopback || choice.kind === "loopback") && (
+          <option value="loopback">
+            {loopback
+              ? `${loopback} (this computer)`
+              : "playerd (this computer)"}
+          </option>
+        )}
+        {players.map((d) => (
+          <option key={d.deviceId} value={`device:${d.deviceId}`}>
+            {d.name}
+          </option>
+        ))}
+        {choice.kind === "device" && !devices[choice.deviceId] && (
+          <option value={`device:${choice.deviceId}`}>
+            {choice.name} (offline)
+          </option>
+        )}
+      </select>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <Note style={{ flex: 1 }}>{status}</Note>
+        {choice.kind !== "local" && remote?.phase !== "connected" && (
+          <Mini
+            type="button"
+            onClick={() => reconnectDjEngine(choice)}
+            style={{ height: 22, padding: "0 8px" }}
+          >
+            Retry
+          </Mini>
+        )}
+      </div>
+      {remote?.phase === "connected" && (
+        <Note>
+          Effects, keylock and headphone cue stay in this browser for now.
+        </Note>
+      )}
+    </div>
+  );
+}
+
 function Settings({ onClose }: { onClose: () => void }) {
   const { mixer } = useDjState();
   const midiState = useMidiState();
@@ -144,6 +233,7 @@ function Settings({ onClose }: { onClose: () => void }) {
           <IconX size={12} />
         </Mini>
       </PopoverTitle>
+      <EngineSettings />
       <div>
         <label htmlFor="dj-headphones">Headphones output (cue)</label>
         <select
@@ -314,7 +404,7 @@ export function MasterPanel() {
           type="button"
           active={settingsOpen}
           onClick={() => setSettingsOpen((o) => !o)}
-          title="Headphones and MIDI"
+          title="Engine, headphones and MIDI"
         >
           <IconSettings size={14} />
         </Gear>

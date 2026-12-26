@@ -45,6 +45,12 @@ export type RemoteStatus = "playing" | "paused" | "stopped";
 /** Events the controller emits (from the server). */
 export interface RemoteControllerEvents {
   commandError(event: { deviceId: string; deviceName: string; message: string }): void;
+  /**
+   * An extension frame from a device (an `action` outside the player protocol,
+   * such as the `dj.*` signalling of the DJ engine). Carried on the relay's
+   * `command_error` channel but not an error.
+   */
+  custom(event: { deviceId: string; deviceName: string; action: string; payload: Json }): void;
   /** The full device snapshot (on connect + reconnect). */
   devices(payload: { primaryDevice: string | null; devices: RemoteDevice[] }): void;
   deviceRegistered(payload: { deviceId: string; name: string }): void;
@@ -344,6 +350,10 @@ export class RemoteController {
     if (!data) return;
     switch (data.type) {
       case "command_error":
+        if (typeof data.action === "string" && data.action.includes(".")) {
+          this.handlers.custom?.({ deviceId, deviceName, action: data.action, payload: data.payload ?? null });
+          break;
+        }
         this.handlers.commandError?.({ deviceId, deviceName, message: data.message ?? "The player rejected this request." });
         break;
       case "track":

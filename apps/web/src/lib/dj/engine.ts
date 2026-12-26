@@ -10,11 +10,19 @@ import {
 import { type DjEq, createEq } from "./eq";
 import { type Effect, type FxKind, createEffect } from "./fx";
 import {
+  type ConnectionPhase,
+  type RemoteDeckState,
+  RemoteDjSession,
+  type RemoteState,
+  type RemoteTrackRef,
+} from "./remote";
+import {
   decodeWithRockbox,
   guessExtension,
   pcmToAudioBuffer,
   rockboxDecoderAvailable,
 } from "./rockboxDecode";
+import type { Signaller } from "./signal";
 import { atPhraseBoundary, planTransition } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
@@ -91,10 +99,20 @@ export interface MixerState {
   headphoneDevices: { id: string; label: string }[];
 }
 
+/** A playerd rendering the mix instead of this browser. */
+export interface RemoteEngineState {
+  name: string;
+  phase: ConnectionPhase;
+  rttMs: number | null;
+  error: string | null;
+}
+
 export interface DjState {
   ready: boolean;
   decks: Record<DeckId, DeckState>;
   mixer: MixerState;
+  /** Set while the audio runs on a remote engine; the decks here are mirrors. */
+  remote: RemoteEngineState | null;
   /** The Auto DJ programme; `queueIndex` is the entry on air (-1 for none). */
   queue: DjTrack[];
   queueIndex: number;
@@ -249,6 +267,24 @@ class Deck {
     return this.engine.state.decks[this.id];
   }
 
+  private get remote(): RemoteDjSession | null {
+    return this.engine.remote;
+  }
+
+  private cmd(
+    t: string,
+    args: Record<string, number | string | boolean | null> = {},
+  ) {
+    this.remote?.send({ t, deck: this.id, ...args });
+  }
+
+  private cmdRt(
+    t: string,
+    args: Record<string, number | string | boolean | null> = {},
+  ) {
+    this.remote?.sendRt({ t, deck: this.id, ...args });
+  }
+
   private patch(patch: Partial<DeckState>) {
     this.engine.patchDeck(this.id, patch);
   }
@@ -281,6 +317,10 @@ class Deck {
 
   /** Playhead in seconds, extrapolated between worklet reports. */
   position(): number {
+    if (this.remote) {
+      const pos = this.remote.position(this.id);
+      return this.state.duration ? Math.min(this.state.duration, pos) : pos;
+    }
     if (!this.engine.ctx) return 0;
     const elapsed = this.state.playing
       ? this.engine.ctx.currentTime - this.lastTime
@@ -299,6 +339,7 @@ class Deck {
   }
 
   levels(): [number, number] {
+    if (this.remote) return this.remote.frames[this.id].levels;
     const read = (a: AnalyserNode) => {
       a.getFloatTimeDomainData(this.level);
       let peak = 0;
@@ -315,6 +356,23 @@ class Deck {
     this.abort?.abort();
     const abort = new AbortController();
     this.abort = abort;
+    if (this.remote) {
+      this.peaks = null;
+      this.patch({
+        ...this.fresh(),
+        track,
+        loading: true,
+        key: track.key ?? null,
+      });
+      this.cmd("load", { track: trackRef(track) as never });
+      await this.engine.waitFor(() => {
+        const d = this.state;
+        return (
+          d.track?.id !== track.id || (!d.loading && !!d.duration) || !!d.error
+        );
+      }, 120_000);
+      return;
+    }
     this.pause();
     this.post({ type: "unload" });
     this.peaks = null;
@@ -383,7 +441,8 @@ class Deck {
 
   unload() {
     this.abort?.abort();
-    this.post({ type: "unload" });
+    if (this.remote) this.cmd("unload");
+    else this.post({ type: "unload" });
     this.peaks = null;
     this.patch({
       ...initialDeck(),
@@ -394,12 +453,35 @@ class Deck {
     this.engine.recomputeMaster();
   }
 
+  /** A cleared deck that keeps its mixer settings. */
+  fresh(): DeckState {
+    return {
+      ...initialDeck(),
+      gain: this.state.gain,
+      eq: this.state.eq,
+      kills: this.state.kills,
+      filter: this.state.filter,
+      fader: this.state.fader,
+      fx: this.state.fx,
+      headphones: this.state.headphones,
+      keylock: this.state.keylock,
+      loopBeats: this.state.loopBeats,
+      jumpBeats: this.state.jumpBeats,
+      loadedAt: performance.now(),
+    };
+  }
+
   private ready() {
     return !!this.state.track && !this.state.loading && !this.state.error;
   }
 
   play() {
     if (!this.ready()) return;
+    if (this.remote) {
+      this.cmd("play");
+      this.patch({ playing: true });
+      return;
+    }
     void this.engine.ctx.resume();
     if (this.position() >= this.state.duration - 0.01) this.seek(0);
     this.post({ type: "play" });
@@ -410,6 +492,11 @@ class Deck {
   }
 
   pause() {
+    if (this.remote) {
+      this.cmd("pause");
+      if (this.state.playing) this.patch({ playing: false });
+      return;
+    }
     this.post({ type: "pause" });
     this.lastPos = this.position() * this.sampleRate;
     this.lastTime = this.engine.ctx.currentTime;
@@ -425,6 +512,15 @@ class Deck {
 
   seek(seconds: number) {
     const s = Math.max(0, Math.min(this.state.duration, seconds));
+    if (this.remote) {
+      this.cmd("seek", { seconds: s });
+      this.remote.frames[this.id] = {
+        ...this.remote.frames[this.id],
+        pos: s,
+        at: performance.now(),
+      };
+      return;
+    }
     this.post({ type: "seek", pos: s * this.sampleRate });
     this.lastPos = s * this.sampleRate;
     this.lastTime = this.engine.ctx.currentTime;
@@ -438,6 +534,10 @@ class Deck {
   /** Pioneer-style CUE: stops back to the cue, previews while held, or sets it. */
   cuePress() {
     if (!this.ready()) return;
+    if (this.remote) {
+      this.cmd("cue_press");
+      return;
+    }
     if (this.state.playing) {
       this.pause();
       this.seek(this.state.cue);
@@ -458,6 +558,10 @@ class Deck {
   }
 
   cueRelease() {
+    if (this.remote) {
+      this.cmd("cue_release");
+      return;
+    }
     if (!this.cuePreview) return;
     this.cuePreview = false;
     this.post({ type: "pause" });
@@ -468,6 +572,10 @@ class Deck {
   setPitch(percent: number) {
     const pitch = Math.max(-PITCH_RANGE, Math.min(PITCH_RANGE, percent));
     this.patch({ pitch, sync: false });
+    if (this.remote) {
+      this.cmdRt("pitch", { percent: pitch });
+      return;
+    }
     this.applyRate();
     this.engine.recomputeMaster();
     this.engine.resyncFollowers(this.id);
@@ -480,6 +588,10 @@ class Deck {
   /** Temporary speed-up or slow-down while a bend button is held. */
   setBend(direction: -1 | 0 | 1) {
     this.bend = direction === 0 ? 1 : direction > 0 ? 1.06 : 0.94;
+    if (this.remote) {
+      this.cmd("bend", { direction });
+      return;
+    }
     this.applyRate();
   }
 
@@ -493,12 +605,18 @@ class Deck {
 
   setKeylock(on: boolean) {
     this.patch({ keylock: on });
+    if (this.remote) return;
     this.post({ type: "keylock", on });
   }
 
   /** Vinyl-style scratch: the jog wheel's velocity, in multiples of 1×. */
   scrub(rate: number | null) {
     if (!this.ready()) return;
+    if (this.remote) {
+      if (rate === null) this.cmd("scrub", { rate: null });
+      else this.cmdRt("scrub", { rate });
+      return;
+    }
     if (rate !== null) void this.engine.ctx.resume();
     this.post({ type: "scrub", value: rate });
     if (rate === null) {
@@ -509,6 +627,10 @@ class Deck {
 
   backspin() {
     if (!this.ready()) return;
+    if (this.remote) {
+      this.cmd("backspin");
+      return;
+    }
     void this.engine.ctx.resume();
     if (!this.state.playing) this.play();
     this.post({
@@ -522,6 +644,10 @@ class Deck {
 
   hotcue(index: number) {
     if (!this.ready()) return;
+    if (this.remote) {
+      this.cmd("hotcue", { index });
+      return;
+    }
     const at = this.state.hotcues[index];
     if (at === null) {
       const hotcues = [...this.state.hotcues];
@@ -534,6 +660,10 @@ class Deck {
   }
 
   clearHotcue(index: number) {
+    if (this.remote) {
+      this.cmd("hotcue_clear", { index });
+      return;
+    }
     const hotcues = [...this.state.hotcues];
     hotcues[index] = null;
     this.patch({ hotcues });
@@ -553,6 +683,10 @@ class Deck {
 
   toggleLoop() {
     if (!this.ready()) return;
+    if (this.remote) {
+      this.cmd("loop_toggle");
+      return;
+    }
     if (this.state.loop) {
       this.patch({ loop: null });
       this.sendLoop(null);
@@ -573,6 +707,10 @@ class Deck {
   }
 
   resizeLoop(factor: 2 | 0.5) {
+    if (this.remote) {
+      this.cmd("loop_resize", { double: factor === 2 });
+      return;
+    }
     const index = LOOP_SIZES.indexOf(this.state.loopBeats);
     const next =
       LOOP_SIZES[
@@ -602,12 +740,20 @@ class Deck {
   }
 
   cycleJump() {
+    if (this.remote) {
+      this.cmd("jump_cycle");
+      return;
+    }
     const index = JUMP_SIZES.indexOf(this.state.jumpBeats);
     this.patch({ jumpBeats: JUMP_SIZES[(index + 1) % JUMP_SIZES.length] });
   }
 
   beatJump(direction: -1 | 1) {
     if (!this.ready()) return;
+    if (this.remote) {
+      this.cmd("beat_jump", { direction });
+      return;
+    }
     const beats = this.state.jumpBeats;
     const step = this.state.bpm
       ? beats * beatLength(this.state.bpm)
@@ -618,6 +764,10 @@ class Deck {
   /** Makes the playhead a beat: the grid is re-anchored here. */
   setDownbeatHere() {
     if (!this.state.bpm) return;
+    if (this.remote) {
+      this.cmd("downbeat_here");
+      return;
+    }
     const beat = beatLength(this.state.bpm);
     this.patch({ beatOffset: this.position() % beat });
   }
@@ -625,6 +775,10 @@ class Deck {
   /** Matches tempo to the master and lines the beats up when both are running. */
   sync(on: boolean) {
     this.patch({ sync: on });
+    if (this.remote) {
+      this.cmd("sync", { on });
+      return;
+    }
     if (!on) return;
     const other = this.engine.deck(this.id === "a" ? "b" : "a");
     const target = this.engine.masterBpmFor(this.id);
@@ -654,6 +808,10 @@ class Deck {
 
   setFx(patch: Partial<FxState>) {
     const fx = { ...this.state.fx, ...patch };
+    if (this.remote) {
+      this.patch({ fx });
+      return;
+    }
     const ctx = this.engine.ctx;
     if (fx.kind !== this.state.fx.kind || (fx.on && !this.effect)) {
       this.effect?.dispose();
@@ -679,6 +837,10 @@ class Deck {
 
   setGain(v: number) {
     this.patch({ gain: v });
+    if (this.remote) {
+      this.cmdRt("gain", { value: v });
+      return;
+    }
     this.trim.gain.setTargetAtTime(
       dB(v * 12),
       this.engine.ctx.currentTime,
@@ -695,6 +857,10 @@ class Deck {
     const eq: [number, number, number] = [...this.state.eq];
     eq[band] = v;
     this.patch({ eq });
+    if (this.remote) {
+      this.cmdRt("eq", { band, value: v });
+      return;
+    }
     this.applyEq();
   }
 
@@ -707,11 +873,19 @@ class Deck {
     const kills: [boolean, boolean, boolean] = [...this.state.kills];
     kills[band] = on;
     this.patch({ kills });
+    if (this.remote) {
+      this.cmd("kill", { band, on });
+      return;
+    }
     this.applyEq();
   }
 
   setFilter(v: number) {
     this.patch({ filter: v });
+    if (this.remote) {
+      this.cmdRt("filter", { value: v });
+      return;
+    }
     const t = this.engine.ctx.currentTime;
     const q = 0.7 + Math.abs(v) * 4;
     if (Math.abs(v) < 0.02) {
@@ -732,11 +906,16 @@ class Deck {
 
   setFader(v: number) {
     this.patch({ fader: v });
+    if (this.remote) {
+      this.cmdRt("fader", { value: v });
+      return;
+    }
     this.fader.gain.setTargetAtTime(v * v, this.engine.ctx.currentTime, 0.01);
   }
 
   setHeadphones(on: boolean) {
     this.patch({ headphones: on });
+    if (this.remote) return;
     this.cueSend.gain.setTargetAtTime(
       on ? 1 : 0,
       this.engine.ctx.currentTime,
@@ -745,8 +924,41 @@ class Deck {
   }
 }
 
+/** What a deck sends playerd so it can fetch the same audio the browser would. */
+function trackRef(track: DjTrack): RemoteTrackRef {
+  return {
+    id: track.id,
+    url: track.url,
+    uploadId: track.remote ? "" : track.id,
+    trackId: "",
+    title: track.title,
+    artist: track.artist,
+    album: track.album ?? "",
+    art: track.art,
+    duration: track.duration,
+    key: track.key ?? null,
+    bpm: track.bpm ?? null,
+  };
+}
+
+function trackFromRef(ref: RemoteTrackRef): DjTrack {
+  return {
+    id: ref.id || ref.uploadId || ref.url,
+    title: ref.title,
+    artist: ref.artist,
+    album: ref.album || undefined,
+    art: ref.art,
+    duration: ref.duration,
+    url: ref.url,
+    key: ref.key,
+    bpm: ref.bpm,
+  };
+}
+
 class DjEngine {
   ctx!: AudioContext;
+  remote: RemoteDjSession | null = null;
+  private rttTimer: number | null = null;
   private master!: GainNode;
   private masterAnalyser!: AnalyserNode;
   private cueBus!: GainNode;
@@ -760,6 +972,7 @@ class DjEngine {
   state: DjState = {
     ready: false,
     decks: { a: initialDeck(), b: initialDeck() },
+    remote: null,
     queue: [],
     queueIndex: -1,
     autoDj: true,
@@ -810,6 +1023,162 @@ class DjEngine {
 
   deck(id: DeckId): Deck {
     return this.decks[id];
+  }
+
+  /** Resolves when `test` holds, or after `timeoutMs`. */
+  waitFor(test: () => boolean, timeoutMs: number): Promise<void> {
+    if (test()) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        unsubscribe();
+        window.clearTimeout(timer);
+        resolve();
+      };
+      const timer = window.setTimeout(done, timeoutMs);
+      const unsubscribe = this.subscribe(() => {
+        if (test()) done();
+      });
+    });
+  }
+
+  private patchRemote(patch: Partial<RemoteEngineState>) {
+    if (!this.state.remote) return;
+    this.state = { ...this.state, remote: { ...this.state.remote, ...patch } };
+    this.emit();
+  }
+
+  // ── Remote engine ────────────────────────────────────────────────────────
+
+  /**
+   * Moves the mix to a playerd: the browser's decks fall silent and become
+   * mirrors of the remote state, every control forwards, and the playhead
+   * and meters come from its telemetry.
+   */
+  async connectRemote(signaller: Signaller, name: string): Promise<void> {
+    this.disconnectRemote();
+    const session = new RemoteDjSession(signaller);
+    for (const deck of Object.values(this.decks)) {
+      if (this.ctx) deck.pause();
+    }
+    this.remote = session;
+    this.state = {
+      ...this.state,
+      remote: { name, phase: "connecting", rttMs: null, error: null },
+    };
+    this.emit();
+    session
+      .on("welcome", (info) => {
+        this.patchRemote({ name: info.name || name, phase: "connected" });
+      })
+      .on("state", (remote) => this.applyRemoteState(remote))
+      .on("peaks", (id, peaks) => {
+        this.decks[id].peaks = peaks;
+        this.emit();
+      })
+      .on("error", (message) => this.patchRemote({ error: message }))
+      .on("closed", (reason) => {
+        if (this.remote !== session) return;
+        this.patchRemote({ phase: session.phase, error: reason });
+        this.leaveRemote();
+      });
+    try {
+      await session.connect();
+    } catch (cause) {
+      if (this.remote === session) {
+        this.patchRemote({
+          phase: "failed",
+          error: cause instanceof Error ? cause.message : String(cause),
+        });
+        this.leaveRemote();
+      }
+      throw cause;
+    }
+    this.rttTimer = window.setInterval(
+      () => this.patchRemote({ rttMs: session.rttMs }),
+      1000,
+    );
+  }
+
+  /** Back to the browser's own decks, which start out empty. */
+  disconnectRemote() {
+    const session = this.remote;
+    if (!session) return;
+    this.leaveRemote();
+    session.close();
+    this.state = { ...this.state, remote: null };
+    this.emit();
+  }
+
+  private leaveRemote() {
+    if (this.rttTimer !== null) window.clearInterval(this.rttTimer);
+    this.rttTimer = null;
+    this.remote = null;
+    for (const deck of Object.values(this.decks)) {
+      deck.peaks = null;
+      this.patchDeck(deck.id, { ...deck.fresh(), loadedAt: 0 });
+    }
+    this.patchQueue({ mixing: false });
+    this.recomputeMaster();
+  }
+
+  private applyRemoteState(remote: RemoteState) {
+    const ended: DeckId[] = [];
+    const decks = { ...this.state.decks };
+    for (const id of ["a", "b"] as DeckId[]) {
+      const prev = decks[id];
+      const r: RemoteDeckState = remote[id];
+      const sameTrack =
+        !!r.track && !!prev.track && r.track.id === prev.track.id;
+      const track = r.track
+        ? sameTrack
+          ? prev.track
+          : trackFromRef(r.track)
+        : null;
+      if (prev.playing && !r.playing && prev.duration) {
+        const at = this.remote?.position(id) ?? 0;
+        if (at >= prev.duration - 0.75) ended.push(id);
+      }
+      decks[id] = {
+        ...prev,
+        track,
+        loadedAt: track ? (sameTrack ? prev.loadedAt : performance.now()) : 0,
+        loading: r.loading,
+        error: r.error || null,
+        duration: r.duration,
+        playing: r.playing,
+        pitch: r.pitch,
+        bpm: r.bpm,
+        key: r.key ?? track?.key ?? null,
+        beatOffset: r.beatOffset,
+        sync: r.sync,
+        cue: r.cue,
+        hotcues: r.hotcues,
+        loop: r.loop,
+        loopBeats: r.loopBeats,
+        jumpBeats: r.jumpBeats,
+        gain: r.gain,
+        eq: r.eq,
+        kills: r.kills,
+        filter: r.filter,
+        fader: r.fader,
+      };
+      if (!track) this.decks[id].peaks = null;
+    }
+    this.state = {
+      ...this.state,
+      decks,
+      mixer: {
+        ...this.state.mixer,
+        crossfader: remote.mixer.crossfader,
+        master: remote.mixer.master,
+        masterBpm:
+          this.state.mixer.masterMode === "manual"
+            ? this.state.mixer.masterBpm
+            : remote.mixer.masterBpm,
+      },
+    };
+    this.emit();
+    for (const id of ended) this.onDeckEnded(id);
   }
 
   /** Builds the audio graph. Call from a user gesture so the context may run. */
@@ -884,6 +1253,7 @@ class DjEngine {
   }
 
   masterLevels(): number {
+    if (this.remote) return this.remote.masterLevel;
     if (!this.masterAnalyser) return 0;
     this.masterAnalyser.getFloatTimeDomainData(this.masterLevel);
     let peak = 0;
@@ -904,6 +1274,7 @@ class DjEngine {
 
   recomputeMaster() {
     const { mixer, decks } = this.state;
+    if (this.remote && mixer.masterMode !== "manual") return;
     if (mixer.masterMode === "manual") {
       if (mixer.masterBpm !== mixer.masterManualBpm)
         this.patchMixer({ masterBpm: mixer.masterManualBpm });
@@ -949,10 +1320,19 @@ class DjEngine {
 
   setMaster(v: number) {
     this.patchMixer({ master: v });
+    if (this.remote) {
+      this.remote.sendRt({ t: "master", value: v });
+      return;
+    }
     this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
   }
 
   private applyCrossfader(x: number) {
+    if (this.remote) {
+      this.remote.sendRt({ t: "crossfader", value: x });
+      return;
+    }
+    if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.decks.a.cross.gain.setTargetAtTime(
       Math.cos((x * Math.PI) / 2),

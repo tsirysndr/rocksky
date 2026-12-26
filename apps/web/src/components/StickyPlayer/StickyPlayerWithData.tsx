@@ -69,6 +69,7 @@ import {
   streamUrlFor,
 } from "../../lib/audio/rockbox-engine";
 import { SILENT_AUDIO_DATA_URI } from "../../lib/audio/silence";
+import { dispatchDjSignal, registerDjRelay } from "../../lib/dj/signal";
 import { rocksky } from "../../lib/rocksky";
 import FullscreenPlayer from "../FullscreenPlayer/FullscreenPlayer";
 import { QueuePanel } from "../QueuePanel/QueuePanel";
@@ -573,8 +574,10 @@ function StickyPlayerWithData() {
       url: `${API_URL.replace("https", "wss").replace("http", "ws")}/ws`,
     });
     controllerRef.current = controller;
+    registerDjRelay(controller);
 
     controller
+      .on("custom", dispatchDjSignal)
       // Snapshot of the players already streaming when we connected.
       .on("devices", ({ primaryDevice, devices }) => {
         const map: Record<string, RemoteDevice> = {};
@@ -715,6 +718,7 @@ function StickyPlayerWithData() {
     controller.connect();
 
     return () => {
+      registerDjRelay(null);
       controller.disconnect();
       controllerRef.current = null;
     };

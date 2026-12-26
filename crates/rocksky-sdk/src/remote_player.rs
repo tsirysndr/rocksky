@@ -193,11 +193,23 @@ pub enum RemoteCommand {
     SetAudioSettings(Box<RemoteAudioSettings>),
 }
 
+/// A command this SDK has no typed variant for, handed to the host verbatim.
+/// Extensions ride on the relay's open `action` namespace (for instance the
+/// `dj.*` signalling of the DJ engine) without the player protocol growing.
+#[derive(Clone, Debug)]
+pub struct RemoteCustomCommand {
+    pub action: String,
+    pub args: serde_json::Value,
+}
+
 // Outbound state pushes carried from the handle to the background task, which
 // frames them with the (post-register) device_id + token before sending.
 #[derive(Clone)]
 enum OutMsg {
     CommandError(String),
+    /// A device-originated frame for controllers, carried on the relay's
+    /// `command_error` channel (the one frame type it broadcasts untouched).
+    Signal(String, serde_json::Value),
     Track(RemoteNowPlaying, u64, u64),
     Status(i32),
     Queue(Vec<RemoteQueueItem>, u32),
@@ -209,6 +221,7 @@ enum OutMsg {
 pub struct RemotePlayer {
     out: Arc<Outbox>,
     cmd_rx: Mutex<mpsc::UnboundedReceiver<RemoteCommand>>,
+    custom_rx: Mutex<mpsc::UnboundedReceiver<RemoteCustomCommand>>,
     stop_tx: watch::Sender<bool>,
     device_id: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
@@ -219,6 +232,7 @@ impl RemotePlayer {
     pub fn connect(config: RemotePlayerConfig) -> Self {
         let out = Arc::new(Outbox::default());
         let (cmd_tx, cmd_rx) = mpsc::unbounded_channel();
+        let (custom_tx, custom_rx) = mpsc::unbounded_channel();
         let (stop_tx, stop_rx) = watch::channel(false);
         let device_id = std::sync::Arc::new(std::sync::Mutex::new(None));
 
@@ -226,6 +240,7 @@ impl RemotePlayer {
             config,
             out.clone(),
             cmd_tx,
+            custom_tx,
             stop_rx,
             device_id.clone(),
         ));
@@ -233,6 +248,7 @@ impl RemotePlayer {
         Self {
             out,
             cmd_rx: Mutex::new(cmd_rx),
+            custom_rx: Mutex::new(custom_rx),
             stop_tx,
             device_id,
         }
@@ -250,6 +266,19 @@ impl RemotePlayer {
     /// is disconnected (handle dropped or [`disconnect`](Self::disconnect) called).
     pub async fn next_command(&self) -> Option<RemoteCommand> {
         self.cmd_rx.lock().await.recv().await
+    }
+
+    /// Await the next command the SDK has no typed variant for (an extension
+    /// such as `dj.offer`). Returns `None` once disconnected.
+    pub async fn next_custom(&self) -> Option<RemoteCustomCommand> {
+        self.custom_rx.lock().await.recv().await
+    }
+
+    /// Send an extension frame to the account's controllers. Delivered only
+    /// while registered; a frame queued while reconnecting is dropped, since
+    /// signalling is time-bound.
+    pub fn signal(&self, action: impl Into<String>, payload: serde_json::Value) {
+        self.out.push(OutMsg::Signal(action.into(), payload));
     }
 
     /// Advertise the current track. Call on change and periodically (~every 1–4s)
@@ -294,6 +323,7 @@ async fn background(
     config: RemotePlayerConfig,
     out: Arc<Outbox>,
     cmd_tx: mpsc::UnboundedSender<RemoteCommand>,
+    custom_tx: mpsc::UnboundedSender<RemoteCustomCommand>,
     mut stop_rx: watch::Receiver<bool>,
     shared_device_id: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 ) {
@@ -304,7 +334,7 @@ async fn background(
 
         tokio::select! {
             _ = stop_rx.changed() => return,
-            _ = session(&config, &out, &cmd_tx, &shared_device_id) => {}
+            _ = session(&config, &out, &cmd_tx, &custom_tx, &shared_device_id) => {}
         }
 
         out.set_connected(false);
@@ -360,7 +390,7 @@ impl Outbox {
             OutMsg::Track(..) => s.track = Some(msg.clone()),
             OutMsg::Status(_) => s.status = Some(msg.clone()),
             OutMsg::Queue(..) => s.queue = Some(msg.clone()),
-            OutMsg::CommandError(_) => {}
+            OutMsg::CommandError(_) | OutMsg::Signal(..) => {}
         }
         if s.connected || matches!(*msg, OutMsg::CommandError(_)) {
             if !transition {
@@ -413,6 +443,7 @@ async fn session(
     config: &RemotePlayerConfig,
     out: &Outbox,
     cmd_tx: &mpsc::UnboundedSender<RemoteCommand>,
+    custom_tx: &mpsc::UnboundedSender<RemoteCustomCommand>,
     shared_device_id: &std::sync::Mutex<Option<String>>,
 ) {
     let (ws, _) = match connect_async(&config.url).await {
@@ -452,7 +483,7 @@ async fn session(
             frame = read.next() => {
                 match frame {
                     Some(Ok(Message::Text(text))) => {
-                        match handle_frame(text.as_str(), cmd_tx) {
+                        match handle_frame(text.as_str(), cmd_tx, custom_tx) {
                             Frame::Registered(id) => {
                                 device_id = id;
                                 *shared_device_id.lock().unwrap() = Some(device_id.clone());
@@ -492,6 +523,9 @@ where
     let data = match msg {
         OutMsg::CommandError(message) => {
             json!({ "type": "command_error", "action": "enqueue", "message": message })
+        }
+        OutMsg::Signal(action, payload) => {
+            json!({ "type": "command_error", "action": action, "message": "", "payload": payload })
         }
         OutMsg::Track(t, sequence, observed_at_ms) => {
             let mut data = json!({
@@ -580,7 +614,11 @@ enum Frame {
     Other,
 }
 
-fn handle_frame(text: &str, cmd_tx: &mpsc::UnboundedSender<RemoteCommand>) -> Frame {
+fn handle_frame(
+    text: &str,
+    cmd_tx: &mpsc::UnboundedSender<RemoteCommand>,
+    custom_tx: &mpsc::UnboundedSender<RemoteCustomCommand>,
+) -> Frame {
     if text == "pong" {
         return Frame::Other;
     }
@@ -597,6 +635,11 @@ fn handle_frame(text: &str, cmd_tx: &mpsc::UnboundedSender<RemoteCommand>) -> Fr
     if msg.r#type.as_deref() == Some("command") {
         if let Some(cmd) = parse_command(&msg) {
             let _ = cmd_tx.send(cmd);
+        } else if let Some(action) = msg.action.clone() {
+            let _ = custom_tx.send(RemoteCustomCommand {
+                action,
+                args: msg.args.clone().unwrap_or(serde_json::Value::Null),
+            });
         }
     }
     Frame::Other

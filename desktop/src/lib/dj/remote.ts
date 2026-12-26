@@ -1,0 +1,307 @@
+// A session with a playerd DJ engine over WebRTC data channels. `ctl` is
+// reliable and ordered and carries commands, state and waveform peaks;
+// `rt` is unreliable and unordered and carries the continuous controls one
+// way and the 30 Hz telemetry frames the other. Only the latest value of
+// either matters, so a lost datagram costs nothing.
+
+import type { Peaks } from "./analysis";
+import { decode, encode, type Packable } from "./msgpack";
+import type { Signaller } from "./signal";
+
+export const REMOTE_PROTOCOL_VERSION = 1;
+
+export interface RemoteTrackRef {
+  id: string;
+  url: string;
+  uploadId: string;
+  trackId: string;
+  title: string;
+  artist: string;
+  album: string;
+  art: string | null;
+  duration: number;
+  key: string | null;
+  bpm: number | null;
+}
+
+export interface RemoteDeckState {
+  track: RemoteTrackRef | null;
+  loading: boolean;
+  error: string | null;
+  duration: number;
+  playing: boolean;
+  pitch: number;
+  bpm: number | null;
+  key: string | null;
+  beatOffset: number;
+  sync: boolean;
+  cue: number;
+  hotcues: (number | null)[];
+  loop: { start: number; end: number; beats: number } | null;
+  loopBeats: number;
+  jumpBeats: number;
+  gain: number;
+  eq: [number, number, number];
+  kills: [boolean, boolean, boolean];
+  filter: number;
+  fader: number;
+}
+
+export interface RemoteState {
+  a: RemoteDeckState;
+  b: RemoteDeckState;
+  mixer: { crossfader: number; master: number; masterBpm: number | null };
+}
+
+export interface DeckFrame {
+  pos: number;
+  playing: boolean;
+  rate: number;
+  levels: [number, number];
+  /** performance.now() when the frame arrived. */
+  at: number;
+}
+
+export type RemoteCommand = { t: string } & Record<string, Packable>;
+
+export interface RemoteSessionEvents {
+  state(state: RemoteState): void;
+  peaks(deck: "a" | "b", peaks: Peaks): void;
+  welcome(info: { name: string; sampleRate: number }): void;
+  error(message: string): void;
+  closed(reason: string): void;
+}
+
+export type ConnectionPhase = "connecting" | "connected" | "failed" | "closed";
+
+const PING_INTERVAL_MS = 2000;
+const CONNECT_TIMEOUT_MS = 20000;
+
+export class RemoteDjSession {
+  readonly id = Math.random().toString(36).slice(2, 10);
+  phase: ConnectionPhase = "connecting";
+  name = "";
+  sampleRate = 44100;
+  /** Round trip over the data channel, milliseconds, smoothed. */
+  rttMs: number | null = null;
+  frames: Record<"a" | "b", DeckFrame> = {
+    a: { pos: 0, playing: false, rate: 0, levels: [0, 0], at: 0 },
+    b: { pos: 0, playing: false, rate: 0, levels: [0, 0], at: 0 },
+  };
+  masterLevel = 0;
+  private pc: RTCPeerConnection | null = null;
+  private ctl: RTCDataChannel | null = null;
+  private rt: RTCDataChannel | null = null;
+  private handlers: Partial<RemoteSessionEvents> = {};
+  private pingTimer: number | null = null;
+  private peakBuffers: Record<
+    "a" | "b",
+    { total: number; bins: Float32Array; rate: number } | null
+  > = {
+    a: null,
+    b: null,
+  };
+  private unIce: (() => void) | null = null;
+
+  constructor(private signaller: Signaller) {}
+
+  on<K extends keyof RemoteSessionEvents>(
+    event: K,
+    handler: RemoteSessionEvents[K],
+  ) {
+    this.handlers[event] = handler;
+    return this;
+  }
+
+  async connect(): Promise<void> {
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }],
+    });
+    this.pc = pc;
+    const ctl = pc.createDataChannel("ctl", { ordered: true });
+    const rt = pc.createDataChannel("rt", {
+      ordered: false,
+      maxRetransmits: 0,
+    });
+    ctl.binaryType = "arraybuffer";
+    rt.binaryType = "arraybuffer";
+    this.ctl = ctl;
+    this.rt = rt;
+    ctl.onmessage = (e) => this.receive(e.data as ArrayBuffer);
+    rt.onmessage = (e) => this.receive(e.data as ArrayBuffer);
+    const opened = new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(
+        () => reject(new Error("Connection timed out.")),
+        CONNECT_TIMEOUT_MS,
+      );
+      ctl.onopen = () => {
+        window.clearTimeout(timer);
+        resolve();
+      };
+      pc.onconnectionstatechange = () => {
+        if (
+          pc.connectionState === "failed" ||
+          pc.connectionState === "closed" ||
+          pc.connectionState === "disconnected"
+        ) {
+          window.clearTimeout(timer);
+          reject(new Error("The player went away."));
+          this.teardown("The player went away.");
+        }
+      };
+    });
+    if (this.signaller.trickle) {
+      pc.onicecandidate = (e) => {
+        if (e.candidate) this.signaller.ice?.(this.id, e.candidate.toJSON());
+      };
+      this.unIce =
+        this.signaller.onIce?.(this.id, (c) => {
+          void pc.addIceCandidate(c).catch(() => undefined);
+        }) ?? null;
+    }
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    if (!this.signaller.trickle) await this.gathered(pc);
+    const local = pc.localDescription?.sdp;
+    if (!local) throw new Error("No local description.");
+    const answer = await this.signaller.offer(this.id, local);
+    await pc.setRemoteDescription({ type: "answer", sdp: answer });
+    await opened;
+    this.phase = "connected";
+    this.send({ t: "hello", v: REMOTE_PROTOCOL_VERSION });
+    this.pingTimer = window.setInterval(() => this.ping(), PING_INTERVAL_MS);
+    this.ping();
+  }
+
+  private gathered(pc: RTCPeerConnection) {
+    if (pc.iceGatheringState === "complete") return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      const timer = window.setTimeout(resolve, 2500);
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === "complete") {
+          window.clearTimeout(timer);
+          resolve();
+        }
+      };
+    });
+  }
+
+  private ping() {
+    this.sendRt({ t: "ping", sent: performance.now() });
+  }
+
+  get connected() {
+    return this.phase === "connected" && this.ctl?.readyState === "open";
+  }
+
+  /** Reliable path: anything that must arrive, in order. */
+  send(cmd: RemoteCommand) {
+    if (this.ctl?.readyState !== "open") return;
+    this.ctl.send(encode(cmd));
+  }
+
+  /** Lossy path for continuous controls; falls back to `ctl` until `rt` opens. */
+  sendRt(cmd: RemoteCommand) {
+    if (this.rt?.readyState === "open") this.rt.send(encode(cmd));
+    else this.send(cmd);
+  }
+
+  /** The deck's playhead now, extrapolated from the last telemetry frame. */
+  position(deck: "a" | "b"): number {
+    const f = this.frames[deck];
+    if (!f.at) return 0;
+    const elapsed = f.playing ? (performance.now() - f.at) / 1000 : 0;
+    return Math.max(0, f.pos + elapsed * f.rate);
+  }
+
+  private receive(data: ArrayBuffer) {
+    let msg: Packable;
+    try {
+      msg = decode(data);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== "object" || Array.isArray(msg)) return;
+    const m = msg as Record<string, Packable>;
+    switch (m.t) {
+      case "welcome": {
+        this.name = String(m.name ?? "");
+        this.sampleRate = Number(m.sampleRate ?? 44100);
+        this.handlers.welcome?.({
+          name: this.name,
+          sampleRate: this.sampleRate,
+        });
+        break;
+      }
+      case "state":
+        this.handlers.state?.(m.state as unknown as RemoteState);
+        break;
+      case "frame": {
+        const at = performance.now();
+        for (const id of ["a", "b"] as const) {
+          const d = m[id] as Record<string, Packable>;
+          this.frames[id] = {
+            pos: Number(d.pos),
+            playing: !!d.playing,
+            rate: Number(d.rate),
+            levels: d.levels as [number, number],
+            at,
+          };
+        }
+        this.masterLevel = Number(m.master ?? 0);
+        break;
+      }
+      case "peaks": {
+        const deck = m.deck as "a" | "b";
+        const total = Number(m.total);
+        const offset = Number(m.offset);
+        const bins = m.bins as Uint8Array;
+        const rate = Number(m.sampleRate);
+        let buffer = this.peakBuffers[deck];
+        if (!buffer || buffer.total !== total || buffer.rate !== rate) {
+          buffer = { total, rate, bins: new Float32Array(total) };
+          this.peakBuffers[deck] = buffer;
+        }
+        for (let i = 0; i < bins.length && offset + i < total; i++)
+          buffer.bins[offset + i] = bins[i] / 255;
+        if (offset + bins.length >= total) {
+          this.peakBuffers[deck] = null;
+          this.handlers.peaks?.(deck, { bins: buffer.bins, sampleRate: rate });
+        }
+        break;
+      }
+      case "pong": {
+        const rtt = performance.now() - Number(m.sent);
+        this.rttMs = this.rttMs === null ? rtt : this.rttMs * 0.8 + rtt * 0.2;
+        break;
+      }
+      case "error":
+        this.handlers.error?.(String(m.message ?? "Unknown error"));
+        break;
+      default:
+        break;
+    }
+  }
+
+  close() {
+    this.signaller.close?.(this.id);
+    this.teardown("Disconnected.");
+  }
+
+  private teardown(reason: string) {
+    if (this.phase === "closed") return;
+    this.phase = this.phase === "connected" ? "closed" : "failed";
+    if (this.pingTimer !== null) window.clearInterval(this.pingTimer);
+    this.pingTimer = null;
+    this.unIce?.();
+    this.unIce = null;
+    try {
+      this.ctl?.close();
+      this.rt?.close();
+      this.pc?.close();
+    } catch {
+      // Already gone.
+    }
+    this.handlers.closed?.(reason);
+  }
+}

@@ -1,8 +1,9 @@
 import { useLocation } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
 import { useEffect, useRef } from "react";
-import { djConsoleCompactAtom } from "../../atoms/djConsole";
+import { djConsoleCompactAtom, djEngineAtom } from "../../atoms/djConsole";
 import { dj } from "../../lib/dj/engine";
+import { applyDjEngineChoice } from "../../lib/dj/engineLink";
 import { midi } from "../../lib/dj/midi";
 import { installDjPersistence } from "../../lib/dj/persist";
 import { Center } from "./Center";
@@ -33,11 +34,16 @@ function Panel() {
   const ref = useRef<HTMLElement>(null);
   const { picking } = useMidiState();
   const compact = useAtomValue(djConsoleCompactAtom);
+  const engineChoice = useAtomValue(djEngineAtom);
 
   useEffect(() => {
     installDjPersistence();
     void dj.init();
   }, []);
+
+  useEffect(() => {
+    applyDjEngineChoice(engineChoice);
+  }, [engineChoice]);
 
   useEffect(() => {
     const html = document.documentElement;

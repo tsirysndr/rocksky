@@ -65,6 +65,7 @@ import {
 } from "../../lib/audio/rockbox-engine";
 import { onMediaControl, pushNowPlaying } from "../../lib/native-media";
 import { setSessionSource } from "../../lib/native-session";
+import { dispatchDjSignal, registerDjRelay } from "../../lib/dj/signal";
 import { rocksky } from "../../lib/rocksky";
 import { isTauri } from "../../lib/tauri";
 import FullscreenPlayer from "../FullscreenPlayer/FullscreenPlayer";
@@ -594,8 +595,10 @@ function StickyPlayerWithData() {
       url: `${API_URL.replace("https", "wss").replace("http", "ws")}/ws`,
     });
     controllerRef.current = controller;
+    registerDjRelay(controller);
 
     controller
+      .on("custom", dispatchDjSignal)
       // Snapshot of the players already streaming when we connected.
       .on("devices", ({ primaryDevice, devices }) => {
         const map: Record<string, RemoteDevice> = {};
@@ -740,6 +743,7 @@ function StickyPlayerWithData() {
     controller.connect();
 
     return () => {
+      registerDjRelay(null);
       controller.disconnect();
       controllerRef.current = null;
     };

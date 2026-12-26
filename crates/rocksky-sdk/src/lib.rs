@@ -121,8 +121,8 @@ pub use remote_audio::{
 pub use remote_controller::{RemoteController, RemoteControllerConfig, RemoteDevice, RemoteEvent};
 #[cfg(feature = "remote-player")]
 pub use remote_player::{
-    RemoteCommand, RemoteNowPlaying, RemotePlayer, RemotePlayerConfig, RemoteQueueItem,
-    RemoteStatus, DEFAULT_REMOTE_WS,
+    RemoteCommand, RemoteCustomCommand, RemoteNowPlaying, RemotePlayer, RemotePlayerConfig,
+    RemoteQueueItem, RemoteStatus, DEFAULT_REMOTE_WS,
 };
 
 /// The default public AppView base URL.
