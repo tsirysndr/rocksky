@@ -672,6 +672,7 @@ function AlbumContextMenu({
 }) {
   const navigate = useNavigate();
   const { playNow, playNextAll, playLastAll } = useUploadPlayer();
+  const autoDj = useAutoDj();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -731,6 +732,17 @@ function AlbumContextMenu({
       >
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <IconArrowsShuffle size={14} /> Play shuffled
+        </span>
+      </MenuItem>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          onClose();
+          void autoDj(await fetchTracks());
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconSparkles size={14} /> Auto DJ
         </span>
       </MenuItem>
       <MenuDivider />
@@ -854,6 +866,7 @@ function PlaylistContextMenu({
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const { playNextAll, playLastAll } = useUploadPlayer();
+  const autoDj = useAutoDj();
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -903,6 +916,17 @@ function PlaylistContextMenu({
       >
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <IconArrowsShuffle size={14} /> Play shuffled
+        </span>
+      </MenuItem>
+      <MenuItem
+        onClick={async (e) => {
+          e.stopPropagation();
+          onClose();
+          void autoDj(await fetchTracks());
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconSparkles size={14} /> Auto DJ
         </span>
       </MenuItem>
       <MenuDivider />
