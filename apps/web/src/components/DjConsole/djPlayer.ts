@@ -184,7 +184,8 @@ export function useDjRelayDevice() {
       }
     };
     controller.connect();
-    const timer = window.setInterval(push, 3000);
+    // Two seconds, the cadence playerd uses, so the profile never sees a gap.
+    const timer = window.setInterval(push, 2000);
     const off = dj.subscribe(() => {
       const np = djNowPlaying(null);
       if (np && np.isPlaying !== lastPlaying) push();
