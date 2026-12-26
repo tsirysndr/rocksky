@@ -1,0 +1,949 @@
+import {
+  type Peaks,
+  analyzeTempo,
+  beatLength,
+  beatPhase,
+  computePeaks,
+  estimateBeatOffset,
+  nearestBeat,
+} from "./analysis";
+import { type Effect, type FxKind, createEffect } from "./fx";
+import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
+
+// The DJ engine: two worklet decks through a mixer into the speakers, with a
+// separate cue bus for headphones. It lives outside React as a singleton so a
+// mix keeps playing while the library page is away, and publishes immutable
+// snapshots for useSyncExternalStore. Playhead positions are not in the
+// snapshot: they move at audio rate and are read on demand by the waveforms.
+
+export type DeckId = "a" | "b";
+
+export interface DjTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string;
+  art: string | null;
+  duration: number;
+  url: string;
+  key?: string | null;
+  bpm?: number | null;
+  /** A library that hands out stream URLs on demand (desktop remote sources). */
+  remote?: { source: string; id: string };
+}
+
+export interface LoopState {
+  start: number;
+  end: number;
+  beats: number;
+}
+
+export interface FxState {
+  kind: FxKind;
+  on: boolean;
+  amount: number;
+  param: number;
+}
+
+export interface DeckState {
+  track: DjTrack | null;
+  loading: boolean;
+  error: string | null;
+  duration: number;
+  playing: boolean;
+  pitch: number;
+  bpm: number | null;
+  key: string | null;
+  beatOffset: number;
+  keylock: boolean;
+  sync: boolean;
+  cue: number;
+  hotcues: (number | null)[];
+  loop: LoopState | null;
+  loopBeats: number;
+  jumpBeats: number;
+  fx: FxState;
+  gain: number;
+  eq: [number, number, number];
+  kills: [boolean, boolean, boolean];
+  filter: number;
+  fader: number;
+  headphones: boolean;
+}
+
+export interface MixerState {
+  crossfader: number;
+  master: number;
+  masterBpm: number | null;
+  masterMode: "auto" | "manual";
+  masterManualBpm: number;
+  headphoneDevice: string | null;
+  headphoneDevices: { id: string; label: string }[];
+}
+
+export interface DjState {
+  ready: boolean;
+  decks: Record<DeckId, DeckState>;
+  mixer: MixerState;
+}
+
+export const PITCH_RANGE = 16;
+export const HOT_CUE_COUNT = 8;
+export const LOOP_SIZES = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32];
+export const JUMP_SIZES = [1, 2, 4, 8, 16, 32];
+
+const initialDeck = (): DeckState => ({
+  track: null,
+  loading: false,
+  error: null,
+  duration: 0,
+  playing: false,
+  pitch: 0,
+  bpm: null,
+  key: null,
+  beatOffset: 0,
+  keylock: false,
+  sync: false,
+  cue: 0,
+  hotcues: Array(HOT_CUE_COUNT).fill(null),
+  loop: null,
+  loopBeats: 4,
+  jumpBeats: 4,
+  fx: { kind: "echo", on: false, amount: 0.5, param: 0.4 },
+  gain: 0,
+  eq: [0, 0, 0],
+  kills: [false, false, false],
+  filter: 0,
+  fader: 1,
+  headphones: false,
+});
+
+const dB = (v: number) => 10 ** (v / 20);
+
+class Deck {
+  readonly id: DeckId;
+  private engine: DjEngine;
+  node!: AudioWorkletNode;
+  trim!: GainNode;
+  low!: BiquadFilterNode;
+  mid!: BiquadFilterNode;
+  high!: BiquadFilterNode;
+  lowpass!: BiquadFilterNode;
+  highpass!: BiquadFilterNode;
+  fxIn!: GainNode;
+  fxOut!: GainNode;
+  effect: Effect | null = null;
+  fader!: GainNode;
+  cross!: GainNode;
+  cueSend!: GainNode;
+  analyserL!: AnalyserNode;
+  analyserR!: AnalyserNode;
+  peaks: Peaks | null = null;
+  sampleRate = 44100;
+  private lastPos = 0;
+  private lastTime = 0;
+  private rateNow = 0;
+  private bend = 1;
+  private cuePreview = false;
+  private abort: AbortController | null = null;
+  private level = new Float32Array(2048);
+
+  constructor(id: DeckId, engine: DjEngine) {
+    this.id = id;
+    this.engine = engine;
+  }
+
+  build(ctx: AudioContext, master: GainNode, cueBus: GainNode) {
+    this.sampleRate = ctx.sampleRate;
+    this.node = new AudioWorkletNode(ctx, DECK_PROCESSOR_NAME, {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+    this.node.port.onmessage = (e) => this.onMessage(e.data);
+    this.trim = ctx.createGain();
+    this.low = ctx.createBiquadFilter();
+    this.low.type = "lowshelf";
+    this.low.frequency.value = 120;
+    this.mid = ctx.createBiquadFilter();
+    this.mid.type = "peaking";
+    this.mid.frequency.value = 1000;
+    this.mid.Q.value = 0.8;
+    this.high = ctx.createBiquadFilter();
+    this.high.type = "highshelf";
+    this.high.frequency.value = 8000;
+    this.lowpass = ctx.createBiquadFilter();
+    this.lowpass.type = "lowpass";
+    this.lowpass.frequency.value = 22000;
+    this.highpass = ctx.createBiquadFilter();
+    this.highpass.type = "highpass";
+    this.highpass.frequency.value = 10;
+    this.fxIn = ctx.createGain();
+    this.fxOut = ctx.createGain();
+    this.fader = ctx.createGain();
+    this.cross = ctx.createGain();
+    this.cueSend = ctx.createGain();
+    this.cueSend.gain.value = 0;
+    const splitter = ctx.createChannelSplitter(2);
+    this.analyserL = ctx.createAnalyser();
+    this.analyserR = ctx.createAnalyser();
+    this.analyserL.fftSize = 2048;
+    this.analyserR.fftSize = 2048;
+    this.node
+      .connect(this.trim)
+      .connect(this.low)
+      .connect(this.mid)
+      .connect(this.high)
+      .connect(this.lowpass)
+      .connect(this.highpass)
+      .connect(this.fxIn)
+      .connect(this.fxOut)
+      .connect(this.fader)
+      .connect(this.cross)
+      .connect(master);
+    this.fader.connect(splitter);
+    splitter.connect(this.analyserL, 0);
+    splitter.connect(this.analyserR, 1);
+    this.fxOut.connect(this.cueSend).connect(cueBus);
+  }
+
+  get state(): DeckState {
+    return this.engine.state.decks[this.id];
+  }
+
+  private patch(patch: Partial<DeckState>) {
+    this.engine.patchDeck(this.id, patch);
+  }
+
+  private post(message: unknown, transfer?: Transferable[]) {
+    if (transfer) this.node.port.postMessage(message, transfer);
+    else this.node.port.postMessage(message);
+  }
+
+  private onMessage(m: { type: string; pos?: number; playing?: boolean }) {
+    if (m.type === "pos") {
+      this.lastPos = m.pos ?? 0;
+      this.lastTime = this.engine.ctx.currentTime;
+      this.rateNow = m.playing ? this.effectiveRate() : 0;
+      if (
+        m.playing !== undefined &&
+        m.playing !== this.state.playing &&
+        !this.cuePreview
+      ) {
+        this.patch({ playing: !!m.playing });
+        this.engine.recomputeMaster();
+      }
+    } else if (m.type === "ended") {
+      this.lastPos = this.state.duration * this.sampleRate;
+      this.patch({ playing: false });
+      this.engine.recomputeMaster();
+    }
+  }
+
+  /** Playhead in seconds, extrapolated between worklet reports. */
+  position(): number {
+    if (!this.engine.ctx) return 0;
+    const elapsed = this.state.playing
+      ? this.engine.ctx.currentTime - this.lastTime
+      : 0;
+    const pos = this.lastPos / this.sampleRate + elapsed * this.rateNow;
+    return Math.max(0, Math.min(this.state.duration, pos));
+  }
+
+  effectiveRate(): number {
+    return (1 + this.state.pitch / 100) * this.bend;
+  }
+
+  effectiveBpm(): number | null {
+    const { bpm } = this.state;
+    return bpm ? bpm * (1 + this.state.pitch / 100) : null;
+  }
+
+  levels(): [number, number] {
+    const read = (a: AnalyserNode) => {
+      a.getFloatTimeDomainData(this.level);
+      let peak = 0;
+      for (let i = 0; i < this.level.length; i++) {
+        const v = Math.abs(this.level[i]);
+        if (v > peak) peak = v;
+      }
+      return peak;
+    };
+    return [read(this.analyserL), read(this.analyserR)];
+  }
+
+  async load(track: DjTrack) {
+    this.abort?.abort();
+    const abort = new AbortController();
+    this.abort = abort;
+    this.pause();
+    this.post({ type: "unload" });
+    this.peaks = null;
+    this.lastPos = 0;
+    this.patch({
+      ...initialDeck(),
+      gain: this.state.gain,
+      eq: this.state.eq,
+      kills: this.state.kills,
+      filter: this.state.filter,
+      fader: this.state.fader,
+      fx: this.state.fx,
+      headphones: this.state.headphones,
+      keylock: this.state.keylock,
+      loopBeats: this.state.loopBeats,
+      jumpBeats: this.state.jumpBeats,
+      track,
+      loading: true,
+      key: track.key ?? null,
+    });
+    this.engine.recomputeMaster();
+    try {
+      const res = await fetch(track.url, { signal: abort.signal });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const bytes = await res.arrayBuffer();
+      if (abort.signal.aborted) return;
+      const buffer = await this.engine.ctx.decodeAudioData(bytes);
+      if (abort.signal.aborted) return;
+      const peaks = computePeaks(buffer);
+      const tempo =
+        track.bpm && track.bpm > 0
+          ? { bpm: track.bpm, offset: estimateBeatOffset(buffer, track.bpm) }
+          : analyzeTempo(buffer);
+      const bpm = tempo?.bpm ?? null;
+      const beatOffset = tempo?.offset ?? 0;
+      const channels = Array.from(
+        { length: Math.min(2, buffer.numberOfChannels) },
+        (_, c) => buffer.getChannelData(c).slice(),
+      );
+      this.peaks = peaks;
+      this.post(
+        { type: "load", channels },
+        channels.map((c) => c.buffer),
+      );
+      this.post({ type: "rate", value: this.effectiveRate() });
+      this.post({ type: "keylock", on: this.state.keylock });
+      this.patch({
+        loading: false,
+        duration: buffer.duration,
+        bpm,
+        beatOffset,
+      });
+      this.engine.recomputeMaster();
+      if (this.state.sync) this.sync(true);
+    } catch (cause) {
+      if (abort.signal.aborted) return;
+      const message = cause instanceof Error ? cause.message : String(cause);
+      this.patch({ loading: false, error: `Couldn't load: ${message}` });
+    }
+  }
+
+  unload() {
+    this.abort?.abort();
+    this.post({ type: "unload" });
+    this.peaks = null;
+    this.patch({
+      ...initialDeck(),
+      gain: this.state.gain,
+      eq: this.state.eq,
+      fader: this.state.fader,
+    });
+    this.engine.recomputeMaster();
+  }
+
+  private ready() {
+    return !!this.state.track && !this.state.loading && !this.state.error;
+  }
+
+  play() {
+    if (!this.ready()) return;
+    void this.engine.ctx.resume();
+    if (this.position() >= this.state.duration - 0.01) this.seek(0);
+    this.post({ type: "play" });
+    this.lastTime = this.engine.ctx.currentTime;
+    this.rateNow = this.effectiveRate();
+    this.patch({ playing: true });
+    this.engine.recomputeMaster();
+  }
+
+  pause() {
+    this.post({ type: "pause" });
+    this.lastPos = this.position() * this.sampleRate;
+    this.lastTime = this.engine.ctx.currentTime;
+    this.rateNow = 0;
+    if (this.state.playing) this.patch({ playing: false });
+    this.engine.recomputeMaster();
+  }
+
+  togglePlay() {
+    if (this.state.playing) this.pause();
+    else this.play();
+  }
+
+  seek(seconds: number) {
+    const s = Math.max(0, Math.min(this.state.duration, seconds));
+    this.post({ type: "seek", pos: s * this.sampleRate });
+    this.lastPos = s * this.sampleRate;
+    this.lastTime = this.engine.ctx.currentTime;
+  }
+
+  private quantize(seconds: number): number {
+    const { bpm, beatOffset } = this.state;
+    return bpm ? Math.max(0, nearestBeat(seconds, bpm, beatOffset)) : seconds;
+  }
+
+  /** Pioneer-style CUE: stops back to the cue, previews while held, or sets it. */
+  cuePress() {
+    if (!this.ready()) return;
+    if (this.state.playing) {
+      this.pause();
+      this.seek(this.state.cue);
+      return;
+    }
+    const at = this.position();
+    if (Math.abs(at - this.state.cue) < 0.05) {
+      this.cuePreview = true;
+      void this.engine.ctx.resume();
+      this.post({ type: "play" });
+      this.lastTime = this.engine.ctx.currentTime;
+      this.rateNow = this.effectiveRate();
+      return;
+    }
+    const cue = this.quantize(at);
+    this.seek(cue);
+    this.patch({ cue });
+  }
+
+  cueRelease() {
+    if (!this.cuePreview) return;
+    this.cuePreview = false;
+    this.post({ type: "pause" });
+    this.rateNow = 0;
+    this.seek(this.state.cue);
+  }
+
+  setPitch(percent: number) {
+    const pitch = Math.max(-PITCH_RANGE, Math.min(PITCH_RANGE, percent));
+    this.patch({ pitch, sync: false });
+    this.applyRate();
+    this.engine.recomputeMaster();
+    this.engine.resyncFollowers(this.id);
+  }
+
+  nudgePitch(delta: number) {
+    this.setPitch(Math.round((this.state.pitch + delta) * 100) / 100);
+  }
+
+  /** Temporary speed-up or slow-down while a bend button is held. */
+  setBend(direction: -1 | 0 | 1) {
+    this.bend = direction === 0 ? 1 : direction > 0 ? 1.06 : 0.94;
+    this.applyRate();
+  }
+
+  private applyRate() {
+    const rate = this.effectiveRate();
+    this.lastPos = this.position() * this.sampleRate;
+    this.lastTime = this.engine.ctx.currentTime;
+    this.rateNow = this.state.playing ? rate : 0;
+    this.post({ type: "rate", value: rate });
+  }
+
+  setKeylock(on: boolean) {
+    this.patch({ keylock: on });
+    this.post({ type: "keylock", on });
+  }
+
+  /** Vinyl-style scratch: the jog wheel's velocity, in multiples of 1×. */
+  scrub(rate: number | null) {
+    if (!this.ready()) return;
+    if (rate !== null) void this.engine.ctx.resume();
+    this.post({ type: "scrub", value: rate });
+    if (rate === null) {
+      this.lastTime = this.engine.ctx.currentTime;
+      this.rateNow = this.state.playing ? this.effectiveRate() : 0;
+    }
+  }
+
+  backspin() {
+    if (!this.ready()) return;
+    void this.engine.ctx.resume();
+    if (!this.state.playing) this.play();
+    this.post({
+      type: "ramp",
+      from: -3,
+      to: 0,
+      frames: Math.round(this.sampleRate * 0.9),
+      thenPause: true,
+    });
+  }
+
+  hotcue(index: number) {
+    if (!this.ready()) return;
+    const at = this.state.hotcues[index];
+    if (at === null) {
+      const hotcues = [...this.state.hotcues];
+      hotcues[index] = this.quantize(this.position());
+      this.patch({ hotcues });
+      return;
+    }
+    this.seek(at);
+    if (!this.state.playing) this.play();
+  }
+
+  clearHotcue(index: number) {
+    const hotcues = [...this.state.hotcues];
+    hotcues[index] = null;
+    this.patch({ hotcues });
+  }
+
+  private sendLoop(loop: LoopState | null) {
+    this.post({
+      type: "loop",
+      loop: loop
+        ? {
+            start: loop.start * this.sampleRate,
+            end: loop.end * this.sampleRate,
+          }
+        : null,
+    });
+  }
+
+  toggleLoop() {
+    if (!this.ready()) return;
+    if (this.state.loop) {
+      this.patch({ loop: null });
+      this.sendLoop(null);
+      return;
+    }
+    const beats = this.state.loopBeats;
+    const start = this.quantize(this.position());
+    const length = this.state.bpm
+      ? beats * beatLength(this.state.bpm)
+      : beats * 0.5;
+    const loop = {
+      start,
+      end: Math.min(this.state.duration, start + length),
+      beats,
+    };
+    this.patch({ loop });
+    this.sendLoop(loop);
+  }
+
+  resizeLoop(factor: 2 | 0.5) {
+    const index = LOOP_SIZES.indexOf(this.state.loopBeats);
+    const next =
+      LOOP_SIZES[
+        Math.max(
+          0,
+          Math.min(LOOP_SIZES.length - 1, index + (factor === 2 ? 1 : -1)),
+        )
+      ];
+    this.patch({ loopBeats: next });
+    const loop = this.state.loop;
+    if (!loop) return;
+    const length = this.state.bpm
+      ? next * beatLength(this.state.bpm)
+      : next * 0.5;
+    const resized = {
+      start: loop.start,
+      end: Math.min(this.state.duration, loop.start + length),
+      beats: next,
+    };
+    this.patch({ loop: resized });
+    this.sendLoop(resized);
+    const at = this.position();
+    if (at >= resized.end)
+      this.seek(
+        resized.start + ((at - resized.start) % (resized.end - resized.start)),
+      );
+  }
+
+  cycleJump() {
+    const index = JUMP_SIZES.indexOf(this.state.jumpBeats);
+    this.patch({ jumpBeats: JUMP_SIZES[(index + 1) % JUMP_SIZES.length] });
+  }
+
+  beatJump(direction: -1 | 1) {
+    if (!this.ready()) return;
+    const beats = this.state.jumpBeats;
+    const step = this.state.bpm
+      ? beats * beatLength(this.state.bpm)
+      : beats * 0.5;
+    this.seek(this.position() + direction * step);
+  }
+
+  /** Makes the playhead a beat: the grid is re-anchored here. */
+  setDownbeatHere() {
+    if (!this.state.bpm) return;
+    const beat = beatLength(this.state.bpm);
+    this.patch({ beatOffset: this.position() % beat });
+  }
+
+  /** Matches tempo to the master and lines the beats up when both are running. */
+  sync(on: boolean) {
+    this.patch({ sync: on });
+    if (!on) return;
+    const other = this.engine.deck(this.id === "a" ? "b" : "a");
+    const target = this.engine.masterBpmFor(this.id);
+    const mine = this.state.bpm;
+    if (!target || !mine) return;
+    const rate = target / mine;
+    const pitch = Math.max(
+      -PITCH_RANGE,
+      Math.min(PITCH_RANGE, (rate - 1) * 100),
+    );
+    this.patch({ pitch });
+    this.applyRate();
+    this.engine.recomputeMaster();
+    if (this.state.playing && other.state.playing && other.state.bpm) {
+      const theirs = beatPhase(
+        other.position(),
+        other.state.bpm,
+        other.state.beatOffset,
+      );
+      const ours = beatPhase(this.position(), mine, this.state.beatOffset);
+      let delta = theirs - ours;
+      if (delta > 0.5) delta -= 1;
+      if (delta < -0.5) delta += 1;
+      this.seek(this.position() + delta * beatLength(mine));
+    }
+  }
+
+  setFx(patch: Partial<FxState>) {
+    const fx = { ...this.state.fx, ...patch };
+    const ctx = this.engine.ctx;
+    if (fx.kind !== this.state.fx.kind || (fx.on && !this.effect)) {
+      this.effect?.dispose();
+      this.effect = null;
+      this.fxIn.disconnect();
+      if (fx.on) {
+        this.effect = createEffect(ctx, fx.kind);
+        this.fxIn.connect(this.effect.input);
+        this.effect.output.connect(this.fxOut);
+      } else {
+        this.fxIn.connect(this.fxOut);
+      }
+    } else if (!fx.on && this.effect) {
+      this.effect.dispose();
+      this.effect = null;
+      this.fxIn.disconnect();
+      this.fxIn.connect(this.fxOut);
+    }
+    this.effect?.setAmount(fx.amount);
+    this.effect?.setParam(fx.param);
+    this.patch({ fx });
+  }
+
+  setGain(v: number) {
+    this.patch({ gain: v });
+    this.trim.gain.setTargetAtTime(
+      dB(v * 12),
+      this.engine.ctx.currentTime,
+      0.02,
+    );
+  }
+
+  private applyEq() {
+    const { eq, kills } = this.state;
+    const nodes = [this.high, this.mid, this.low];
+    const t = this.engine.ctx.currentTime;
+    nodes.forEach((node, i) => {
+      const v = eq[i];
+      const gain = kills[i] ? -40 : v < 0 ? v * 26 : v * 6;
+      node.gain.setTargetAtTime(gain, t, 0.02);
+    });
+  }
+
+  setEq(band: 0 | 1 | 2, v: number) {
+    const eq: [number, number, number] = [...this.state.eq];
+    eq[band] = v;
+    this.patch({ eq });
+    this.applyEq();
+  }
+
+  toggleKill(band: 0 | 1 | 2) {
+    const kills: [boolean, boolean, boolean] = [...this.state.kills];
+    kills[band] = !kills[band];
+    this.patch({ kills });
+    this.applyEq();
+  }
+
+  setFilter(v: number) {
+    this.patch({ filter: v });
+    const t = this.engine.ctx.currentTime;
+    const q = 0.7 + Math.abs(v) * 4;
+    if (Math.abs(v) < 0.02) {
+      this.lowpass.frequency.setTargetAtTime(22000, t, 0.02);
+      this.highpass.frequency.setTargetAtTime(10, t, 0.02);
+      return;
+    }
+    if (v < 0) {
+      this.lowpass.frequency.setTargetAtTime(22000 * 2 ** (v * 7.2), t, 0.02);
+      this.lowpass.Q.setTargetAtTime(q, t, 0.02);
+      this.highpass.frequency.setTargetAtTime(10, t, 0.02);
+    } else {
+      this.highpass.frequency.setTargetAtTime(10 * 2 ** (v * 9.3), t, 0.02);
+      this.highpass.Q.setTargetAtTime(q, t, 0.02);
+      this.lowpass.frequency.setTargetAtTime(22000, t, 0.02);
+    }
+  }
+
+  setFader(v: number) {
+    this.patch({ fader: v });
+    this.fader.gain.setTargetAtTime(v * v, this.engine.ctx.currentTime, 0.01);
+  }
+
+  setHeadphones(on: boolean) {
+    this.patch({ headphones: on });
+    this.cueSend.gain.setTargetAtTime(
+      on ? 1 : 0,
+      this.engine.ctx.currentTime,
+      0.02,
+    );
+  }
+}
+
+class DjEngine {
+  ctx!: AudioContext;
+  private master!: GainNode;
+  private masterAnalyser!: AnalyserNode;
+  private cueBus!: GainNode;
+  private cueAudio: HTMLAudioElement | null = null;
+  private decks: Record<DeckId, Deck>;
+  private listeners = new Set<() => void>();
+  private booting: Promise<void> | null = null;
+  private fadeTimer: number | null = null;
+  private masterLevel = new Float32Array(2048);
+  state: DjState = {
+    ready: false,
+    decks: { a: initialDeck(), b: initialDeck() },
+    mixer: {
+      crossfader: 0.5,
+      master: 1,
+      masterBpm: null,
+      masterMode: "auto",
+      masterManualBpm: 128,
+      headphoneDevice: null,
+      headphoneDevices: [],
+    },
+  };
+
+  constructor() {
+    this.decks = { a: new Deck("a", this), b: new Deck("b", this) };
+  }
+
+  getSnapshot = () => this.state;
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn);
+    return () => {
+      this.listeners.delete(fn);
+    };
+  };
+
+  private emit() {
+    for (const fn of this.listeners) fn();
+  }
+
+  patchDeck(id: DeckId, patch: Partial<DeckState>) {
+    this.state = {
+      ...this.state,
+      decks: {
+        ...this.state.decks,
+        [id]: { ...this.state.decks[id], ...patch },
+      },
+    };
+    this.emit();
+  }
+
+  private patchMixer(patch: Partial<MixerState>) {
+    this.state = { ...this.state, mixer: { ...this.state.mixer, ...patch } };
+    this.emit();
+  }
+
+  deck(id: DeckId): Deck {
+    return this.decks[id];
+  }
+
+  /** Builds the audio graph. Call from a user gesture so the context may run. */
+  init(): Promise<void> {
+    if (this.booting) return this.booting;
+    this.booting = (async () => {
+      const ctx = new AudioContext({ latencyHint: "interactive" });
+      this.ctx = ctx;
+      const url = URL.createObjectURL(
+        new Blob([DECK_WORKLET_SOURCE], { type: "application/javascript" }),
+      );
+      try {
+        await ctx.audioWorklet.addModule(url);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      this.master = ctx.createGain();
+      this.masterAnalyser = ctx.createAnalyser();
+      this.masterAnalyser.fftSize = 2048;
+      this.master.connect(this.masterAnalyser).connect(ctx.destination);
+      this.cueBus = ctx.createGain();
+      const cueDest = ctx.createMediaStreamDestination();
+      this.cueBus.connect(cueDest);
+      const audio = new Audio();
+      audio.srcObject = cueDest.stream;
+      this.cueAudio = audio;
+      for (const deck of Object.values(this.decks))
+        deck.build(ctx, this.master, this.cueBus);
+      this.applyCrossfader(this.state.mixer.crossfader);
+      this.state = { ...this.state, ready: true };
+      this.emit();
+      void this.refreshHeadphoneDevices();
+    })();
+    return this.booting;
+  }
+
+  masterLevels(): number {
+    if (!this.masterAnalyser) return 0;
+    this.masterAnalyser.getFloatTimeDomainData(this.masterLevel);
+    let peak = 0;
+    for (let i = 0; i < this.masterLevel.length; i++) {
+      const v = Math.abs(this.masterLevel[i]);
+      if (v > peak) peak = v;
+    }
+    return peak;
+  }
+
+  /** The tempo deck `id` should follow: the manual value, or the other deck. */
+  masterBpmFor(id: DeckId): number | null {
+    const { mixer } = this.state;
+    if (mixer.masterMode === "manual") return mixer.masterManualBpm;
+    const other = this.decks[id === "a" ? "b" : "a"];
+    return other.effectiveBpm();
+  }
+
+  recomputeMaster() {
+    const { mixer, decks } = this.state;
+    if (mixer.masterMode === "manual") {
+      if (mixer.masterBpm !== mixer.masterManualBpm)
+        this.patchMixer({ masterBpm: mixer.masterManualBpm });
+      return;
+    }
+    const order: DeckId[] = ["a", "b"];
+    const lead =
+      order.find((d) => decks[d].playing && !decks[d].sync) ??
+      order.find((d) => decks[d].playing) ??
+      order.find((d) => decks[d].bpm !== null);
+    const bpm = lead ? this.decks[lead].effectiveBpm() : null;
+    const rounded = bpm ? Math.round(bpm * 100) / 100 : null;
+    if (rounded !== mixer.masterBpm) this.patchMixer({ masterBpm: rounded });
+  }
+
+  /** After deck `changed` moved its tempo, synced decks follow. */
+  resyncFollowers(changed: DeckId) {
+    const other: DeckId = changed === "a" ? "b" : "a";
+    if (this.state.decks[other].sync && !this.state.decks[changed].sync)
+      this.decks[other].sync(true);
+  }
+
+  setMasterMode(mode: "auto" | "manual") {
+    this.patchMixer({ masterMode: mode });
+    this.recomputeMaster();
+    for (const id of ["a", "b"] as DeckId[])
+      if (this.state.decks[id].sync) this.decks[id].sync(true);
+  }
+
+  nudgeMasterBpm(delta: number) {
+    const bpm = Math.max(
+      40,
+      Math.min(
+        240,
+        Math.round((this.state.mixer.masterManualBpm + delta) * 100) / 100,
+      ),
+    );
+    this.patchMixer({ masterManualBpm: bpm, masterMode: "manual" });
+    this.recomputeMaster();
+    for (const id of ["a", "b"] as DeckId[])
+      if (this.state.decks[id].sync) this.decks[id].sync(true);
+  }
+
+  setMaster(v: number) {
+    this.patchMixer({ master: v });
+    this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+  }
+
+  private applyCrossfader(x: number) {
+    const t = this.ctx.currentTime;
+    this.decks.a.cross.gain.setTargetAtTime(
+      Math.cos((x * Math.PI) / 2),
+      t,
+      0.01,
+    );
+    this.decks.b.cross.gain.setTargetAtTime(
+      Math.sin((x * Math.PI) / 2),
+      t,
+      0.01,
+    );
+  }
+
+  setCrossfader(x: number) {
+    if (this.fadeTimer !== null) {
+      window.clearInterval(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+    const v = Math.max(0, Math.min(1, x));
+    this.patchMixer({ crossfader: v });
+    this.applyCrossfader(v);
+  }
+
+  /** Glides the crossfader fully to one deck over a couple of seconds. */
+  fadeTo(id: DeckId, seconds = 2) {
+    if (this.fadeTimer !== null) window.clearInterval(this.fadeTimer);
+    const from = this.state.mixer.crossfader;
+    const to = id === "a" ? 0 : 1;
+    const started = performance.now();
+    this.fadeTimer = window.setInterval(() => {
+      const t = Math.min(1, (performance.now() - started) / (seconds * 1000));
+      const v = from + (to - from) * t;
+      this.patchMixer({ crossfader: v });
+      this.applyCrossfader(v);
+      if (t >= 1 && this.fadeTimer !== null) {
+        window.clearInterval(this.fadeTimer);
+        this.fadeTimer = null;
+      }
+    }, 16);
+  }
+
+  async refreshHeadphoneDevices() {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const all = await navigator.mediaDevices.enumerateDevices();
+      const outputs = all
+        .filter((d) => d.kind === "audiooutput")
+        .map((d, i) => ({
+          id: d.deviceId,
+          label: d.label || `Output ${i + 1}`,
+        }));
+      this.patchMixer({ headphoneDevices: outputs });
+    } catch {
+      // No device access: the cue bus simply has nowhere to go.
+    }
+  }
+
+  async setHeadphoneDevice(id: string | null) {
+    const audio = this.cueAudio;
+    this.patchMixer({ headphoneDevice: id });
+    if (!audio) return;
+    if (id === null) {
+      audio.pause();
+      return;
+    }
+    if ("setSinkId" in audio) {
+      try {
+        await audio.setSinkId(id);
+      } catch {
+        this.patchMixer({ headphoneDevice: null });
+        return;
+      }
+    }
+    void this.ctx.resume();
+    void audio.play();
+  }
+}
+
+export const dj = new DjEngine();

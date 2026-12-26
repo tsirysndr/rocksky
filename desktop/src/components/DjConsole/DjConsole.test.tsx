@@ -47,7 +47,7 @@ describe("DJ console", () => {
       'aria-label="Master volume"',
     ])
       expect(html).toContain(label);
-    expect(html.match(/title="Hot cue \d"/g)).toHaveLength(16);
+    expect(html.match(/title="Hot cue \d/g)).toHaveLength(16);
     expect(html.match(/>SYNC</g)).toHaveLength(2);
     expect(html.match(/>CUE</g)).toHaveLength(2);
     expect(html.match(/>FX</g)).toHaveLength(2);

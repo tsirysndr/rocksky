@@ -1,5 +1,8 @@
 import { authUrl } from "../../../apps/shared/sign-in-url";
-import { handleError, normalizeHandle } from "../../../apps/shared/handle-lookup";
+import {
+  handleError,
+  normalizeHandle,
+} from "../../../apps/shared/handle-lookup";
 import { storeSessionToken } from "../../../apps/shared/browser-session";
 import styled from "@emotion/styled";
 import ScrollToTop from "../../../apps/shared/browser/ScrollToTop";
@@ -39,7 +42,7 @@ const Flex = styled.div<{ wide: boolean }>`
   display: flex;
   width: ${({ wide }) => (wide ? 1090 : 770)}px;
   margin-top: 50px;
-  html.dj-console-open & { margin-top: 0; width: 1090px; }
+  html.dj-console-open & { margin-top: 0; width: 100%; }
   flex-direction: column;
   margin-bottom: 200px;
 `;
@@ -254,7 +257,10 @@ function Main(props: MainProps) {
       return;
     }
 
-    const gateway = new URL(`${API_URL.replace(/\/$/, "")}/login`, window.location.href);
+    const gateway = new URL(
+      `${API_URL.replace(/\/$/, "")}/login`,
+      window.location.href,
+    );
     const destination = authUrl(gateway.href, prompt ? undefined : handle);
     if (isTauri()) {
       const url = new URL(destination);

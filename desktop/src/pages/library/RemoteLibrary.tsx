@@ -1,5 +1,6 @@
 import DjConsole from "../../components/DjConsole/DjConsole";
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
+import { djDragProps } from "../../components/DjConsole/djTracks";
 import { useAtom } from "jotai";
 import { libraryAlbumSelectionAtom } from "../../atoms/librarySource";
 import styled from "@emotion/styled";
@@ -638,7 +639,24 @@ export default function RemoteLibrary({
           ) : (
           <List>
             {visible.map((item) => (
-              <Row key={`${item.kind}:${item.id}`} onClick={() => open(item)}>
+              <Row
+                key={`${item.kind}:${item.id}`}
+                onClick={() => open(item)}
+                {...djDragProps(
+                  item.kind === "track"
+                    ? {
+                        id: `server:${source.id}:${item.id}`,
+                        title: item.title,
+                        artist: artistLabel(item),
+                        album: item.album,
+                        art: item.art,
+                        duration: item.durationMs / 1000,
+                        url: "",
+                        remote: { source: source.id, id: item.id },
+                      }
+                    : null,
+                )}
+              >
                 <EntryArtwork
                   item={item.kind === "artist" && !item.art && pictures[item.title] ? { ...item, art: pictures[item.title] } : item}
                 />

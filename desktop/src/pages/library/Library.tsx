@@ -1,4 +1,9 @@
 import DjConsole from "../../components/DjConsole/DjConsole";
+import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
+import {
+  djDragProps,
+  queueTrackToDjTrack,
+} from "../../components/DjConsole/djTracks";
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
 import styled from "@emotion/styled";
 import {
@@ -596,6 +601,7 @@ function TrackContextMenu({
       </MenuItem>
       <MenuDivider />
       <AddToPlaylistMenu songId={song.id} title={song.title} onDone={onClose} />
+      <DjDeckMenuItems track={track} onDone={onClose} />
       {song.artistId && (
         <>
           <MenuDivider />
@@ -1487,6 +1493,13 @@ export default function Library({
                     <TrackRow
                       key={song.id}
                       onClick={() => handleTrackClick(song, idx)}
+                      {...djDragProps(
+                        creds
+                          ? queueTrackToDjTrack(
+                              songToQueueTrack(song, creds, albumArt),
+                            )
+                          : null,
+                      )}
                     >
                       <KeyEdge musicKey={song.key} />
                       <TrackNum>{idx + 1}</TrackNum>

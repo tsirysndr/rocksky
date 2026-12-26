@@ -1,3 +1,5 @@
+import { convertFileSrc } from "@tauri-apps/api/core";
+import { djDragProps } from "../../components/DjConsole/djTracks";
 import DjConsole from "../../components/DjConsole/DjConsole";
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
 import { useAtom } from "jotai";
@@ -371,7 +373,19 @@ export default function LocalLibrary({ sourceSwitcher }: { sourceSwitcher: React
           {list.map((t, idx) => {
             const art = artUrl(t.art);
             return (
-              <TrackRow key={t.id} onClick={() => playFrom(idx)}>
+              <TrackRow
+                key={t.id}
+                onClick={() => playFrom(idx)}
+                {...djDragProps({
+                  id: `local:${t.id}`,
+                  title: t.title,
+                  artist: t.artist,
+                  album: t.album,
+                  art,
+                  duration: t.durationMs / 1000,
+                  url: convertFileSrc(t.path),
+                })}
+              >
                 <TrackNum>{detail?.kind === "album" && t.trackNumber ? t.trackNumber : idx + 1}</TrackNum>
                 <ArtworkBox>
                   {art ? (

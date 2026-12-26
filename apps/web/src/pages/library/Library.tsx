@@ -41,6 +41,11 @@ import { librarySearchOpenAtom } from "../../atoms/searchModal";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
 import DjConsole from "../../components/DjConsole/DjConsole";
 import { DjConsoleButton } from "../../components/DjConsole/DjConsoleButton";
+import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
+import {
+  djDragProps,
+  queueTrackToDjTrack,
+} from "../../components/DjConsole/djTracks";
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
 import { DropdownPortal } from "../../components/DropdownPortal";
 import PlaylistSearch from "../../components/PlaylistSearch";
@@ -889,6 +894,7 @@ function TrackContextMenu({
       </MenuItem>
       <MenuDivider />
       <AddToPlaylistMenu songId={song.id} title={song.title} onDone={onClose} />
+      <DjDeckMenuItems track={track} onDone={onClose} />
       {song.artistId && (
         <>
           <MenuDivider />
@@ -1753,6 +1759,13 @@ export default function Library() {
                     <TrackRow
                       key={song.id}
                       onClick={() => handleTrackClick(song, idx)}
+                      {...djDragProps(
+                        creds
+                          ? queueTrackToDjTrack(
+                              songToQueueTrack(song, creds, albumArt),
+                            )
+                          : null,
+                      )}
                     >
                       <KeyEdge musicKey={song.key} />
                       <TrackNum>{idx + 1}</TrackNum>
