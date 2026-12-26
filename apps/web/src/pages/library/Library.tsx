@@ -39,7 +39,6 @@ import {
 import type { QueueTrack } from "../../atoms/queue";
 import { librarySearchOpenAtom } from "../../atoms/searchModal";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
-import DjConsole from "../../components/DjConsole/DjConsole";
 import { DjConsoleButton } from "../../components/DjConsole/DjConsoleButton";
 import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
 import {
@@ -1656,7 +1655,6 @@ export default function Library() {
   return (
     <Main>
       <Page>
-        <DjConsole />
         <Header>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <LibraryBackButton />

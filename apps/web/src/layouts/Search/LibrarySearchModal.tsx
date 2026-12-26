@@ -30,6 +30,7 @@ import { librarySearchOpenAtom } from "../../atoms/searchModal";
 import AlbumArt from "../../components/AlbumArt";
 import Artist from "../../components/Icons/Artist";
 import Disc from "../../components/Icons/Disc";
+import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
 import { songToQueueTrack, useNavidromeCredentials } from "../../hooks/useNavidrome";
 import { useUploadPlayer } from "../../hooks/useUploadPlayer";
 import type { QueueTrack } from "../../atoms/queue";
@@ -553,6 +554,15 @@ function Palette({ onClose }: { onClose: () => void }) {
               >
                 <IconPlaylistAdd size={16} color={ICON} /> Add to queue
               </MenuItem>
+              {menu.item.kind === "song" && creds && (
+                <DjDeckMenuItems
+                  track={songToQueueTrack(menu.item.song, creds)}
+                  onDone={() => {
+                    setMenu(null);
+                    onClose();
+                  }}
+                />
+              )}
               {menu.item.kind === "album" && (
                 <>
                   <MenuItem

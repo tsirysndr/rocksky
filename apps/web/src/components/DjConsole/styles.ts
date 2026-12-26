@@ -7,11 +7,12 @@ export const DECK_COLOR: Record<DeckId, string> = {
 };
 
 export const Console = styled.section`
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 12px;
+  right: 12px;
   z-index: 5;
-  margin-bottom: 24px;
-  border-radius: 8px;
+  border-radius: 0 0 8px 8px;
   overflow: visible;
   color: var(--color-text);
   background: var(--color-background);
@@ -33,6 +34,7 @@ export const Top = styled.div`
   gap: 10px;
   padding: 10px 10px 8px;
   border-radius: 8px 8px 0 0;
+  &:last-child { border-radius: 8px; border-bottom: 0; }
   background: color-mix(in srgb, var(--color-menu-hover) 45%, var(--color-background));
   border-bottom: 1px solid var(--color-border);
 `;

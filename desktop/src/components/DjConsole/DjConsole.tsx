@@ -1,4 +1,7 @@
+import { useLocation } from "@tanstack/react-router";
+import { useAtomValue } from "jotai";
 import { useEffect, useRef } from "react";
+import { djConsoleCompactAtom } from "../../atoms/djConsole";
 import { dj } from "../../lib/dj/engine";
 import { midi } from "../../lib/dj/midi";
 import { Center } from "./Center";
@@ -14,9 +17,12 @@ import { useDjConsole } from "./useDjConsole";
 // scrolling waveforms in the middle, master BPM and sync up top. The audio
 // lives in lib/dj and keeps running when this panel is closed.
 
+// Mounted once from the root route, so moving between library pages never
+// remounts it: the pages render underneath, pushed down by its height.
 export default function DjConsole() {
   const { open } = useDjConsole();
-  return open ? <Panel /> : null;
+  const pathname = useLocation({ select: (l) => l.pathname });
+  return open && pathname.startsWith("/library") ? <Panel /> : null;
 }
 
 // While the console is up the page gives it the top edge: the navbar hides
@@ -25,6 +31,7 @@ export default function DjConsole() {
 function Panel() {
   const ref = useRef<HTMLElement>(null);
   const { picking } = useMidiState();
+  const compact = useAtomValue(djConsoleCompactAtom);
 
   useEffect(() => {
     void dj.init();
@@ -70,13 +77,15 @@ function Panel() {
         <MasterPanel />
         <DeckHeader side="b" />
       </Top>
-      <Bottom>
-        <Deck side="a" />
-        <Channel side="a" />
-        <Center />
-        <Channel side="b" />
-        <Deck side="b" />
-      </Bottom>
+      {!compact && (
+        <Bottom>
+          <Deck side="a" />
+          <Channel side="a" />
+          <Center />
+          <Channel side="b" />
+          <Deck side="b" />
+        </Bottom>
+      )}
     </Console>
   );
 }

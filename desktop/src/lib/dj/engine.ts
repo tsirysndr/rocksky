@@ -87,7 +87,47 @@ export interface DjState {
   ready: boolean;
   decks: Record<DeckId, DeckState>;
   mixer: MixerState;
+  /** The Auto DJ programme; `queueIndex` is the entry on air (-1 for none). */
+  queue: DjTrack[];
+  queueIndex: number;
+  autoDj: boolean;
+  /** A transition is under way; the queue waits for it to finish. */
+  mixing: boolean;
 }
+
+export const otherDeck = (id: DeckId): DeckId => (id === "a" ? "b" : "a");
+
+/** The deck the audience hears most: playing, weighted by crossfader and fader. */
+export function leadDeckOf(state: DjState): DeckId | null {
+  const { decks, mixer } = state;
+  const weight = (id: DeckId) =>
+    (id === "a"
+      ? Math.cos((mixer.crossfader * Math.PI) / 2)
+      : Math.sin((mixer.crossfader * Math.PI) / 2)) * decks[id].fader;
+  const playing = (["a", "b"] as DeckId[]).filter(
+    (id) => decks[id].playing && decks[id].track,
+  );
+  if (playing.length) return playing.sort((x, y) => weight(y) - weight(x))[0];
+  const loaded = (["a", "b"] as DeckId[]).filter((id) => decks[id].track);
+  if (!loaded.length) return null;
+  return loaded.sort((x, y) => decks[y].loadedAt - decks[x].loadedAt)[0];
+}
+
+/** Where a new track should go: an idle deck, never the one on air. */
+export function freeDeckOf(state: DjState): DeckId {
+  const { decks } = state;
+  if (!decks.a.track) return "a";
+  if (!decks.b.track) return "b";
+  if (decks.a.playing && !decks.b.playing) return "b";
+  if (decks.b.playing && !decks.a.playing) return "a";
+  const lead = leadDeckOf(state);
+  return lead ? otherDeck(lead) : "a";
+}
+
+/** Seconds before the end of the track on air when the next one is fetched / mixed in. */
+export const PRELOAD_SECONDS = 60;
+export const MIX_SECONDS = 16;
+export const MANUAL_MIX_SECONDS = 4;
 
 export const PITCH_RANGE = 16;
 export const HOT_CUE_COUNT = 8;
@@ -240,6 +280,7 @@ class Deck {
       this.lastPos = this.state.duration * this.sampleRate;
       this.patch({ playing: false });
       this.engine.recomputeMaster();
+      this.engine.onDeckEnded(this.id);
     }
   }
 
@@ -720,6 +761,10 @@ class DjEngine {
   state: DjState = {
     ready: false,
     decks: { a: initialDeck(), b: initialDeck() },
+    queue: [],
+    queueIndex: -1,
+    autoDj: true,
+    mixing: false,
     mixer: {
       crossfader: 0.5,
       master: 1,
@@ -795,6 +840,7 @@ class DjEngine {
       for (const deck of Object.values(this.decks))
         deck.build(ctx, this.master, this.cueBus);
       this.applyCrossfader(this.state.mixer.crossfader);
+      window.setInterval(() => this.autoDjTick(), 500);
       this.state = { ...this.state, ready: true };
       this.emit();
       void this.refreshHeadphoneDevices();
@@ -911,6 +957,149 @@ class DjEngine {
         this.fadeTimer = null;
       }
     }, 16);
+  }
+
+  private patchQueue(
+    patch: Partial<Pick<DjState, "queue" | "queueIndex" | "autoDj" | "mixing">>,
+  ) {
+    this.state = { ...this.state, ...patch };
+    this.emit();
+  }
+
+  // ── Queue / Auto DJ ──────────────────────────────────────────────────────
+
+  /** Replaces the programme and puts `startIndex` on air. */
+  setQueue(tracks: DjTrack[], startIndex = 0) {
+    this.patchQueue({ queue: tracks, queueIndex: -1 });
+    void this.goTo(startIndex, MANUAL_MIX_SECONDS);
+  }
+
+  enqueueNext(tracks: DjTrack[]) {
+    const { queue, queueIndex } = this.state;
+    const at = queueIndex + 1;
+    this.patchQueue({
+      queue: [...queue.slice(0, at), ...tracks, ...queue.slice(at)],
+    });
+  }
+
+  enqueueLast(tracks: DjTrack[]) {
+    this.patchQueue({ queue: [...this.state.queue, ...tracks] });
+  }
+
+  removeQueued(index: number) {
+    const { queue, queueIndex } = this.state;
+    if (index < 0 || index >= queue.length) return;
+    const next = queue.filter((_, i) => i !== index);
+    this.patchQueue({
+      queue: next,
+      queueIndex:
+        index < queueIndex
+          ? queueIndex - 1
+          : index === queueIndex
+            ? -1
+            : queueIndex,
+    });
+  }
+
+  moveQueued(from: number, to: number) {
+    const queue = [...this.state.queue];
+    if (from < 0 || from >= queue.length || to < 0 || to >= queue.length)
+      return;
+    const [moved] = queue.splice(from, 1);
+    queue.splice(to, 0, moved);
+    let { queueIndex } = this.state;
+    if (from === queueIndex) queueIndex = to;
+    else if (from < queueIndex && to >= queueIndex) queueIndex -= 1;
+    else if (from > queueIndex && to <= queueIndex) queueIndex += 1;
+    this.patchQueue({ queue, queueIndex });
+  }
+
+  setAutoDj(on: boolean) {
+    this.patchQueue({ autoDj: on });
+  }
+
+  hasNext(): boolean {
+    return this.state.queueIndex + 1 < this.state.queue.length;
+  }
+
+  /** Skips to the next programmed track with a short mix. */
+  nextQueued() {
+    if (this.hasNext())
+      void this.goTo(this.state.queueIndex + 1, MANUAL_MIX_SECONDS);
+  }
+
+  /** Puts queue entry `index` on air: loads it on a free deck and mixes into it. */
+  async goTo(index: number, seconds: number) {
+    const track = this.state.queue[index];
+    if (!track || this.state.mixing) return;
+    const id = freeDeckOf(this.state);
+    const deck = this.decks[id];
+    if (this.state.decks[id].track?.id !== track.id) await deck.load(track);
+    if (
+      this.state.decks[id].track?.id !== track.id ||
+      this.state.decks[id].error
+    )
+      return;
+    await this.mixInto(id, index, seconds);
+  }
+
+  private async mixInto(id: DeckId, index: number, seconds: number) {
+    const from = otherDeck(id);
+    const deck = this.decks[id];
+    const incoming = this.state.decks[id];
+    const outgoing = this.state.decks[from];
+    this.patchQueue({ mixing: true, queueIndex: index });
+    if (!incoming.playing) {
+      deck.seek(incoming.cue);
+      deck.play();
+    }
+    if (!outgoing.playing) {
+      this.setCrossfader(id === "a" ? 0 : 1);
+      this.patchQueue({ mixing: false });
+      return;
+    }
+    if (incoming.bpm && outgoing.bpm) deck.sync(true);
+    this.fadeTo(id, seconds);
+    await new Promise((r) => window.setTimeout(r, seconds * 1000));
+    this.decks[from].pause();
+    if (this.state.decks[id].sync) this.patchDeck(id, { sync: false });
+    this.patchQueue({ mixing: false });
+  }
+
+  /** The track on air ran out before a mix: the programme carries straight on. */
+  onDeckEnded(id: DeckId) {
+    const s = this.state;
+    if (!s.autoDj || s.mixing || !this.hasNext()) return;
+    if (
+      leadDeckOf({
+        ...s,
+        decks: { ...s.decks, [id]: { ...s.decks[id], playing: true } },
+      }) !== id
+    )
+      return;
+    void this.goTo(s.queueIndex + 1, 0);
+  }
+
+  private autoDjTick() {
+    const s = this.state;
+    if (!s.autoDj || s.mixing || !this.hasNext()) return;
+    const next = s.queue[s.queueIndex + 1];
+    const leadId = leadDeckOf(s);
+    if (!leadId) return;
+    const lead = s.decks[leadId];
+    if (!lead.playing || !lead.duration) return;
+    const remaining = lead.duration - this.decks[leadId].position();
+    const otherId = otherDeck(leadId);
+    const other = s.decks[otherId];
+    if (other.playing) return;
+    if (other.track?.id !== next.id) {
+      if (remaining <= PRELOAD_SECONDS && !other.loading)
+        void this.decks[otherId].load(next);
+      return;
+    }
+    if (other.loading || other.error) return;
+    if (remaining <= MIX_SECONDS)
+      void this.mixInto(otherId, s.queueIndex + 1, Math.max(2, remaining - 2));
   }
 
   async refreshHeadphoneDevices() {

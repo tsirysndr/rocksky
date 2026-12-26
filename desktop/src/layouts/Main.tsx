@@ -42,7 +42,12 @@ const Flex = styled.div<{ wide: boolean }>`
   display: flex;
   width: ${({ wide }) => (wide ? 1090 : 770)}px;
   margin-top: 50px;
-  html.dj-console-open & { margin-top: 0; width: 100%; padding: 0 12px; box-sizing: border-box; }
+  html.dj-console-open & {
+    margin-top: 0;
+    width: 100%;
+    padding: calc(var(--dj-console-height, 0px) + 16px) 12px 0;
+    box-sizing: border-box;
+  }
   flex-direction: column;
   margin-bottom: 200px;
 `;

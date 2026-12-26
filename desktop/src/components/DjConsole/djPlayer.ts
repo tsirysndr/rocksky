@@ -3,42 +3,24 @@ import { useEffect } from "react";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { playerAtom } from "../../atoms/player";
 import type { QueueTrack } from "../../atoms/queue";
-import { type DeckId, type DjState, dj } from "../../lib/dj/engine";
-import { loadOnDeck, queueTrackToDjTrack } from "./djTracks";
+import {
+  type DjState,
+  type DjTrack,
+  dj,
+  freeDeckOf,
+  leadDeckOf,
+  otherDeck,
+} from "../../lib/dj/engine";
+import { queueTrackToDjTrack } from "./djTracks";
 
 // The console as a player device ("Rocksky DJ"): what the miniplayer shows
-// and controls is the lead deck, the one the crossfader is letting through.
+// and controls is the lead deck, the one the crossfader is letting through,
+// and its queue is the Auto DJ programme.
 
 type NowPlaying = NonNullable<ExtractAtomValue<typeof nowPlayingAtom>>;
 
-const other = (id: DeckId): DeckId => (id === "a" ? "b" : "a");
-
-/** The deck the audience hears most: playing, weighted by crossfader and fader. */
-export function leadDeck(state: DjState = dj.state): DeckId | null {
-  const { decks, mixer } = state;
-  const weight = (id: DeckId) =>
-    (id === "a"
-      ? Math.cos((mixer.crossfader * Math.PI) / 2)
-      : Math.sin((mixer.crossfader * Math.PI) / 2)) * decks[id].fader;
-  const playing = (["a", "b"] as DeckId[]).filter(
-    (id) => decks[id].playing && decks[id].track,
-  );
-  if (playing.length) return playing.sort((x, y) => weight(y) - weight(x))[0];
-  const loaded = (["a", "b"] as DeckId[]).filter((id) => decks[id].track);
-  if (!loaded.length) return null;
-  return loaded.sort((x, y) => decks[y].loadedAt - decks[x].loadedAt)[0];
-}
-
-/** Where a new track should go: an idle deck, never the one on air. */
-export function freeDeck(state: DjState = dj.state): DeckId {
-  const { decks } = state;
-  if (!decks.a.track) return "a";
-  if (!decks.b.track) return "b";
-  if (decks.a.playing && !decks.b.playing) return "b";
-  if (decks.b.playing && !decks.a.playing) return "a";
-  const lead = leadDeck(state);
-  return lead ? other(lead) : "a";
-}
+export const leadDeck = (state: DjState = dj.state) => leadDeckOf(state);
+export const freeDeck = (state: DjState = dj.state) => freeDeckOf(state);
 
 export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
   const id = leadDeck();
@@ -63,20 +45,48 @@ export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
   };
 }
 
-/** "Play" from the library: the picked track goes on a free deck and starts. */
-export async function djPlayTracks(tracks: QueueTrack[], startIndex: number) {
-  const track = queueTrackToDjTrack(tracks[startIndex] ?? tracks[0]);
-  if (!track) return;
-  const id = freeDeck();
-  await loadOnDeck(id, track);
-  if (dj.state.decks[id].track?.id === track.id) dj.deck(id).play();
+const toDjTracks = (tracks: QueueTrack[]) =>
+  tracks.map(queueTrackToDjTrack).filter((t): t is DjTrack => t !== null);
+
+/** The programme shown in the miniplayer's queue panel. */
+export function djQueueAsTracks(tracks: DjTrack[]): QueueTrack[] {
+  return tracks.map((t) => ({
+    uploadId: t.id,
+    title: t.title,
+    artist: t.artist,
+    albumArtist: t.artist,
+    album: t.album ?? "",
+    albumArt: t.art,
+    duration: Math.round(t.duration * 1000),
+    sha256: "",
+    songUri: "",
+    streamUrl: t.url,
+    key: t.key ?? null,
+    bpm: t.bpm ?? null,
+  }));
 }
 
-/** "Play next" / "Add to queue": cue the track up on the idle deck, paused. */
-export async function djQueueTrack(queued: QueueTrack) {
-  const track = queueTrackToDjTrack(queued);
-  if (!track) return;
-  await loadOnDeck(freeDeck(), track);
+/** "Play" from the library: the programme becomes these tracks, from the picked one. */
+export async function djPlayTracks(tracks: QueueTrack[], startIndex: number) {
+  await dj.init();
+  const picked = tracks[startIndex];
+  const converted = toDjTracks(tracks);
+  if (!converted.length) return;
+  const start = Math.max(
+    0,
+    converted.findIndex((t) => t.id === picked?.uploadId),
+  );
+  dj.setQueue(converted, start);
+}
+
+export async function djQueueNext(tracks: QueueTrack[]) {
+  await dj.init();
+  dj.enqueueNext(toDjTracks(tracks));
+}
+
+export async function djQueueLast(tracks: QueueTrack[]) {
+  await dj.init();
+  dj.enqueueLast(toDjTracks(tracks));
 }
 
 export const djTransport = {
@@ -85,14 +95,18 @@ export const djTransport = {
     if (id) dj.deck(id).play();
   },
   pause() {
-    for (const id of ["a", "b"] as DeckId[])
+    for (const id of ["a", "b"] as const)
       if (dj.state.decks[id].playing) dj.deck(id).pause();
   },
-  /** Next: hand over to the other deck, starting it if it is cued and paused. */
+  /** Next: the next programmed track, else hand over to the other deck. */
   next() {
+    if (dj.hasNext()) {
+      dj.nextQueued();
+      return;
+    }
     const id = leadDeck();
     if (!id) return;
-    const target = other(id);
+    const target = otherDeck(id);
     const t = dj.state.decks[target];
     if (!t.track) return;
     if (!t.playing) dj.deck(target).play();
@@ -104,7 +118,7 @@ export const djTransport = {
     const deck = dj.deck(id);
     if (deck.position() > 3) deck.seek(deck.state.cue);
     else {
-      const target = other(id);
+      const target = otherDeck(id);
       if (dj.state.decks[target].track) dj.fadeTo(target);
     }
   },

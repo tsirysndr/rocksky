@@ -1,4 +1,3 @@
-import DjConsole from "../../components/DjConsole/DjConsole";
 import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
 import {
   djDragProps,
@@ -1398,7 +1397,6 @@ export default function Library({
   return (
     <Main>
       <Page>
-        <DjConsole />
         <Header>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <LibraryBackButton />

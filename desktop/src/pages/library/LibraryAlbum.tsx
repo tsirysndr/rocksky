@@ -18,6 +18,7 @@ import {
 } from "../../api/navidrome";
 import type { QueueTrack } from "../../atoms/queue";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
+import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
 import DetailPage from "../../components/DetailPage";
 import { DropdownPortal } from "../../components/DropdownPortal";
 import TrackAnalysis, {
@@ -61,6 +62,7 @@ function formatTotalSecs(secs: number) {
 // ---------------------------------------------------------------------------
 
 const Page = styled(DetailPage)`
+  html.dj-console-open & { margin-top: 0; }
   padding-top: 70px;
   padding-bottom: 150px;
 `;
@@ -515,6 +517,7 @@ function TrackMenu({
       </MenuItem>
       <MenuDivider />
       <AddToPlaylistMenu songId={song.id} title={song.title} onDone={onClose} />
+      <DjDeckMenuItems track={track} onDone={onClose} />
       {song.artistId && (
         <>
           <MenuDivider />

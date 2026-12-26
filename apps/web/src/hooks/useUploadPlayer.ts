@@ -3,7 +3,11 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
 import { InsertMode } from "rockbox-wasm";
 import { deviceCommandAtom } from "../atoms/devices";
-import { djPlayTracks, djQueueTrack } from "../components/DjConsole/djPlayer";
+import {
+  djPlayTracks,
+  djQueueLast,
+  djQueueNext,
+} from "../components/DjConsole/djPlayer";
 import { nowPlayingAtom } from "../atoms/nowpaying";
 import { playerAtom } from "../atoms/player";
 import { queueAtom, queueIndexAtom, type QueueTrack } from "../atoms/queue";
@@ -136,7 +140,7 @@ export function useUploadPlayer() {
 
   const playNext = useCallback(
     async (track: QueueTrack) => {
-      if (player === "dj") return djQueueTrack(track);
+      if (player === "dj") return djQueueNext([track]);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: [toDescriptor(track)],
@@ -156,7 +160,7 @@ export function useUploadPlayer() {
   const playNextAll = useCallback(
     async (tracks: QueueTrack[]) => {
       if (!tracks.length) return;
-      if (player === "dj") return djQueueTrack(tracks[0]);
+      if (player === "dj") return djQueueNext(tracks);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: tracks.map(toDescriptor),
@@ -177,7 +181,7 @@ export function useUploadPlayer() {
 
   const playLast = useCallback(
     async (track: QueueTrack) => {
-      if (player === "dj") return djQueueTrack(track);
+      if (player === "dj") return djQueueLast([track]);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: [toDescriptor(track)],
@@ -197,7 +201,7 @@ export function useUploadPlayer() {
   const playLastAll = useCallback(
     async (tracks: QueueTrack[]) => {
       if (!tracks.length) return;
-      if (player === "dj") return djQueueTrack(tracks[0]);
+      if (player === "dj") return djQueueLast(tracks);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: tracks.map(toDescriptor),

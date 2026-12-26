@@ -35,6 +35,7 @@ async function fetchAllArtistTracks(albums: NavidromeAlbum[], creds: NavidromeCr
 // ---------------------------------------------------------------------------
 
 const Page = styled.div`
+  html.dj-console-open & { margin-top: 0; }
   margin-top: 70px;
   margin-bottom: 150px;
 `;

@@ -6,6 +6,10 @@ import { DjConsoleButton } from "./DjConsoleButton";
 
 const mocks = vi.hoisted(() => ({ console: vi.fn() }));
 vi.mock("./useDjConsole", () => ({ useDjConsole: mocks.console }));
+vi.mock("@tanstack/react-router", () => ({
+  useLocation: () => "/library",
+  useNavigate: () => () => undefined,
+}));
 
 beforeEach(() => {
   mocks.console.mockReset();

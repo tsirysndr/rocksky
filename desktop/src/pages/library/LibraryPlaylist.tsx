@@ -26,6 +26,7 @@ import {
 } from "../../atoms/libraryPlaylist";
 import type { QueueTrack } from "../../atoms/queue";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
+import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
 import { DropdownPortal } from "../../components/DropdownPortal";
 import PlaylistSearch from "../../components/PlaylistSearch";
 import TrackAnalysis, {
@@ -68,6 +69,7 @@ function formatTotalSecs(seconds: number) {
 // ---------------------------------------------------------------------------
 
 const Page = styled.div`
+  html.dj-console-open & { margin-top: 0; }
   margin-top: 70px;
   margin-bottom: 150px;
 `;
@@ -515,6 +517,7 @@ function TrackContextMenu({
       </MenuItem>
       <MenuDivider />
       <AddToPlaylistMenu songId={song.id} title={song.title} onDone={onClose} />
+      <DjDeckMenuItems track={track} onDone={onClose} />
       {song.artistId && (
         <>
           <MenuDivider />

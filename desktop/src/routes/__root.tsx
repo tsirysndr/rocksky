@@ -14,6 +14,7 @@ import LibraryPrefetch from "../components/LibraryPrefetch";
 import NfcListener from "../components/NfcListener";
 import NfcWriteModal from "../components/NfcWriteModal";
 import ShortcutsButton from "../components/ShortcutsButton";
+import DjConsole from "../components/DjConsole/DjConsole";
 import StickyPlayer from "../components/StickyPlayer";
 import LibrarySearchModal from "../layouts/Search/LibrarySearchModal";
 import SearchModal from "../layouts/Search/SearchModal";
@@ -35,6 +36,7 @@ function RootComponent() {
   return (
     <React.Fragment>
       <Outlet />
+      <DjConsole />
       <StickyPlayer />
       <KeyboardShortcuts />
       <CoverFlow />

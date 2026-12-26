@@ -1,6 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { djDragProps } from "../../components/DjConsole/djTracks";
-import DjConsole from "../../components/DjConsole/DjConsole";
 import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
 import { useAtom } from "jotai";
 import { libraryAlbumSelectionAtom } from "../../atoms/librarySource";
@@ -480,7 +479,6 @@ export default function LocalLibrary({ sourceSwitcher }: { sourceSwitcher: React
   return (
     <Main>
       <Page>
-        <DjConsole />
         <Header>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
             <LibraryBackButton />

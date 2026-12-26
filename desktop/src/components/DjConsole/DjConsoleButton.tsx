@@ -1,5 +1,11 @@
 import styled from "@emotion/styled";
-import { IconVinyl } from "@tabler/icons-react";
+import {
+  IconLayoutBottombarCollapse,
+  IconLayoutBottombarExpand,
+  IconVinyl,
+} from "@tabler/icons-react";
+import { useAtom } from "jotai";
+import { djConsoleCompactAtom } from "../../atoms/djConsole";
 import { useDjConsole } from "./useDjConsole";
 
 const Launch = styled.button<{ active: boolean }>`
@@ -25,19 +31,40 @@ const Launch = styled.button<{ active: boolean }>`
 
 export function DjConsoleButton() {
   const { enabled, open, setOpen } = useDjConsole();
+  const [compact, setCompact] = useAtom(djConsoleCompactAtom);
   if (!enabled) return null;
   return (
-    <Launch
-      type="button"
-      active={open}
-      aria-pressed={open}
-      onClick={() => setOpen(!open)}
-      title={
-        open ? "Hide the DJ console (Shift+D)" : "Show the DJ console (Shift+D)"
-      }
-      aria-keyshortcuts="Shift+D"
-    >
-      <IconVinyl size={17} /> DJ <kbd>⇧ D</kbd>
-    </Launch>
+    <>
+      {open && (
+        <Launch
+          type="button"
+          active={false}
+          aria-pressed={compact}
+          onClick={() => setCompact(!compact)}
+          title={compact ? "Show the decks" : "Hide the decks, keep the header"}
+          style={{ paddingInline: 10 }}
+        >
+          {compact ? (
+            <IconLayoutBottombarExpand size={17} />
+          ) : (
+            <IconLayoutBottombarCollapse size={17} />
+          )}
+        </Launch>
+      )}
+      <Launch
+        type="button"
+        active={open}
+        aria-pressed={open}
+        onClick={() => setOpen(!open)}
+        title={
+          open
+            ? "Hide the DJ console (Shift+D)"
+            : "Show the DJ console (Shift+D)"
+        }
+        aria-keyshortcuts="Shift+D"
+      >
+        <IconVinyl size={17} /> DJ <kbd>⇧ D</kbd>
+      </Launch>
+    </>
   );
 }

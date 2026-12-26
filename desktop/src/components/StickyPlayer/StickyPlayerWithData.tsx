@@ -35,9 +35,12 @@ import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { profileAtom } from "../../atoms/profile";
 import {
   djNowPlaying,
+  djQueueAsTracks,
   djTransport,
   useDjPlayerBridge,
 } from "../DjConsole/djPlayer";
+import { useDjState } from "../DjConsole/useDj";
+import { MANUAL_MIX_SECONDS, dj } from "../../lib/dj/engine";
 import {
   queueAtom,
   queueIndexAtom,
@@ -236,6 +239,7 @@ function toRemoteQueueTrack(q: SdkRemoteQueueItem) {
 function StickyPlayerWithData() {
   useUploadScrobble();
   useDjPlayerBridge();
+  const djState = useDjState();
   // Bridge the in-browser rockbox-wasm engine → jotai atoms (track/progress/
   // status/queue events). Replaces the old GraphQL polling entirely.
   useRockboxEngine();
@@ -1299,7 +1303,9 @@ function StickyPlayerWithData() {
   const isRockbox = player === "rockbox";
   // Show the queue button for the local engine OR a remote device with a queue.
   const showQueue =
-    isRockbox || (player === "device" && !!activeDevice?.queue.length);
+    isRockbox ||
+    player === "dj" ||
+    (player === "device" && !!activeDevice?.queue.length);
   // The "…" track menu belongs to the players this app drives. Spotify is
   // controlled by Spotify — its queue is not ours to reorder, and the library
   // ids the menu's entries need do not exist for it.
@@ -1353,6 +1359,21 @@ function StickyPlayerWithData() {
               moveInQueue(from, to);
               setQueue(newQueue);
             }}
+          />
+        </>
+      )}
+
+      {/* The DJ programme: Auto DJ mixes through it deck to deck. */}
+      {queuePanelOpen && player === "dj" && (
+        <>
+          <QueueOverlay onClick={() => setQueuePanelOpen(false)} />
+          <QueuePanel
+            queue={djQueueAsTracks(djState.queue)}
+            queueIndex={djState.queueIndex}
+            onClose={() => setQueuePanelOpen(false)}
+            onPlayIndex={(idx) => void dj.goTo(idx, MANUAL_MIX_SECONDS)}
+            onRemove={(idx) => dj.removeQueued(idx)}
+            onReorder={(_newQueue, from, to) => dj.moveQueued(from, to)}
           />
         </>
       )}

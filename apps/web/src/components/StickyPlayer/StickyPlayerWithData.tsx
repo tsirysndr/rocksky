@@ -35,9 +35,12 @@ import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { profileAtom } from "../../atoms/profile";
 import {
   djNowPlaying,
+  djQueueAsTracks,
   djTransport,
   useDjPlayerBridge,
 } from "../DjConsole/djPlayer";
+import { useDjState } from "../DjConsole/useDj";
+import { MANUAL_MIX_SECONDS, dj } from "../../lib/dj/engine";
 import {
   queueAtom,
   queueIndexAtom,
@@ -256,6 +259,7 @@ function StickyPlayerWithData() {
   }, []);
   useUploadScrobble();
   useDjPlayerBridge();
+  const djState = useDjState();
   // Bridge the in-browser rockbox-wasm engine → jotai atoms (track/progress/
   // status/queue events). Replaces the old GraphQL polling entirely.
   useRockboxEngine();
@@ -1347,6 +1351,7 @@ function StickyPlayerWithData() {
   const showQueue =
     isRockbox ||
     isCast ||
+    player === "dj" ||
     (player === "device" && !!activeDevice?.queue.length);
 
   return (
@@ -1422,6 +1427,21 @@ function StickyPlayerWithData() {
               moveInQueue(from, to);
               setQueue(newQueue);
             }}
+          />
+        </>
+      )}
+
+      {/* The DJ programme: Auto DJ mixes through it deck to deck. */}
+      {queuePanelOpen && player === "dj" && (
+        <>
+          <QueueOverlay onClick={() => setQueuePanelOpen(false)} />
+          <QueuePanel
+            queue={djQueueAsTracks(djState.queue)}
+            queueIndex={djState.queueIndex}
+            onClose={() => setQueuePanelOpen(false)}
+            onPlayIndex={(idx) => void dj.goTo(idx, MANUAL_MIX_SECONDS)}
+            onRemove={(idx) => dj.removeQueued(idx)}
+            onReorder={(_newQueue, from, to) => dj.moveQueued(from, to)}
           />
         </>
       )}
