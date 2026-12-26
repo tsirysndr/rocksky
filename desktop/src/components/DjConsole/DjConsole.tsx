@@ -381,7 +381,7 @@ const PlatterArea = styled.div`
 const Platter = styled.div`
   position: relative;
   width: 100%;
-  max-width: 112px;
+  max-width: 150px;
   min-width: 66px;
   aspect-ratio: 1;
   border-radius: 50%;
@@ -403,8 +403,8 @@ const PlatterDot = styled.div`
 `;
 
 const Backspin = styled.button<{ active?: boolean }>`
-  width: 34px;
-  height: 34px;
+  width: 50%;
+  aspect-ratio: 1;
   border-radius: 50%;
   border: 0;
   padding: 0;
