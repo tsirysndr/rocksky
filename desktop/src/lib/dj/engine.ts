@@ -8,6 +8,7 @@ import {
   nearestBeat,
 } from "./analysis";
 import { type Effect, type FxKind, createEffect } from "./fx";
+import { atPhraseBoundary, planTransition } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
 // The DJ engine: two worklet decks through a mixer into the speakers, with a
@@ -126,7 +127,8 @@ export function freeDeckOf(state: DjState): DeckId {
 
 /** Seconds before the end of the track on air when the next one is fetched / mixed in. */
 export const PRELOAD_SECONDS = 60;
-export const MIX_SECONDS = 16;
+/** The mix may start up to a phrase early to land on a phrase line. */
+export const PHRASE_SLACK_SECONDS = 8;
 export const MANUAL_MIX_SECONDS = 4;
 
 export const PITCH_RANGE = 16;
@@ -706,8 +708,13 @@ class Deck {
   }
 
   toggleKill(band: 0 | 1 | 2) {
+    this.setKill(band, !this.state.kills[band]);
+  }
+
+  setKill(band: 0 | 1 | 2, on: boolean) {
+    if (this.state.kills[band] === on) return;
     const kills: [boolean, boolean, boolean] = [...this.state.kills];
-    kills[band] = !kills[band];
+    kills[band] = on;
     this.patch({ kills });
     this.applyEq();
   }
@@ -1043,25 +1050,47 @@ class DjEngine {
     await this.mixInto(id, index, seconds);
   }
 
-  private async mixInto(id: DeckId, index: number, seconds: number) {
+  /**
+   * Hands the air over to deck `id` the way the two tracks deserve: a long
+   * synced blend with the bass swapped halfway when key and tempo agree, a
+   * shorter synced fade when only the tempo does, and a quick cut otherwise.
+   */
+  private async mixInto(id: DeckId, index: number, maxSeconds: number) {
     const from = otherDeck(id);
     const deck = this.decks[id];
     const incoming = this.state.decks[id];
     const outgoing = this.state.decks[from];
     this.patchQueue({ mixing: true, queueIndex: index });
-    if (!incoming.playing) {
-      deck.seek(incoming.cue);
-      deck.play();
-    }
     if (!outgoing.playing) {
+      if (!incoming.playing) {
+        deck.seek(incoming.cue);
+        deck.play();
+      }
       this.setCrossfader(id === "a" ? 0 : 1);
       this.patchQueue({ mixing: false });
       return;
     }
-    if (incoming.bpm && outgoing.bpm) deck.sync(true);
-    this.fadeTo(id, seconds);
-    await new Promise((r) => window.setTimeout(r, seconds * 1000));
+    const plan = planTransition(outgoing, incoming, maxSeconds);
+    const wait = (seconds: number) =>
+      new Promise((r) => window.setTimeout(r, seconds * 1000));
+    if (plan.bassSwap) deck.setKill(2, true);
+    if (!incoming.playing) {
+      deck.seek(incoming.cue);
+      deck.play();
+    }
+    if (plan.sync) deck.sync(true);
+    this.fadeTo(id, plan.seconds);
+    if (plan.bassSwap) {
+      await wait(plan.seconds / 2);
+      this.decks[from].setKill(2, true);
+      deck.setKill(2, false);
+      await wait(plan.seconds / 2);
+    } else {
+      await wait(plan.seconds);
+    }
     this.decks[from].pause();
+    this.decks[from].setKill(2, false);
+    deck.setKill(2, false);
     if (this.state.decks[id].sync) this.patchDeck(id, { sync: false });
     this.patchQueue({ mixing: false });
   }
@@ -1106,7 +1135,16 @@ class DjEngine {
       return;
     }
     if (other.loading || other.error) return;
-    if (remaining <= MIX_SECONDS)
+    // Go when the mix is due, or a phrase early if a phrase line comes up.
+    const plan = planTransition(lead, other, Math.max(2, remaining - 2));
+    const due = remaining <= plan.seconds + 2;
+    const soon = remaining <= plan.seconds + 2 + PHRASE_SLACK_SECONDS;
+    const onPhrase = atPhraseBoundary(
+      this.decks[leadId].position(),
+      lead.bpm,
+      lead.beatOffset,
+    );
+    if (due || (soon && onPhrase))
       void this.mixInto(otherId, s.queueIndex + 1, Math.max(2, remaining - 2));
   }
 

@@ -2,6 +2,7 @@ import styled from "@emotion/styled";
 import {
   IconArrowLeft,
   IconArrowsShuffle,
+  IconSparkles,
   IconDots,
   IconDownload,
   IconMusic,
@@ -27,6 +28,7 @@ import {
 import type { QueueTrack } from "../../atoms/queue";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
 import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
+import { useAutoDj } from "../../components/DjConsole/useAutoDj";
 import { DropdownPortal } from "../../components/DropdownPortal";
 import PlaylistSearch from "../../components/PlaylistSearch";
 import TrackAnalysis, {
@@ -586,6 +588,7 @@ function PlaylistMenu({
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const { playNextAll, playLastAll } = useUploadPlayer();
+  const autoDj = useAutoDj();
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -638,6 +641,18 @@ function PlaylistMenu({
         }}
       >
         Insert last shuffled
+      </MenuItem>
+      <MenuDivider />
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          void autoDj(tracks());
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconSparkles size={14} /> Auto DJ
+        </span>
       </MenuItem>
       <MenuDivider />
       <MenuItem

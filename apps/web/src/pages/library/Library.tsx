@@ -2,6 +2,7 @@ import styled from "@emotion/styled";
 import {
   IconAlertTriangle,
   IconArrowsShuffle,
+  IconSparkles,
   IconDots,
   IconDownload,
   IconHeart,
@@ -41,6 +42,7 @@ import { librarySearchOpenAtom } from "../../atoms/searchModal";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
 import { DjConsoleButton } from "../../components/DjConsole/DjConsoleButton";
 import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
+import { useAutoDj } from "../../components/DjConsole/useAutoDj";
 import {
   djDragProps,
   queueTrackToDjTrack,
@@ -1307,6 +1309,7 @@ function FavoritesContextMenu({
 }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const { playNextAll, playLastAll } = useUploadPlayer();
+  const autoDj = useAutoDj();
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -1351,6 +1354,17 @@ function FavoritesContextMenu({
       >
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <IconArrowsShuffle size={14} /> Play shuffled
+        </span>
+      </MenuItem>
+      <MenuItem
+        onClick={(e) => {
+          e.stopPropagation();
+          void autoDj(tracks());
+          onClose();
+        }}
+      >
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <IconSparkles size={14} /> Auto DJ
         </span>
       </MenuItem>
       <MenuDivider />
