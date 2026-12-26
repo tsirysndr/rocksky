@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 import { IconMusic } from "@tabler/icons-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 const Frame = styled.div`
   position: relative;
@@ -103,6 +103,19 @@ const Frame = styled.div`
 
   &[data-artwork="true"] .detail-header-backdrop {
     opacity: var(--detail-header-artwork-opacity);
+  }
+
+  /* Under the DJ console there is no top bar to fade into: the art starts
+     at full strength right beneath the console. */
+  html.dj-console-open & .detail-header-backdrop {
+    top: 0;
+    mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      #000 0%,
+      #000 35%,
+      transparent 100%
+    );
   }
 
   .detail-header-backdrop img {
