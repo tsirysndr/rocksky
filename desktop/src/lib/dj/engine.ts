@@ -1093,7 +1093,15 @@ class DjEngine {
     const other = s.decks[otherId];
     if (other.playing) return;
     if (other.track?.id !== next.id) {
-      if (remaining <= PRELOAD_SECONDS && !other.loading)
+      // Cue the next track up straight away on a deck that is empty or still
+      // holds something already played. A track you loaded there yourself is
+      // left alone until the mix is actually due.
+      const spent =
+        !other.track ||
+        s.queue
+          .slice(0, s.queueIndex + 1)
+          .some((t) => t.id === other.track?.id);
+      if ((spent || remaining <= PRELOAD_SECONDS) && !other.loading)
         void this.decks[otherId].load(next);
       return;
     }
