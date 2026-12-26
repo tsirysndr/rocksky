@@ -1477,14 +1477,21 @@ export class DjEngine {
     this.patchQueue({ autoDj: on });
   }
 
+  /** The entry to play after the current one; Auto DJ wraps to the start. */
+  nextIndex(): number | null {
+    const { queue, queueIndex, autoDj } = this.state;
+    if (queueIndex + 1 < queue.length) return queueIndex + 1;
+    return autoDj && queue.length > 0 ? 0 : null;
+  }
+
   hasNext(): boolean {
-    return this.state.queueIndex + 1 < this.state.queue.length;
+    return this.nextIndex() !== null;
   }
 
   /** Skips to the next programmed track with a short mix. */
   nextQueued() {
-    if (this.hasNext())
-      void this.goTo(this.state.queueIndex + 1, MANUAL_MIX_SECONDS);
+    const next = this.nextIndex();
+    if (next !== null) void this.goTo(next, MANUAL_MIX_SECONDS);
   }
 
   /** Puts queue entry `index` on air: loads it on a free deck and mixes into it. */
@@ -1558,13 +1565,16 @@ export class DjEngine {
       }) !== id
     )
       return;
-    void this.goTo(s.queueIndex + 1, 0);
+    const next = this.nextIndex();
+    if (next !== null) void this.goTo(next, 0);
   }
 
   private autoDjTick() {
     const s = this.state;
-    if (!s.autoDj || s.mixing || !this.hasNext()) return;
-    const next = s.queue[s.queueIndex + 1];
+    if (!s.autoDj || s.mixing) return;
+    const nextIndex = this.nextIndex();
+    if (nextIndex === null) return;
+    const next = s.queue[nextIndex];
     const leadId = leadDeckOf(s);
     if (!leadId) return;
     const lead = s.decks[leadId];
@@ -1597,7 +1607,7 @@ export class DjEngine {
       lead.beatOffset,
     );
     if (due || (soon && onPhrase))
-      void this.mixInto(otherId, s.queueIndex + 1, Math.max(2, remaining - 2));
+      void this.mixInto(otherId, nextIndex, Math.max(2, remaining - 2));
   }
 
   async refreshHeadphoneDevices() {
