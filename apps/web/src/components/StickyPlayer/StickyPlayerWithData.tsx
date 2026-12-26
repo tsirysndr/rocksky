@@ -1095,7 +1095,10 @@ function StickyPlayerWithData() {
     enabled:
       !!currentSongUri &&
       !!localStorage.getItem("token") &&
-      (player === "cast" || player === "device" || player === "rockbox"),
+      (player === "cast" ||
+        player === "device" ||
+        player === "rockbox" ||
+        player === "dj"),
     staleTime: 30_000,
   });
   useEffect(() => {
@@ -1113,7 +1116,12 @@ function StickyPlayerWithData() {
   // subject). Resolve them once per track from the canonical record.
   const resolvedUriRef = useRef<string | null>(null);
   useEffect(() => {
-    if (player !== "rockbox" && player !== "cast" && player !== "device")
+    if (
+      player !== "rockbox" &&
+      player !== "cast" &&
+      player !== "device" &&
+      player !== "dj"
+    )
       return;
     const np = nowPlaying;
     if (!np?.title || !np.artist) return;

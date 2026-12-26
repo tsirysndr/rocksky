@@ -1098,7 +1098,7 @@ function StickyPlayerWithData() {
   // subject). Resolve them once per track from the canonical record.
   const resolvedUriRef = useRef<string | null>(null);
   useEffect(() => {
-    if (player !== "rockbox") return;
+    if (player !== "rockbox" && player !== "dj") return;
     const np = nowPlayingRef.current;
     if (!np?.title || !np.artist) return;
     if (np.songUri && np.artistUri && np.albumUri) return;

@@ -42,9 +42,9 @@ export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
   return {
     title: track.title,
     artist: track.artist,
-    artistUri: "",
+    artistUri: same ? prev.artistUri : "",
     songUri: track.songUri || (same ? prev.songUri : ""),
-    albumUri: "",
+    albumUri: same ? prev.albumUri : "",
     album: track.album,
     albumArtist: track.albumArtist,
     duration: Math.round((s.duration || track.duration) * 1000),
@@ -52,7 +52,7 @@ export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
     albumArt: track.art ?? undefined,
     isPlaying: s.playing,
     liked: same ? prev.liked : false,
-    sha256: track.sha256 ?? "",
+    sha256: track.sha256 || (same ? prev.sha256 : ""),
   };
 }
 
