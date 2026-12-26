@@ -8,6 +8,7 @@ import { rightPaneHiddenAtom } from "../../atoms/rightPane";
 
 const Button = styled.button`
   position: fixed;
+  html.dj-console-open & { display: none; }
   top: 26px;
   right: 24px;
   z-index: 3;

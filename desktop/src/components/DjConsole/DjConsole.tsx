@@ -60,7 +60,7 @@ const Top = styled.div`
 
 const Bottom = styled.div`
   display: grid;
-  grid-template-columns: 1fr 76px minmax(170px, 190px) 76px 1fr;
+  grid-template-columns: minmax(186px, 1.2fr) 76px minmax(170px, 1fr) 76px minmax(186px, 1.2fr);
   gap: 6px;
   padding: 8px 8px 10px;
 `;
@@ -380,8 +380,10 @@ const PlatterArea = styled.div`
 
 const Platter = styled.div`
   position: relative;
-  width: 66px;
-  height: 66px;
+  width: 100%;
+  max-width: 112px;
+  min-width: 66px;
+  aspect-ratio: 1;
   border-radius: 50%;
   border: 6px solid var(--dj-panel);
   background: var(--dj-deep);

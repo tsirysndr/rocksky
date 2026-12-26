@@ -35,16 +35,17 @@ const Container = styled.div`
   flex-direction: row;
 `;
 
-const Flex = styled.div`
+const Flex = styled.div<{ wide: boolean }>`
   display: flex;
-  width: 770px;
+  width: ${({ wide }) => (wide ? 1090 : 770)}px;
   margin-top: 50px;
-  html.dj-console-open & { margin-top: 0; }
+  html.dj-console-open & { margin-top: 0; width: 1090px; }
   flex-direction: column;
   margin-bottom: 200px;
 `;
 
 const RightPane = styled.div`
+  html.dj-console-open & { display: none; }
   @media (max-width: 1152px) {
     display: none;
   }
@@ -287,7 +288,7 @@ function Main(props: MainProps) {
       <Navbar />
       {(props.withRightPane ?? true) && <RightPaneToggle />}
 
-      <Flex style={{ width: withRightPane ? "770px" : "1090px" }}>
+      <Flex wide={!withRightPane}>
         {!displayDrawer && <div className="relative">{children}</div>}
         {displayDrawer && (
           <Drawer>
