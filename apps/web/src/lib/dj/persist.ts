@@ -76,7 +76,7 @@ export function installDjPersistence() {
   let activeKey: string | null = null;
   let applying = false;
   let last = "";
-  let timer: number | null = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
 
   // Restoring moves knobs, and every move emits a state change that lands
   // back here; the key is claimed first and re-entry is refused so a restore
@@ -110,7 +110,7 @@ export function installDjPersistence() {
       return;
     }
     if (timer !== null) return;
-    timer = window.setTimeout(() => {
+    timer = setTimeout(() => {
       timer = null;
       if (activeKey !== key) return;
       const next = currentSettings();
