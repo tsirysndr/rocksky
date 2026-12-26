@@ -1,8 +1,10 @@
+import { RemoteController } from "@rocksky/sdk/remote";
 import { type ExtractAtomValue, useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { playerAtom } from "../../atoms/player";
 import type { QueueTrack } from "../../atoms/queue";
+import { API_URL } from "../../consts";
 import {
   type DjState,
   type DjTrack,
@@ -132,6 +134,70 @@ export const djTransport = {
     if (dj.state.ready) dj.setMaster(v);
   },
 };
+
+/** The relay device name the DJ console registers under while it is the player. */
+export const DJ_DEVICE_NAME = "Rocksky DJ";
+
+let relayDeviceId: string | null = null;
+
+/** The relay id of this browser's "Rocksky DJ" device, so the picker can skip it. */
+export const djRelayDeviceId = () => relayDeviceId;
+
+/**
+ * While the DJ is the player, this browser also registers on the relay as a
+ * player named "Rocksky DJ", pushes the lead deck as its now-playing and makes
+ * itself the primary device, so the profile and other clients follow the set.
+ */
+export function useDjRelayDevice() {
+  const player = useAtomValue(playerAtom);
+  useEffect(() => {
+    if (player !== "dj") return;
+    if (!localStorage.getItem("token")) return;
+    const controller = new RemoteController({
+      token: () => localStorage.getItem("token") ?? undefined,
+      name: DJ_DEVICE_NAME,
+      url: `${API_URL.replace("https", "wss").replace("http", "ws")}/ws`,
+    });
+    let claimed = false;
+    let lastPlaying: boolean | null = null;
+    const push = () => {
+      relayDeviceId = controller.deviceId;
+      const np = djNowPlaying(null);
+      if (!np) return;
+      controller.pushTrack({
+        title: np.title,
+        artist: np.artist,
+        album: np.album,
+        albumArtist: np.albumArtist,
+        albumArt: np.albumArt,
+        durationMs: np.duration,
+        elapsedMs: np.progress,
+        isPlaying: np.isPlaying,
+      });
+      if (np.isPlaying !== lastPlaying) {
+        lastPlaying = np.isPlaying;
+        controller.pushStatus(np.isPlaying ? "playing" : "paused");
+      }
+      if (!claimed && controller.deviceId) {
+        claimed = true;
+        controller.setPrimary(controller.deviceId);
+      }
+    };
+    controller.connect();
+    const timer = window.setInterval(push, 3000);
+    const off = dj.subscribe(() => {
+      const np = djNowPlaying(null);
+      if (np && np.isPlaying !== lastPlaying) push();
+    });
+    return () => {
+      window.clearInterval(timer);
+      off();
+      controller.pushStatus("stopped");
+      controller.disconnect();
+      relayDeviceId = null;
+    };
+  }, [player]);
+}
 
 /** Keeps the miniplayer's now-playing in step with the lead deck while the DJ is the player. */
 export function useDjPlayerBridge() {

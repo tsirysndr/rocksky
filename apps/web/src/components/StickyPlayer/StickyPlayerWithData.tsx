@@ -69,10 +69,13 @@ import {
 } from "../../lib/dj/signal";
 import { rocksky } from "../../lib/rocksky";
 import {
+  DJ_DEVICE_NAME,
   djNowPlaying,
   djQueueAsTracks,
+  djRelayDeviceId,
   djTransport,
   useDjPlayerBridge,
+  useDjRelayDevice,
 } from "../DjConsole/djPlayer";
 import { useDjState } from "../DjConsole/useDj";
 import FullscreenPlayer from "../FullscreenPlayer/FullscreenPlayer";
@@ -263,6 +266,7 @@ function StickyPlayerWithData() {
   }, []);
   useUploadScrobble();
   useDjPlayerBridge();
+  useDjRelayDevice();
   const djState = useDjState();
   // Bridge the in-browser rockbox-wasm engine → jotai atoms (track/progress/
   // status/queue events). Replaces the old GraphQL polling entirely.
@@ -587,7 +591,7 @@ function StickyPlayerWithData() {
       .on("devices", ({ primaryDevice, devices }) => {
         const map: Record<string, RemoteDevice> = {};
         for (const d of devices) {
-          if (!d.deviceId) continue;
+          if (!d.deviceId || d.name === DJ_DEVICE_NAME) continue;
           map[d.deviceId] = {
             deviceId: d.deviceId,
             name: d.name || "Remote device",
@@ -610,7 +614,7 @@ function StickyPlayerWithData() {
       })
       // A player pushed a track → upsert its entry in the device map.
       .on("nowPlaying", ({ deviceId, deviceName, track }) => {
-        if (!deviceId) return;
+        if (!deviceId || deviceName === DJ_DEVICE_NAME) return;
         if (!track.title && !track.artist && !track.albumArtist) return;
         const name = deviceName || "Remote device";
         const prevNp = devicesRef.current[deviceId]?.nowPlaying ?? null;
@@ -717,7 +721,7 @@ function StickyPlayerWithData() {
       // The primary device changed (this client, another client, or auto-adopt)
       // → converge on it.
       .on("primaryChanged", ({ deviceId }) => {
-        if (deviceId) adoptDevice(deviceId);
+        if (deviceId && deviceId !== djRelayDeviceId()) adoptDevice(deviceId);
       });
 
     controller.connect();

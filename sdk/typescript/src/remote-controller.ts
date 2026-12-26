@@ -42,6 +42,20 @@ export interface RemoteDevice {
 /** Transport state advertised by a device. */
 export type RemoteStatus = "playing" | "paused" | "stopped";
 
+/** A now-playing frame a client pushes when it acts as a player itself. */
+export interface RemoteTrackPush {
+  title: string;
+  artist: string;
+  album?: string;
+  albumArtist?: string;
+  albumArt?: string;
+  durationMs: number;
+  elapsedMs: number;
+  isPlaying: boolean;
+  codec?: string;
+  sampleRate?: number;
+}
+
 /** Events the controller emits (from the server). */
 export interface RemoteControllerEvents {
   commandError(event: { deviceId: string; deviceName: string; message: string }): void;
@@ -258,6 +272,44 @@ export class RemoteController {
       device_id: this.registeredId ?? undefined,
       token: this.getToken(),
       data: { type: "command_error", action, message: "", payload: payload ?? null },
+    });
+  }
+
+  /**
+   * Push this client's own playback as a player device (§4.2 `track`). Push on
+   * track change and every few seconds so controllers can reconcile elapsed
+   * time; the server enriches art, URIs and like status on the broadcast.
+   */
+  pushTrack(track: RemoteTrackPush): void {
+    const data: Json = {
+      type: "track",
+      title: track.title,
+      artist: track.artist,
+      album: track.album ?? "",
+      album_artist: track.albumArtist ?? track.artist,
+      length: Math.max(0, Math.round(track.durationMs)),
+      duration_ms: Math.max(0, Math.round(track.durationMs)),
+      elapsed: Math.max(0, Math.round(track.elapsedMs)),
+      is_playing: track.isPlaying,
+      device_name: this.opts.name,
+    };
+    if (track.albumArt) data.album_art = track.albumArt;
+    if (track.codec) data.codec = track.codec;
+    if (track.sampleRate) data.sample_rate = track.sampleRate;
+    this.pushData(data);
+  }
+
+  /** Push this client's transport state as a player device (§4.2 `status`). */
+  pushStatus(status: RemoteStatus): void {
+    this.pushData({ type: "status", status: status === "playing" ? 1 : status === "stopped" ? 0 : 2 });
+  }
+
+  private pushData(data: Json): void {
+    this.send({
+      type: "message",
+      device_id: this.registeredId ?? undefined,
+      token: this.getToken(),
+      data,
     });
   }
 
