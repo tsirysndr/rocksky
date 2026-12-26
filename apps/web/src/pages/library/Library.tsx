@@ -1648,6 +1648,7 @@ export default function Library() {
   return (
     <Main>
       <Page>
+        <DjConsole />
         <Header>
           <Title>My Library</Title>
           <div
@@ -1665,7 +1666,6 @@ export default function Library() {
             </UploadButton>
           </div>
         </Header>
-        <DjConsole />
 
         <SearchWrap>
           <SearchIconWrap>

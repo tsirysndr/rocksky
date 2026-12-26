@@ -688,11 +688,11 @@ export default function RemoteLibrary({
   return (
     <Main>
       <Page>
+        <DjConsole />
         <Header>
           <Title>{source.name}</Title>
           {sourceSwitcher}
         </Header>
-        <DjConsole />
 
         <SearchWrap>
           <SearchIconWrap><IconSearch size={15} /></SearchIconWrap>

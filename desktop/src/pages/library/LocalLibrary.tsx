@@ -464,11 +464,11 @@ export default function LocalLibrary({ sourceSwitcher }: { sourceSwitcher: React
   return (
     <Main>
       <Page>
+        <DjConsole />
         <Header>
           <Title>Local music</Title>
           {sourceSwitcher}
         </Header>
-        <DjConsole />
 
         <FolderBar>
           <IconFolder size={15} />

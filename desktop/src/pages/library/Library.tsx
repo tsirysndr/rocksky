@@ -1390,6 +1390,7 @@ export default function Library({
   return (
     <Main>
       <Page>
+        <DjConsole />
         <Header>
           <Title>My Library</Title>
           <HeaderActions>
@@ -1399,7 +1400,6 @@ export default function Library({
             </UploadButton>
           </HeaderActions>
         </Header>
-        <DjConsole />
 
         <SearchWrap>
           <SearchIconWrap>

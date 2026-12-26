@@ -21,7 +21,10 @@ import { useDjConsole } from "./useDjConsole";
 
 type Side = "a" | "b";
 
-const DECK_COLOR: Record<Side, string> = { a: "#4EDF84", b: "#31BAFF" };
+const DECK_COLOR: Record<Side, string> = {
+  a: "var(--color-primary)",
+  b: "var(--color-blue)",
+};
 const HOT_CUES = [1, 2, 3, 4, 5, 6, 7, 8];
 const EQ_BANDS = ["High", "Mid", "Low", "Filter"];
 
@@ -32,18 +35,18 @@ const Console = styled.section`
   margin-bottom: 24px;
   border-radius: 8px;
   overflow: hidden;
-  color: #fff;
-  background: radial-gradient(circle at top center, #262628, #242426);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 0.5px rgba(255, 255, 255, 0.05);
+  color: var(--color-text);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   user-select: none;
   font-size: 12px;
   line-height: 1.2;
-  --dj-button: #333335;
-  --dj-button-hover: #505052;
-  --dj-panel: #171719;
-  --dj-deep: #09090b;
-  --dj-muted: #999;
-  --dj-dim: #777;
+  --dj-button: var(--color-menu-hover);
+  --dj-button-hover: color-mix(in srgb, var(--color-primary) 15%, var(--color-menu-hover));
+  --dj-panel: var(--color-input-background);
+  --dj-deep: color-mix(in srgb, var(--color-text) 8%, var(--color-background));
+  --dj-muted: var(--color-text-muted);
 `;
 
 const Top = styled.div`
@@ -51,8 +54,8 @@ const Top = styled.div`
   grid-template-columns: 1fr 190px 1fr;
   gap: 10px;
   padding: 10px 10px 8px;
-  background: linear-gradient(#171719, #131315 30%);
-  box-shadow: inset 0 -0.5px rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--color-menu-hover) 45%, var(--color-background));
+  border-bottom: 1px solid var(--color-border);
 `;
 
 const Bottom = styled.div`
@@ -60,17 +63,11 @@ const Bottom = styled.div`
   grid-template-columns: 1fr 76px minmax(170px, 190px) 76px 1fr;
   gap: 6px;
   padding: 8px 8px 10px;
-  box-shadow: inset 0 0.5px rgba(255, 255, 255, 0.04);
 `;
 
 const Scope = styled.div<{ side: Side }>`
   --deck: ${({ side }) => DECK_COLOR[side]};
   --color-primary: ${({ side }) => DECK_COLOR[side]};
-  --color-text: #fff;
-  --color-text-muted: var(--dj-dim);
-  --color-border: #2b2b2d;
-  --color-menu-hover: #3a3a3c;
-  --color-input-background: #202022;
   display: contents;
 `;
 
@@ -84,13 +81,18 @@ const Button = styled.button<{ active?: boolean }>`
   padding: 0;
   font: inherit;
   font-size: 13px;
-  font-weight: ${({ active }) => (active ? 500 : 400)};
-  color: ${({ active }) => (active ? "#000" : "#fff")};
-  background: ${({ active }) => (active ? "var(--deck)" : "var(--dj-button)")};
+  font-weight: ${({ active }) => (active ? 600 : 400)};
+  color: ${({ active }) => (active ? "var(--deck)" : "var(--color-text)")};
+  background: ${({ active }) => (active ? "color-mix(in srgb, var(--deck) 22%, transparent)" : "var(--dj-button)")};
+  box-shadow: ${({ active }) => (active ? "inset 0 0 0 1px var(--deck)" : "none")};
   cursor: pointer;
   svg { stroke: currentColor; }
-  &:hover { background: ${({ active }) => (active ? "var(--deck)" : "var(--dj-button-hover)")}; }
-  &:active { background: var(--deck); color: #000; }
+  &:hover { background: ${({ active }) => (active ? "color-mix(in srgb, var(--deck) 30%, transparent)" : "var(--dj-button-hover)")}; }
+  &:active {
+    background: color-mix(in srgb, var(--deck) 30%, transparent);
+    color: var(--deck);
+    box-shadow: inset 0 0 0 1px var(--deck);
+  }
 `;
 
 const Mini = styled(Button)`
@@ -105,26 +107,25 @@ const Range = styled.input<{ thumb: string }>`
   background: transparent;
   cursor: pointer;
   &&::-webkit-slider-runnable-track {
-    background: #111113;
+    background: var(--color-border);
     border-radius: 2px;
-    box-shadow: inset 0 0 0 1px #0a0a0c;
   }
   &&::-webkit-slider-thumb {
     appearance: none;
     border: 0;
     border-radius: 1px;
     background: ${({ thumb }) => thumb};
-    box-shadow: #000 0 0 6px;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
   }
   &&::-moz-range-track {
-    background: #111113;
+    background: var(--color-border);
     border-radius: 2px;
   }
   &&::-moz-range-thumb {
     border: 0;
     border-radius: 1px;
     background: ${({ thumb }) => thumb};
-    box-shadow: #000 0 0 6px;
+    box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
   }
 `;
 
@@ -153,12 +154,12 @@ const Horizontal = styled(Range)`
   height: 27px;
   &&::-webkit-slider-runnable-track {
     height: 6px;
-    background: linear-gradient(90deg, ${DECK_COLOR.a}, #111113 40%, #111113 60%, ${DECK_COLOR.b});
+    background: linear-gradient(90deg, ${DECK_COLOR.a}, var(--color-border) 40%, var(--color-border) 60%, ${DECK_COLOR.b});
   }
   &&::-webkit-slider-thumb { width: 16px; height: 27px; margin-top: -10.5px; }
   &&::-moz-range-track {
     height: 6px;
-    background: linear-gradient(90deg, ${DECK_COLOR.a}, #111113 40%, #111113 60%, ${DECK_COLOR.b});
+    background: linear-gradient(90deg, ${DECK_COLOR.a}, var(--color-border) 40%, var(--color-border) 60%, ${DECK_COLOR.b});
   }
   &&::-moz-range-thumb { width: 16px; height: 27px; }
 `;
@@ -179,7 +180,7 @@ const Art = styled.div<{ side: Side }>`
   display: grid;
   place-items: center;
   background: var(--dj-panel);
-  color: #3a3a3c;
+  color: var(--dj-muted);
   grid-row: 1;
   grid-column: ${({ side }) => (side === "a" ? 1 : 3)};
 `;
@@ -242,7 +243,7 @@ const Cursor = styled.div<{ at: string }>`
   bottom: 0;
   left: ${({ at }) => at};
   width: 2px;
-  background: #fff;
+  background: var(--color-text);
   pointer-events: none;
 `;
 
@@ -266,13 +267,13 @@ const MasterDot = styled.button`
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  border: 2px solid #111;
-  background: #444;
+  border: 2px solid var(--color-border);
+  background: var(--dj-button);
   cursor: pointer;
   flex: none;
   padding: 0;
-  &:hover { background: #58585a; }
-  &:active { background: #757577; }
+  &:hover { background: var(--dj-button-hover); }
+  &:active { background: color-mix(in srgb, var(--color-primary) 30%, var(--dj-button)); }
 `;
 
 const Bars = styled.div`
@@ -286,7 +287,7 @@ const Bar = styled.div<{ tint: string; level: number; vertical?: boolean }>`
   position: relative;
   height: ${({ vertical }) => (vertical ? "100%" : "8px")};
   width: ${({ vertical }) => (vertical ? "8px" : "auto")};
-  background: #0d0d0f;
+  background: var(--dj-panel);
   overflow: hidden;
   &::after {
     content: "";
@@ -318,7 +319,7 @@ const BpmButton = styled.button`
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: #fff;
+  color: var(--color-text);
   font: inherit;
   font-size: 16px;
   cursor: pointer;
@@ -328,11 +329,11 @@ const BpmButton = styled.button`
   justify-content: center;
   line-height: 1;
   gap: 3px;
-  &:hover { background: rgba(255, 255, 255, 0.1); }
+  &:hover { background: var(--dj-button); }
   small {
     font-size: 8px;
     letter-spacing: 0.5px;
-    color: ${DECK_COLOR.a};
+    color: var(--color-primary);
   }
 `;
 
@@ -385,7 +386,7 @@ const Platter = styled.div`
   border: 6px solid var(--dj-panel);
   background: var(--dj-deep);
   cursor: grab;
-  box-shadow: 0 0 0 1px #1d1d1f;
+  box-shadow: 0 0 0 1px var(--color-border);
   display: grid;
   place-items: center;
 `;
@@ -396,7 +397,7 @@ const PlatterDot = styled.div`
   left: calc(50% - 1px);
   width: 2px;
   height: 8px;
-  background: #fff;
+  background: var(--color-text);
 `;
 
 const Backspin = styled.button<{ active?: boolean }>`
@@ -407,10 +408,13 @@ const Backspin = styled.button<{ active?: boolean }>`
   padding: 0;
   display: grid;
   place-items: center;
-  background: ${({ active }) => (active ? "var(--deck)" : "transparent")};
-  color: ${({ active }) => (active ? "#000" : "#999")};
+  background: ${({ active }) => (active ? "color-mix(in srgb, var(--deck) 25%, transparent)" : "transparent")};
+  color: ${({ active }) => (active ? "var(--deck)" : "var(--dj-muted)")};
   cursor: pointer;
-  &:hover { background: ${({ active }) => (active ? "var(--deck)" : "#1f1f21")}; color: ${({ active }) => (active ? "#000" : "#fff")}; }
+  &:hover {
+    background: ${({ active }) => (active ? "color-mix(in srgb, var(--deck) 25%, transparent)" : "var(--dj-button)")};
+    color: ${({ active }) => (active ? "var(--deck)" : "var(--color-text)")};
+  }
 `;
 
 const Pads = styled.div`
@@ -479,7 +483,7 @@ const VuColumn = styled.div`
 const Peak = styled.div`
   width: 100%;
   height: 8px;
-  background: #050505;
+  background: var(--dj-panel);
 `;
 
 const VuBars = styled.div`
@@ -506,7 +510,7 @@ const Kill = styled.button<{ active?: boolean }>`
   background: transparent;
   font: inherit;
   font-size: 10px;
-  color: ${({ active }) => (active ? "#ddd" : "var(--dj-dim)")};
+  color: ${({ active }) => (active ? "var(--color-text)" : "var(--dj-muted)")};
   cursor: pointer;
   white-space: nowrap;
   &::before {
@@ -514,9 +518,9 @@ const Kill = styled.button<{ active?: boolean }>`
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: ${({ active }) => (active ? "var(--deck)" : "#1a1a1c")};
+    background: ${({ active }) => (active ? "var(--deck)" : "var(--color-border)")};
   }
-  &:hover { color: #aaa; }
+  &:hover { color: var(--color-text); }
 `;
 
 const FaderColumn = styled.div`
@@ -557,9 +561,9 @@ const WaveButton = styled.button<{ corner: string }>`
   display: grid;
   place-items: center;
   background: transparent;
-  color: #aaa;
+  color: var(--dj-muted);
   cursor: pointer;
-  &:hover { background: rgba(153, 153, 153, 0.45); color: #fff; }
+  &:hover { background: var(--dj-button); color: var(--color-text); }
 `;
 
 const EditTag = styled.span`
@@ -582,9 +586,9 @@ const Headphone = styled.button<{ active?: boolean; side: Side }>`
   display: grid;
   place-items: center;
   background: transparent;
-  color: ${({ active, side }) => (active ? DECK_COLOR[side] : "#555")};
+  color: ${({ active, side }) => (active ? DECK_COLOR[side] : "var(--dj-muted)")};
   cursor: pointer;
-  &:hover { background: #19191a; }
+  &:hover { background: var(--dj-button); }
 `;
 
 const Arrow = styled.button`
@@ -595,9 +599,9 @@ const Arrow = styled.button`
   display: grid;
   place-items: center;
   background: transparent;
-  color: #fff;
+  color: var(--color-text);
   cursor: pointer;
-  &:hover { background: #444; }
+  &:hover { background: var(--dj-button); }
 `;
 
 function seeded(seed: number) {
@@ -645,7 +649,7 @@ function Waveform({
           width={0.7}
           y={20 - b.h * 19}
           height={b.h * 38}
-          fill={color}
+          style={{ fill: color }}
         />
       ))}
     </svg>
@@ -692,8 +696,8 @@ function MasterPanel() {
     <MasterBox>
       <MasterVu>
         <Bars>
-          <Bar tint="#9b9b9b" level={0} />
-          <Bar tint="#9b9b9b" level={0} />
+          <Bar tint="var(--dj-muted)" level={0} />
+          <Bar tint="var(--dj-muted)" level={0} />
         </Bars>
         <MasterDot
           type="button"
@@ -794,7 +798,7 @@ function Deck({ side }: { side: Side }) {
             onDoubleClick={() => setPitch(0)}
             trackWidth={27}
             thumbHeight={15}
-            thumb="#5d5d5d"
+            thumb="var(--color-text-muted)"
             aria-label={`Deck ${side.toUpperCase()} pitch`}
             title="Pitch"
           />
@@ -958,8 +962,8 @@ function Channel({ side }: { side: Side }) {
         <VuColumn>
           <Peak />
           <VuBars>
-            <Bar tint="#9b9b9b" level={0} vertical />
-            <Bar tint="#9b9b9b" level={0} vertical />
+            <Bar tint="var(--dj-muted)" level={0} vertical />
+            <Bar tint="var(--dj-muted)" level={0} vertical />
           </VuBars>
         </VuColumn>
         <KnobColumn>
@@ -1013,7 +1017,7 @@ function Channel({ side }: { side: Side }) {
             onChange={(e) => setVolume(Number(e.target.value))}
             trackWidth={29}
             thumbHeight={16}
-            thumb="#fff"
+            thumb="var(--color-text)"
             aria-label={`Channel ${side.toUpperCase()} volume`}
             title="Channel volume"
           />
@@ -1086,7 +1090,7 @@ function Center() {
           value={cross}
           onChange={(e) => setCross(Number(e.target.value))}
           onDoubleClick={() => setCross(50)}
-          thumb="#fff"
+          thumb="var(--color-text)"
           aria-label="Crossfader"
           title="Crossfader"
         />
