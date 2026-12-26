@@ -47,6 +47,8 @@ export interface FxState {
 
 export interface DeckState {
   track: DjTrack | null;
+  /** performance.now() when the current track was loaded. */
+  loadedAt: number;
   loading: boolean;
   error: string | null;
   duration: number;
@@ -94,6 +96,7 @@ export const JUMP_SIZES = [1, 2, 4, 8, 16, 32];
 
 const initialDeck = (): DeckState => ({
   track: null,
+  loadedAt: 0,
   loading: false,
   error: null,
   duration: 0,
@@ -293,6 +296,7 @@ class Deck {
       loopBeats: this.state.loopBeats,
       jumpBeats: this.state.jumpBeats,
       track,
+      loadedAt: performance.now(),
       loading: true,
       key: track.key ?? null,
     });

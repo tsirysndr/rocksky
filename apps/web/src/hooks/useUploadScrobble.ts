@@ -47,10 +47,14 @@ export function useUploadScrobble() {
   }, [currentTrackKey]);
 
   useEffect(() => {
-    if ((player !== "rockbox" && player !== "cast") || !nowPlaying) return;
+    if (
+      (player !== "rockbox" && player !== "cast" && player !== "dj") ||
+      !nowPlaying
+    )
+      return;
 
     const { sha256, title, artist, albumArt, duration, progress } = nowPlaying;
-    const album = queue[queueIndex]?.album;
+    const album = queue[queueIndex]?.album ?? nowPlaying.album;
     const albumArtist = queue[queueIndex]?.albumArtist ?? artist;
 
     // Use sha256 when available, otherwise fall back to title+artist for dedup

@@ -52,10 +52,10 @@ export function useUploadScrobble() {
     // reads the engine directly, so it still scrobbles when the window is
     // backgrounded and this effect's `progress` has stopped advancing.
     if (isTauri()) return;
-    if (player !== "rockbox" || !nowPlaying) return;
+    if ((player !== "rockbox" && player !== "dj") || !nowPlaying) return;
 
     const { sha256, title, artist, albumArt, duration, progress } = nowPlaying;
-    const album = queue[queueIndex]?.album;
+    const album = queue[queueIndex]?.album ?? nowPlaying.album;
     const albumArtist = queue[queueIndex]?.albumArtist ?? artist;
 
     // Use sha256 when available, otherwise fall back to title+artist for dedup

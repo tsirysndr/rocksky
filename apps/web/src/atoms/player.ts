@@ -6,5 +6,5 @@ import { atom } from "jotai";
 //              or the Rockbox companion daemon) — now-playing arrives over the
 //              socket and transport is sent back as commands.
 export const playerAtom = atom<
-  "rockbox" | "spotify" | "device" | "cast" | null
+  "rockbox" | "spotify" | "device" | "cast" | "dj" | null
 >(null);

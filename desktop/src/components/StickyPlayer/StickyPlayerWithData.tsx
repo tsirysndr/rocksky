@@ -30,7 +30,14 @@ import {
 } from "../../atoms/playback";
 import { playerAtom } from "../../atoms/player";
 import { playerControlsAtom } from "../../atoms/playerControls";
+import { djConsoleEnabled } from "../../../../apps/shared/browser/featureFlags";
+import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { profileAtom } from "../../atoms/profile";
+import {
+  djNowPlaying,
+  djTransport,
+  useDjPlayerBridge,
+} from "../DjConsole/djPlayer";
 import {
   queueAtom,
   queueIndexAtom,
@@ -228,6 +235,7 @@ function toRemoteQueueTrack(q: SdkRemoteQueueItem) {
 
 function StickyPlayerWithData() {
   useUploadScrobble();
+  useDjPlayerBridge();
   // Bridge the in-browser rockbox-wasm engine → jotai atoms (track/progress/
   // status/queue events). Replaces the old GraphQL polling entirely.
   useRockboxEngine();
@@ -283,6 +291,7 @@ function StickyPlayerWithData() {
   const { play, pause, next, previous, seek } = useSpotify();
   const { like, unlike } = useLike();
   const [player, setPlayer] = useAtom(playerAtom);
+  const setDjOpen = useSetAtom(djConsoleOpenAtom);
   const nowPlayingRef = useRef(nowPlaying);
   const playerRef = useRef(player);
   const likedRef = useRef(liked);
@@ -777,6 +786,11 @@ function StickyPlayerWithData() {
   // ── Playback controls ─────────────────────────────────────────────────────
 
   const onPlay = async () => {
+    if (player === "dj") {
+      djTransport.play();
+      setNowPlaying((prev) => (prev ? { ...prev, isPlaying: true } : prev));
+      return;
+    }
     if (player === "device") {
       sendDeviceCommand("play");
       setNowPlaying((prev) => (prev ? { ...prev, isPlaying: true } : prev));
@@ -800,6 +814,11 @@ function StickyPlayerWithData() {
   };
 
   const onPause = () => {
+    if (player === "dj") {
+      djTransport.pause();
+      setNowPlaying((prev) => (prev ? { ...prev, isPlaying: false } : prev));
+      return;
+    }
     if (player === "device") {
       sendDeviceCommand("pause");
       setNowPlaying((prev) => (prev ? { ...prev, isPlaying: false } : prev));
@@ -814,6 +833,10 @@ function StickyPlayerWithData() {
   };
 
   const onNext = () => {
+    if (player === "dj") {
+      djTransport.next();
+      return;
+    }
     if (player === "device") {
       sendDeviceCommand("next");
       return;
@@ -826,6 +849,10 @@ function StickyPlayerWithData() {
   };
 
   const onPrevious = () => {
+    if (player === "dj") {
+      djTransport.previous();
+      return;
+    }
     if (player === "device") {
       sendDeviceCommand("previous");
       return;
@@ -838,6 +865,11 @@ function StickyPlayerWithData() {
   };
 
   const onSeek = (position: number) => {
+    if (player === "dj") {
+      djTransport.seek(position);
+      setNowPlaying((prev) => (prev ? { ...prev, progress: position } : prev));
+      return;
+    }
     if (player === "device") {
       sendDeviceCommand("seek", { position });
       setNowPlaying((prev) => (prev ? { ...prev, progress: position } : prev));
@@ -887,6 +919,10 @@ function StickyPlayerWithData() {
     if (v > 0 && muted) setMutedState(false);
     // A remote device has its own output — drive it over the protocol rather
     // than spinning up the local engine (which isn't the thing making sound).
+    if (player === "dj") {
+      djTransport.volume(muted ? 0 : v);
+      return;
+    }
     if (player === "device") {
       lastLocalVolumeAt.current = Date.now();
       volumeSync.current = { target: muted ? 0 : v, at: Date.now() };
@@ -1434,6 +1470,27 @@ function StickyPlayerWithData() {
                   <PlayerDot active={isRockbox} />
                   This Device
                 </PlayerSelectorItem>
+                {djConsoleEnabled(profile?.handle) && (
+                  <PlayerSelectorItem
+                    active={player === "dj"}
+                    onClick={() => {
+                      if (player === "rockbox" && nowPlaying?.isPlaying)
+                        getRockboxPlayer().pause();
+                      setPlayer("dj");
+                      setDjOpen(true);
+                      setNowPlaying((prev) => djNowPlaying(prev));
+                      setPlayerSelectorOpen(false);
+                    }}
+                  >
+                    <PlayerDot active={player === "dj"} />
+                    <PlayerSelectorLabel>
+                      Rocksky DJ
+                      {player === "dj" && nowPlaying?.title
+                        ? ` — ${nowPlaying.title}`
+                        : ""}
+                    </PlayerSelectorLabel>
+                  </PlayerSelectorItem>
+                )}
                 {/* One entry per connected player device. Several can be playing
                   at once — selecting one shows/controls it and makes it the
                   primary (scrobble source), synced across the user's clients. */}

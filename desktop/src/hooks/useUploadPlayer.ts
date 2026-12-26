@@ -3,6 +3,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useCallback } from "react";
 import { InsertMode } from "rockbox-wasm";
 import { deviceCommandAtom } from "../atoms/devices";
+import { djPlayTracks, djQueueTrack } from "../components/DjConsole/djPlayer";
 import { nowPlayingAtom } from "../atoms/nowpaying";
 import { playerAtom } from "../atoms/player";
 import { queueAtom, queueIndexAtom, type QueueTrack } from "../atoms/queue";
@@ -37,7 +38,11 @@ async function validateOnThisPlayer(tracks: QueueTrack[]) {
   const resolved = await Promise.all(
     tracks.map(async (track) => {
       const url = track.audioUrl || track.streamUrl;
-      if (!url || !/^https?:/i.test(url) || track.uploadId.startsWith("server:"))
+      if (
+        !url ||
+        !/^https?:/i.test(url) ||
+        track.uploadId.startsWith("server:")
+      )
         return track;
       const m = await invoke<{
         url: string;
@@ -97,6 +102,7 @@ export function useUploadPlayer() {
   const queueIndex = useAtomValue(queueIndexAtom);
   const setNowPlaying = useSetAtom(nowPlayingAtom);
   const setPlayer = useSetAtom(playerAtom);
+  const player = useAtomValue(playerAtom);
   // When a remote device is the active player, these actions are relayed to it
   // instead of driving the local wasm engine.
   const deviceCommand = useAtomValue(deviceCommandAtom);
@@ -120,6 +126,10 @@ export function useUploadPlayer() {
         : input;
       const startIndex = shuffle ? 0 : (from ?? 0);
 
+      if (player === "dj") {
+        await djPlayTracks(tracks, startIndex);
+        return;
+      }
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: tracks.map(toDescriptor),
@@ -156,11 +166,12 @@ export function useUploadPlayer() {
       if (after.length) p.insert(after, InsertMode.PlayLast);
       if (before.length) p.insert(before, InsertMode.Prepend);
     },
-    [setNowPlaying, setPlayer, deviceCommand, shuffle],
+    [setNowPlaying, setPlayer, deviceCommand, shuffle, player],
   );
 
   const playNext = useCallback(
     async (track: QueueTrack) => {
+      if (player === "dj") return djQueueTrack(track);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: [toDescriptor(track)],
@@ -174,12 +185,13 @@ export function useUploadPlayer() {
       registerTracks([track]);
       p.insert(streamUrlFor(track), InsertMode.PlayNext);
     },
-    [deviceCommand],
+    [deviceCommand, player],
   );
 
   const playNextAll = useCallback(
     async (tracks: QueueTrack[]) => {
       if (!tracks.length) return;
+      if (player === "dj") return djQueueTrack(tracks[0]);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: tracks.map(toDescriptor),
@@ -195,11 +207,12 @@ export function useUploadPlayer() {
       // current track (Rockbox's PlayNext), so no manual reversal is needed.
       p.insert(tracks.map(streamUrlFor), InsertMode.PlayNext);
     },
-    [deviceCommand],
+    [deviceCommand, player],
   );
 
   const playLast = useCallback(
     async (track: QueueTrack) => {
+      if (player === "dj") return djQueueTrack(track);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: [toDescriptor(track)],
@@ -213,12 +226,13 @@ export function useUploadPlayer() {
       registerTracks([track]);
       p.insert(streamUrlFor(track), InsertMode.PlayLast);
     },
-    [deviceCommand],
+    [deviceCommand, player],
   );
 
   const playLastAll = useCallback(
     async (tracks: QueueTrack[]) => {
       if (!tracks.length) return;
+      if (player === "dj") return djQueueTrack(tracks[0]);
       if (deviceCommand.active) {
         deviceCommand.send("enqueue", {
           tracks: tracks.map(toDescriptor),
@@ -232,7 +246,7 @@ export function useUploadPlayer() {
       registerTracks(tracks);
       p.insert(tracks.map(streamUrlFor), InsertMode.PlayLast);
     },
-    [deviceCommand],
+    [deviceCommand, player],
   );
 
   return {
