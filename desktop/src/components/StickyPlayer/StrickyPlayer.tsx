@@ -59,6 +59,7 @@ const Container = styled.div<{ embedded?: boolean }>`
     align-items: center;
     justify-content: center;
     height: 128px;
+    html.dj-console-open & { display: none; }
   `}
 `;
 
