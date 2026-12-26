@@ -14,23 +14,30 @@ const SCROBBLE_MIN_MS = 4 * 60 * 1000; // 4 minutes cap
 
 const LAST_SCROBBLE_KEY = "scrobble:last";
 
-/** The last play scrobbled by this browser, while that play can still be going. */
-function readLastScrobble(): { key: string } | null {
+/**
+ * The last play scrobbled by this browser, while that play can still be
+ * going. Both the hash and the title::artist form are kept, since a library
+ * track's hash is only resolved a moment after it starts.
+ */
+function readLastScrobble(): { keys: string[] } | null {
   try {
     const raw = localStorage.getItem(LAST_SCROBBLE_KEY);
     if (!raw) return null;
-    const { key, until } = JSON.parse(raw) as { key: string; until: number };
-    return key && Date.now() < until ? { key } : null;
+    const { keys, until } = JSON.parse(raw) as {
+      keys: string[];
+      until: number;
+    };
+    return Array.isArray(keys) && Date.now() < until ? { keys } : null;
   } catch {
     return null;
   }
 }
 
-function rememberLastScrobble(key: string, durationMs: number) {
+function rememberLastScrobble(keys: string[], durationMs: number) {
   try {
     // Shield lasts the rest of the track plus a margin, then expires on its own.
     const until = Date.now() + Math.max(durationMs, SCROBBLE_MIN_MS) + 60_000;
-    localStorage.setItem(LAST_SCROBBLE_KEY, JSON.stringify({ key, until }));
+    localStorage.setItem(LAST_SCROBBLE_KEY, JSON.stringify({ keys, until }));
   } catch {
     // Storage unavailable: the in-memory guard still covers this session.
   }
@@ -45,7 +52,10 @@ export function useUploadScrobble() {
   // sha256 of the last track for which we submitted a scrobble. Seeded from
   // storage so a reload mid-track (the DJ keeps its programme, a remote engine
   // keeps playing) does not scrobble the same play a second time.
-  const scrobbledRef = useRef<string | null>(readLastScrobble()?.key ?? null);
+  const scrobbledRef = useRef<string | null>(null);
+  const shieldRef = useRef<string[]>(readLastScrobble()?.keys ?? []);
+  const progressRef = useRef(0);
+  progressRef.current = nowPlaying?.progress ?? 0;
   // timestamp when playback of the current track started (for the scrobble timestamp)
   const startedAtRef = useRef<number>(Date.now());
 
@@ -69,16 +79,7 @@ export function useUploadScrobble() {
     if (currentTrackKey !== prevTrackKeyRef.current) {
       prevTrackKeyRef.current = currentTrackKey;
       // A track already under way when this mounts (reload) started earlier.
-      startedAtRef.current = Date.now() - (nowPlaying?.progress ?? 0);
-      // A stored key only shields the play it belongs to: once another
-      // track comes on, the same song can scrobble again later.
-      const last = readLastScrobble();
-      if (
-        last &&
-        scrobbledRef.current === last.key &&
-        currentTrackKey !== last.key
-      )
-        scrobbledRef.current = null;
+      startedAtRef.current = Date.now() - progressRef.current;
       // Don't reset scrobbledRef here — it tracks what was already submitted
     }
   }, [currentTrackKey]);
@@ -99,13 +100,23 @@ export function useUploadScrobble() {
 
     // Use sha256 when available, otherwise fall back to title+artist for dedup
     const dedupeKey = sha256 || `${title}::${artist}`;
+    const titleKey = `${title}::${artist}`;
     if (scrobbledRef.current === dedupeKey) return;
+    // The play that was already scrobbled before a reload.
+    if (
+      shieldRef.current.includes(dedupeKey) ||
+      shieldRef.current.includes(titleKey)
+    ) {
+      scrobbledRef.current = dedupeKey;
+      return;
+    }
 
     const threshold = Math.min(duration * 0.5, SCROBBLE_MIN_MS);
     if (progress < threshold) return;
 
     scrobbledRef.current = dedupeKey;
-    rememberLastScrobble(dedupeKey, duration);
+    shieldRef.current = [dedupeKey, titleKey];
+    rememberLastScrobble(shieldRef.current, duration);
 
     submitScrobble({
       title,
