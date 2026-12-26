@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  NEAR_ENOUGH,
   autoDjOrder,
   keyDistance,
   tempoDistance,
@@ -37,7 +38,7 @@ describe("Auto DJ ordering", () => {
     );
   });
 
-  it("chains a set so every step mixes", () => {
+  it("chains a set so every step mixes, taking the best when the dice say so", () => {
     const tracks = [
       { id: 1, key: "Am", bpm: 126 },
       { id: 2, key: "F#m", bpm: 140 },
@@ -45,7 +46,10 @@ describe("Auto DJ ordering", () => {
       { id: 4, key: "C#m", bpm: 139 },
       { id: 5, key: "Bm", bpm: 128 },
     ];
-    expect(autoDjOrder(tracks).map((t) => t.id)).toEqual([1, 3, 5, 2, 4]);
+    const lowest = () => 0;
+    expect(autoDjOrder(tracks, 0, lowest).map((t) => t.id)).toEqual([
+      1, 3, 5, 2, 4,
+    ]);
   });
 
   it("starts from the picked track and leaves tiny lists alone", () => {
@@ -54,7 +58,34 @@ describe("Auto DJ ordering", () => {
       { id: 2, key: "F#m", bpm: 140 },
       { id: 3, key: "Em", bpm: 127 },
     ];
-    expect(autoDjOrder(tracks, 1).map((t) => t.id)).toEqual([2, 3, 1]);
+    expect(autoDjOrder(tracks, 1, () => 0).map((t) => t.id)).toEqual([2, 3, 1]);
     expect(autoDjOrder(tracks.slice(0, 2)).map((t) => t.id)).toEqual([1, 2]);
+  });
+
+  it("gives a different but still mixable set each time", () => {
+    const tracks = Array.from({ length: 12 }, (_, i) => ({
+      id: i + 1,
+      key: ["Am", "Em", "Bm", "Dm", "C", "G"][i % 6],
+      bpm: 124 + (i % 4),
+    }));
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    const runs = new Set<string>();
+    for (let i = 0; i < 8; i++) {
+      const order = autoDjOrder(tracks, undefined, random);
+      runs.add(order.map((t) => t.id).join(","));
+      for (let k = 1; k < order.length; k++) {
+        const best = Math.min(
+          ...order.slice(k).map((t) => transitionCost(order[k - 1], t)),
+        );
+        expect(transitionCost(order[k - 1], order[k])).toBeLessThanOrEqual(
+          best + NEAR_ENOUGH + 1e-9,
+        );
+      }
+    }
+    expect(runs.size).toBeGreaterThan(1);
   });
 });

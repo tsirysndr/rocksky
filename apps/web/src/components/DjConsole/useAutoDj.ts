@@ -16,13 +16,13 @@ export function useAutoDj() {
   const setPlayer = useSetAtom(playerAtom);
   const setOpen = useSetAtom(djConsoleOpenAtom);
   return useCallback(
-    async (tracks: QueueTrack[], start = 0) => {
+    async (tracks: QueueTrack[]) => {
       if (!tracks.length) return;
       const rockbox = getRockboxPlayer();
       if (rockbox.ready) rockbox.pause();
       setPlayer("dj");
       setOpen(true);
-      await djPlayTracks(autoDjOrder(tracks, start), 0);
+      await djPlayTracks(autoDjOrder(tracks), 0);
     },
     [setPlayer, setOpen],
   );
