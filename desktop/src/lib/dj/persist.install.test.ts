@@ -11,12 +11,27 @@ const channel = () => ({
   gain: 0,
   filter: 0,
 });
+const restored: unknown[] = [];
 const fake = {
   state: {
     ready: true,
     remote: null as null | { phase: string },
     decks: { a: channel(), b: channel() },
     mixer: { master: 1 },
+    queue: [] as { id: string }[],
+    queueIndex: -1,
+    autoDj: true,
+  },
+  restoreProgramme(
+    queue: { id: string }[],
+    queueIndex: number,
+    autoDj: boolean,
+  ) {
+    restored.push({ queue, queueIndex, autoDj });
+    fake.state.queue = queue;
+    fake.state.queueIndex = queueIndex;
+    fake.state.autoDj = autoDj;
+    fake.emit();
   },
   emit() {
     for (const fn of listeners) fn();
@@ -53,9 +68,10 @@ const fake = {
 vi.mock("./engine", () => ({ dj: fake }));
 
 const { installDjPersistence } = await import("./persist");
-const { djEngineAtom, djMixerByEngineAtom } = await import(
+const { djEngineAtom, djMixerByEngineAtom, djProgrammeAtom } = await import(
   "../../atoms/djConsole"
 );
+const { playerAtom } = await import("../../atoms/player");
 
 describe("installDjPersistence", () => {
   beforeEach(() => {
@@ -65,6 +81,19 @@ describe("installDjPersistence", () => {
 
   it("restores once without re-entering itself, then follows an engine switch", () => {
     const store = getDefaultStore();
+    const track = (id: string) => ({
+      id,
+      title: id,
+      artist: "a",
+      art: null,
+      duration: 10,
+      url: "",
+    });
+    store.set(djProgrammeAtom, {
+      queue: [track("1"), track("2")],
+      queueIndex: 1,
+      autoDj: true,
+    });
     store.set(djMixerByEngineAtom, {
       "device:pi": {
         a: { ...channel(), gain: 0.5, filter: -0.3 },
@@ -73,6 +102,13 @@ describe("installDjPersistence", () => {
       },
     });
     installDjPersistence();
+    expect(restored).toHaveLength(1);
+    expect(fake.state.queueIndex).toBe(1);
+    expect(store.get(playerAtom)).toBe("dj");
+    fake.state.queueIndex = 0;
+    fake.emit();
+    vi.advanceTimersByTime(400);
+    expect(store.get(djProgrammeAtom).queueIndex).toBe(0);
     expect(calls.filter((c) => c === "a.gain")).toHaveLength(1);
     expect(calls.filter((c) => c === "master")).toHaveLength(1);
     const first = calls.length;
