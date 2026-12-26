@@ -1074,7 +1074,7 @@ function StickyPlayerWithData() {
 
   useEffect(() => {
     if (!lovedByHash) return;
-    if (player !== "rockbox") return;
+    if (player !== "rockbox" && player !== "dj") return;
     setNowPlaying((prev) => {
       if (!prev || (!prev.sha256 && !prev.songUri)) return prev;
       const key = prev.songUri || prev.sha256;

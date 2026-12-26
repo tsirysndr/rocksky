@@ -16,6 +16,8 @@ export function queueTrackToDjTrack(t: QueueTrack): DjTrack | null {
     url: t.streamUrl,
     key: t.key ?? null,
     bpm: t.bpm ?? null,
+    sha256: t.sha256 || undefined,
+    songUri: t.songUri || undefined,
   };
 }
 

@@ -1063,7 +1063,12 @@ function StickyPlayerWithData() {
 
   useEffect(() => {
     if (!lovedByHash) return;
-    if (player !== "rockbox" && player !== "cast" && player !== "device")
+    if (
+      player !== "rockbox" &&
+      player !== "cast" &&
+      player !== "device" &&
+      player !== "dj"
+    )
       return;
     setNowPlaying((prev) => {
       if (!prev?.sha256) return prev;

@@ -46,6 +46,9 @@ export interface DjTrack {
   url: string;
   key?: string | null;
   bpm?: number | null;
+  /** Catalogue identity, so the miniplayer's heart knows the song. */
+  sha256?: string;
+  songUri?: string;
   /** A library that hands out stream URLs on demand (desktop remote sources). */
   remote?: { source: string; id: string };
 }

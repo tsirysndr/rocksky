@@ -16,6 +16,7 @@ import {
   type RemoteState,
   type RemoteTrackRef,
 } from "./remote";
+import { readReplayGain, replayGainFactor } from "./replaygain";
 import {
   decodeWithRockbox,
   guessExtension,
@@ -23,7 +24,6 @@ import {
   rockboxDecoderAvailable,
 } from "./rockboxDecode";
 import type { Signaller } from "./signal";
-import { readReplayGain, replayGainFactor } from "./replaygain";
 import { atPhraseBoundary, planTransition } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
@@ -46,6 +46,9 @@ export interface DjTrack {
   url: string;
   key?: string | null;
   bpm?: number | null;
+  /** Catalogue identity, so the miniplayer's heart knows the song. */
+  sha256?: string;
+  songUri?: string;
   /** A library that hands out stream URLs on demand (desktop remote sources). */
   remote?: { source: string; id: string };
 }

@@ -32,11 +32,18 @@ export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
   const s = deck.state;
   const track = s.track;
   if (!track) return null;
+  // The heart state and a resolved song URI are learnt after the fact (from
+  // the loved set or a click), so they survive the ticks for the same track.
+  const same =
+    !!prev &&
+    prev.title === track.title &&
+    prev.artist === track.artist &&
+    (!track.sha256 || !prev.sha256 || prev.sha256 === track.sha256);
   return {
     title: track.title,
     artist: track.artist,
     artistUri: "",
-    songUri: "",
+    songUri: track.songUri || (same ? prev.songUri : ""),
     albumUri: "",
     album: track.album,
     albumArtist: track.albumArtist,
@@ -44,8 +51,8 @@ export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
     progress: Math.round(deck.position() * 1000),
     albumArt: track.art ?? undefined,
     isPlaying: s.playing,
-    liked: prev?.liked ?? false,
-    sha256: "",
+    liked: same ? prev.liked : false,
+    sha256: track.sha256 ?? "",
   };
 }
 
@@ -62,8 +69,8 @@ export function djQueueAsTracks(tracks: DjTrack[]): QueueTrack[] {
     album: t.album ?? "",
     albumArt: t.art,
     duration: Math.round(t.duration * 1000),
-    sha256: "",
-    songUri: "",
+    sha256: t.sha256 ?? "",
+    songUri: t.songUri ?? "",
     streamUrl: t.url,
     key: t.key ?? null,
     bpm: t.bpm ?? null,
