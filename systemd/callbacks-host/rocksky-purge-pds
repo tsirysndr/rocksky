@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+cd "$HOME/github/rocksky/gleam"
+exec doppler run -- bash -c '
+  set -ea
+  . "$HOME/.config/rocksky/pi.env"
+  exec node entry/purge-pds-records.mjs "$@"
+' bash "$@"
