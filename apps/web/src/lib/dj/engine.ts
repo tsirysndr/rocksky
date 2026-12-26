@@ -171,8 +171,11 @@ const initialDeck = (): DeckState => ({
 
 const dB = (v: number) => 10 ** (v / 20);
 
-export const EQ_LOW_CROSSOVER = 250;
-export const EQ_HIGH_CROSSOVER = 2500;
+// Where LOW stops and HIGH starts. 350 Hz keeps the whole body of a kick and
+// a bassline under the LOW knob; a lower split left that body in MID, which
+// then felt like the bass control.
+export const EQ_LOW_CROSSOVER = 350;
+export const EQ_HIGH_CROSSOVER = 3000;
 export const EQ_BOOST_DB = 8;
 
 /**
