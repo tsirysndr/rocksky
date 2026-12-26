@@ -10,6 +10,8 @@ import { libraryPlaylistModalOpenAtom } from "../../atoms/libraryPlaylist";
 import { nfcWriteTargetAtom } from "../../atoms/nfc";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { playerControlsAtom } from "../../atoms/playerControls";
+import { djConsoleEnabled } from "../../../../apps/shared/browser/featureFlags";
+import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { profileAtom } from "../../atoms/profile";
 import { rightPaneHiddenAtom } from "../../atoms/rightPane";
 import {
@@ -30,7 +32,7 @@ import { payloadsForTarget } from "../WriteToNfcMenuItem";
 
 // ── Shortcut catalogue (also drives the help modal) ─────────────────────────
 
-type Shortcut = { keys: string[]; label: string };
+type Shortcut = { keys: string[]; label: string; dj?: boolean };
 type Group = { title: string; items: Shortcut[] };
 
 // `g`-prefixed navigation targets (GitHub / Linear style).
@@ -80,6 +82,7 @@ const GROUPS: Group[] = [
       { keys: ["l"], label: "Search albums" },
       { keys: ["u"], label: "Search people" },
       { keys: ["⇧", "L"], label: "Search your library" },
+      { keys: ["⇧", "D"], label: "Show / hide the DJ console", dj: true },
     ],
   },
   {
@@ -199,6 +202,8 @@ function isEditableTarget(target: EventTarget | null): boolean {
 function KeyboardShortcuts() {
   const navigate = useNavigate();
   const profile = useAtomValue(profileAtom);
+  const [djOpen, setDjOpen] = useAtom(djConsoleOpenAtom);
+  const djEnabled = djConsoleEnabled(profile?.handle);
   const controls = useAtomValue(playerControlsAtom);
   const { darkMode } = useAtomValue(themeAtom);
   const toggleDark = useSetAtom(toggleDarkAtom);
@@ -248,6 +253,8 @@ function KeyboardShortcuts() {
     setCreatePlaylistOpen,
     libraryPlaylistOpen,
     setLibraryPlaylistOpen,
+    djOpen,
+    setDjOpen,
     writable,
     setNfcWriteTarget,
   });
@@ -275,6 +282,8 @@ function KeyboardShortcuts() {
     setCreatePlaylistOpen,
     libraryPlaylistOpen,
     setLibraryPlaylistOpen,
+    djOpen,
+    setDjOpen,
     writable,
     setNfcWriteTarget,
   };
@@ -356,6 +365,19 @@ function KeyboardShortcuts() {
           if (s.profile?.handle) {
             e.preventDefault();
             s.setLibrarySearchOpen(true);
+          }
+          break;
+        // Shift+D → the DJ console, opening the library on the way if needed.
+        case "D":
+          if (djConsoleEnabled(s.profile?.handle)) {
+            e.preventDefault();
+            const inLibrary = window.location.pathname.startsWith("/library");
+            if (inLibrary && s.djOpen) {
+              s.setDjOpen(false);
+            } else {
+              s.setDjOpen(true);
+              if (!inLibrary) s.navigate({ to: "/library" });
+            }
           }
           break;
         case "c":
@@ -507,12 +529,14 @@ function KeyboardShortcuts() {
           {GROUPS.map((group) => (
             <div key={group.title}>
               <GroupTitle>{group.title}</GroupTitle>
-              {group.items.map((item) => (
-                <Row key={item.label}>
-                  <RowLabel>{item.label}</RowLabel>
-                  <KeyCombo keys={item.keys} />
-                </Row>
-              ))}
+              {group.items
+                .filter((item) => !item.dj || djEnabled)
+                .map((item) => (
+                  <Row key={item.label}>
+                    <RowLabel>{item.label}</RowLabel>
+                    <KeyCombo keys={item.keys} />
+                  </Row>
+                ))}
             </div>
           ))}
         </Columns>
