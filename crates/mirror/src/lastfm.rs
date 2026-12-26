@@ -31,6 +31,12 @@ const POLL_INTERVAL: Duration = Duration::from_secs(30);
 // large backfill batch while still recovering from a wedged DB/HTTP await.
 const POLL_TIMEOUT: Duration = Duration::from_secs(90);
 const RECENT_LIMIT: u32 = 50;
+// `from` selects everything newer than the watermark, but a page holds only
+// the newest RECENT_LIMIT of it. After an outage a listener can be hundreds
+// of plays past the watermark, so pages are walked until one comes back
+// short; advancing the watermark off page 1 alone would skip the rest for
+// good. Ten pages is 500 plays per poll, enough for days of listening.
+const MAX_PAGES: u32 = 10;
 // Defensive backfill if the column is somehow NULL — the API normally seeds
 // it on enable, but if it isn't we still want a sensible window instead of
 // "now" (which would skip every scrobble that happened before this task booted).
@@ -145,23 +151,33 @@ async fn poll_once(
 ) -> Result<DateTime<Utc>, Error> {
     info!(user_id = %row.user_id, "Last.fm: polling getRecentTracks");
 
-    let resp: RecentTracksResponse = http
-        .get(ENDPOINT)
-        .query(&[
-            ("method", "user.getrecenttracks"),
-            ("user", username),
-            ("api_key", api_key),
-            ("format", "json"),
-            ("limit", &RECENT_LIMIT.to_string()),
-            ("from", &(watermark.timestamp() + 1).to_string()),
-        ])
-        .send()
-        .await?
-        .error_for_status()?
-        .json()
-        .await?;
-
-    let items = resp.recenttracks.track.unwrap_or_default();
+    // Pages come newest-first and so does each page, so `items` ends up
+    // newest-first overall; the loop below walks it from the other end.
+    let mut items: Vec<TrackItem> = Vec::new();
+    for page in 1..=MAX_PAGES {
+        let resp: RecentTracksResponse = http
+            .get(ENDPOINT)
+            .query(&[
+                ("method", "user.getrecenttracks"),
+                ("user", username),
+                ("api_key", api_key),
+                ("format", "json"),
+                ("limit", &RECENT_LIMIT.to_string()),
+                ("page", &page.to_string()),
+                ("from", &(watermark.timestamp() + 1).to_string()),
+            ])
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        let batch = resp.recenttracks.track.unwrap_or_default();
+        let full = batch.len() as u32 >= RECENT_LIMIT;
+        items.extend(batch);
+        if !full {
+            break;
+        }
+    }
     info!(
         user_id = %row.user_id,
         fetched = items.len(),
