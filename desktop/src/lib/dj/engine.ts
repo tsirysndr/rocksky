@@ -8,6 +8,12 @@ import {
   nearestBeat,
 } from "./analysis";
 import { type Effect, type FxKind, createEffect } from "./fx";
+import {
+  decodeWithRockbox,
+  guessExtension,
+  pcmToAudioBuffer,
+  rockboxDecoderAvailable,
+} from "./rockboxDecode";
 import { atPhraseBoundary, planTransition } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
@@ -349,7 +355,11 @@ class Deck {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const bytes = await res.arrayBuffer();
       if (abort.signal.aborted) return;
-      const buffer = await this.engine.ctx.decodeAudioData(bytes);
+      const buffer = await this.engine.decode(
+        bytes,
+        res.headers.get("content-type"),
+        track.url,
+      );
       if (abort.signal.aborted) return;
       const peaks = computePeaks(buffer);
       const tempo =
@@ -853,6 +863,24 @@ class DjEngine {
       void this.refreshHeadphoneDevices();
     })();
     return this.booting;
+  }
+
+  /** The browser's decoder first; what it refuses goes through Rockbox's codecs. */
+  async decode(
+    bytes: ArrayBuffer,
+    contentType: string | null,
+    url: string,
+  ): Promise<AudioBuffer> {
+    // decodeAudioData detaches its input, so the fallback needs its own copy.
+    const copy = bytes.slice(0);
+    try {
+      return await this.ctx.decodeAudioData(bytes);
+    } catch (cause) {
+      if (!(await rockboxDecoderAvailable())) throw cause;
+      const ext = guessExtension(contentType, copy, url);
+      const pcm = await decodeWithRockbox(copy, ext);
+      return pcmToAudioBuffer(this.ctx, pcm);
+    }
   }
 
   masterLevels(): number {
