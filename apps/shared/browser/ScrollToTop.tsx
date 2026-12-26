@@ -24,6 +24,10 @@ const Button = styled.button`
     bottom: calc(152px + env(safe-area-inset-bottom, 0px));
   }
 
+  html.dj-console-open & {
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
   &:hover {
     background: var(--color-menu-hover);
     transform: translateY(-2px);

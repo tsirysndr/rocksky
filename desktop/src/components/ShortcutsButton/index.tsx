@@ -37,6 +37,14 @@ const Button = styled.button<{ raised: boolean }>`
     bottom: calc(${({ raised }) => (raised ? PLAYER_HEIGHT + MARGIN : MARGIN) + 56}px + env(safe-area-inset-bottom, 0px));
   }
 
+  /* The DJ console hides the player, so there is nothing to clear. */
+  html.dj-console-open & {
+    bottom: ${MARGIN}px;
+  }
+  html.dj-console-open body:has([data-scroll-to-top]) & {
+    bottom: calc(${MARGIN + 56}px + env(safe-area-inset-bottom, 0px));
+  }
+
   &:hover {
     background: var(--color-menu-hover);
     color: var(--color-text);
