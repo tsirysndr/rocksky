@@ -38,6 +38,8 @@ opt-in; MPRIS is enabled by default on Linux.
 - [Auto DJ](#auto-dj)
 - [AI control: the MCP server](#ai-control-the-mcp-server)
 - [The AI DJ guide](AI-DJ.md)
+- [Rocksky DJ engine](#rocksky-dj-engine)
+  - [The DJ remote-engine protocol](DJ-PROTOCOL.md)
 - [Running as a service](#running-as-a-service)
 - [Troubleshooting](#troubleshooting)
 
@@ -647,6 +649,28 @@ is rude and `last` is right, and how to install all of this from scratch.
 ```sh
 cp -r playerd/skills/rocksky-dj ~/.claude/skills/
 ```
+
+## Rocksky DJ engine
+
+The Rocksky DJ console in the web and desktop library can hand its audio to
+playerd: the daemon decodes the tracks, runs both decks, the EQ, effects,
+crossfader and a headphone cue, and plays through its own sound card, while
+the console stays the control surface with live waveforms and meters. Pick
+the daemon under the console's settings gear, "Audio engine". A playerd on
+the same machine is found automatically; any other playerd on your account is
+reached through the Rocksky relay.
+
+```toml
+[dj]
+enabled = true
+bind = "127.0.0.1"   # loopback signalling for a console on this machine
+port = 18200         # 0 disables the loopback endpoint; the relay still works
+ice_servers = ["stun:stun.l.google.com:19302"]
+```
+
+The engine opens its output only when a console connects and is independent
+of the regular queue. The wire protocol, signalling and engine are described
+in [DJ-PROTOCOL.md](DJ-PROTOCOL.md).
 
 ## Running as a service
 

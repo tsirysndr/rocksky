@@ -301,6 +301,15 @@ whichever is present.
 After executing any command, push fresh `track` / `status` / `queue` state so all
 clients update promptly.
 
+**Extension actions.** The server forwards any `action` to its target without a
+whitelist, and broadcasts a device's `command_error` frames verbatim, so a
+device and a controller can agree on actions outside this table. The Rocksky DJ
+remote engine uses `dj.offer` / `dj.ice` / `dj.close` commands answered by
+`command_error` frames with `action: "dj.signal"` to exchange WebRTC
+signalling; see [`playerd/DJ-PROTOCOL.md`](../playerd/DJ-PROTOCOL.md). A player
+ignores actions it does not implement, and a controller treats a `command_error`
+whose action contains a dot as an extension frame rather than an error.
+
 ### 6.1 `audio_settings` — DSP
 
 One command carries the whole DSP surface as a **partial document**: every
