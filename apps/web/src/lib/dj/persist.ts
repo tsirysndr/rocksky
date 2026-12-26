@@ -74,22 +74,32 @@ export function installDjPersistence() {
   installed = true;
   const store = getDefaultStore();
   let activeKey: string | null = null;
+  let applying = false;
   let last = "";
   let timer: number | null = null;
 
+  // Restoring moves knobs, and every move emits a state change that lands
+  // back here; the key is claimed first and re-entry is refused so a restore
+  // never triggers itself.
   const apply = (key: string) => {
-    restore(
-      settingsFor(
-        key,
-        store.get(djMixerByEngineAtom),
-        store.get(djMixerSettingsAtom),
-      ),
-    );
     activeKey = key;
+    applying = true;
+    try {
+      restore(
+        settingsFor(
+          key,
+          store.get(djMixerByEngineAtom),
+          store.get(djMixerSettingsAtom),
+        ),
+      );
+    } finally {
+      applying = false;
+    }
     last = JSON.stringify(currentSettings());
   };
 
   const sync = () => {
+    if (applying) return;
     const key = settledEngineKey(
       dj.state,
       djEngineKey(store.get(djEngineAtom)),
