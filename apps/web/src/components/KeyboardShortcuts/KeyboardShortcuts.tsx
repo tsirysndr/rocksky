@@ -9,7 +9,6 @@ import { fullscreenPlayerAtom } from "../../atoms/fullscreenPlayer";
 import { libraryPlaylistModalOpenAtom } from "../../atoms/libraryPlaylist";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { playerControlsAtom } from "../../atoms/playerControls";
-import { djConsoleEnabled } from "../../../../shared/browser/featureFlags";
 import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { profileAtom } from "../../atoms/profile";
 import { rightPaneHiddenAtom } from "../../atoms/rightPane";
@@ -196,7 +195,7 @@ function KeyboardShortcuts() {
   const navigate = useNavigate();
   const profile = useAtomValue(profileAtom);
   const [djOpen, setDjOpen] = useAtom(djConsoleOpenAtom);
-  const djEnabled = djConsoleEnabled(profile?.handle);
+  const djEnabled = !!profile?.handle;
   const controls = useAtomValue(playerControlsAtom);
   const { darkMode } = useAtomValue(themeAtom);
   const toggleDark = useSetAtom(toggleDarkAtom);
@@ -355,7 +354,7 @@ function KeyboardShortcuts() {
           break;
         // Shift+D → the DJ console, opening the library on the way if needed.
         case "D":
-          if (djConsoleEnabled(s.profile?.handle)) {
+          if (s.profile?.handle) {
             e.preventDefault();
             const inLibrary = window.location.pathname.startsWith("/library");
             if (inLibrary && s.djOpen) {

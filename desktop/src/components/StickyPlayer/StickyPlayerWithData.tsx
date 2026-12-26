@@ -30,7 +30,6 @@ import {
 } from "../../atoms/playback";
 import { playerAtom } from "../../atoms/player";
 import { playerControlsAtom } from "../../atoms/playerControls";
-import { djConsoleEnabled } from "../../../../apps/shared/browser/featureFlags";
 import { djConsoleOpenAtom } from "../../atoms/djConsole";
 import { profileAtom } from "../../atoms/profile";
 import {
@@ -1491,7 +1490,7 @@ function StickyPlayerWithData() {
                   <PlayerDot active={isRockbox} />
                   This Device
                 </PlayerSelectorItem>
-                {djConsoleEnabled(profile?.handle) && (
+                {!!profile?.handle && (
                   <PlayerSelectorItem
                     active={player === "dj"}
                     onClick={() => {
