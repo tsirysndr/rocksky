@@ -97,8 +97,6 @@ const Spinner = styled.div`
 const PlatterArt = styled.img`
   position: absolute;
   inset: 6px;
-  width: 100%;
-  height: 100%;
   border-radius: 50%;
   object-fit: cover;
   pointer-events: none;
