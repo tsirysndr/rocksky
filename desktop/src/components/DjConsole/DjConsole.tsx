@@ -381,7 +381,7 @@ const PlatterArea = styled.div`
 const Platter = styled.div`
   position: relative;
   width: 100%;
-  max-width: 128px;
+  max-width: 110px;
   min-width: 66px;
   aspect-ratio: 1;
   border-radius: 50%;
