@@ -90,13 +90,13 @@ const Platter = styled.div`
 
 const Spinner = styled.div`
   position: absolute;
-  inset: 0;
+  inset: -6px;
   pointer-events: none;
 `;
 
 const PlatterArt = styled.img`
   position: absolute;
-  inset: 0;
+  inset: 6px;
   width: 100%;
   height: 100%;
   border-radius: 50%;
@@ -106,11 +106,12 @@ const PlatterArt = styled.img`
 
 const PlatterDot = styled.div`
   position: absolute;
-  top: 1px;
-  left: calc(50% - 1px);
-  width: 2px;
-  height: 8px;
-  background: var(--color-text);
+  top: 0;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--deck);
 `;
 
 const Backspin = styled.button<{ active?: boolean }>`
