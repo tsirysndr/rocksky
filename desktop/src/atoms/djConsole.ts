@@ -10,6 +10,8 @@ export interface DjChannelSettings {
   eq: [number, number, number];
   kills: [boolean, boolean, boolean];
   gain: number;
+  /** The sweep filter knob, -1..1; absent in settings saved before it was kept. */
+  filter?: number;
 }
 
 export interface DjMixerSettings {
@@ -24,19 +26,38 @@ const flatChannel = (): DjChannelSettings => ({
   gain: 0,
 });
 
-/** EQ, kills, trim and master level, kept across reloads. */
+export const flatMixerSettings = (): DjMixerSettings => ({
+  a: flatChannel(),
+  b: flatChannel(),
+  master: 1,
+});
+
+/** EQ, kills, trim and master level, kept across reloads (the pre-engine store). */
 export const djMixerSettingsAtom = atomWithStorage<DjMixerSettings>(
   "dj:mixer",
-  { a: flatChannel(), b: flatChannel(), master: 1 },
+  flatMixerSettings(),
   undefined,
   { getOnInit: true },
 );
+
+/**
+ * The same settings per audio engine: each engine (this browser, a playerd,
+ * another browser) keeps its own EQ, filter, trim and master, since they
+ * describe that engine's sound, not the console's.
+ */
+export const djMixerByEngineAtom = atomWithStorage<
+  Record<string, DjMixerSettings>
+>("dj:mixer-by-engine", {}, undefined, { getOnInit: true });
 
 /** Where the mix is rendered: this browser, or a playerd reached by signalling. */
 export type DjEngineChoice =
   | { kind: "local" }
   | { kind: "loopback" }
   | { kind: "device"; deviceId: string; name: string };
+
+/** The storage key an engine choice settles under. */
+export const djEngineKey = (c: DjEngineChoice): string =>
+  c.kind === "device" ? `device:${c.deviceId}` : c.kind;
 
 export const djEngineAtom = atomWithStorage<DjEngineChoice>(
   "dj:engine",

@@ -1,24 +1,57 @@
 import { getDefaultStore } from "jotai";
 import {
   type DjMixerSettings,
+  djEngineAtom,
+  djEngineKey,
+  djMixerByEngineAtom,
   djMixerSettingsAtom,
+  flatMixerSettings,
 } from "../../atoms/djConsole";
-import { type DeckId, dj } from "./engine";
+import { type DeckId, type DjState, dj } from "./engine";
 
-// The mixer's knobs survive a reload: EQ, kills and trim per channel and the
-// master level live in a stored atom. They are pushed into the engine once
-// it is built and written back, debounced, whenever they move.
+// The mixer's knobs survive a reload, per audio engine: EQ, filter, kills and
+// trim per channel and the master level live in a stored map keyed by the
+// engine they were set on. They are pushed into whichever engine is live once
+// it settles and written back, debounced, whenever they move.
 
 const WRITE_DELAY_MS = 300;
 
-function current(): DjMixerSettings {
-  const { decks, mixer } = dj.state;
+export function currentSettings(state: DjState = dj.state): DjMixerSettings {
+  const { decks, mixer } = state;
   const channel = (id: DeckId) => ({
     eq: decks[id].eq,
     kills: decks[id].kills,
     gain: decks[id].gain,
+    filter: decks[id].filter,
   });
   return { a: channel("a"), b: channel("b"), master: mixer.master };
+}
+
+/** The stored settings for an engine; "local" inherits the pre-engine store. */
+export function settingsFor(
+  key: string,
+  byEngine: Record<string, DjMixerSettings>,
+  legacy: DjMixerSettings,
+): DjMixerSettings {
+  const base =
+    byEngine[key] ?? (key === "local" ? legacy : null) ?? flatMixerSettings();
+  return {
+    a: { ...base.a, filter: base.a.filter ?? 0 },
+    b: { ...base.b, filter: base.b.filter ?? 0 },
+    master: base.master,
+  };
+}
+
+/**
+ * Which engine the knobs belong to right now: the browser when no remote
+ * session exists, the remote once it is connected, nothing in between.
+ */
+export function settledEngineKey(
+  state: DjState,
+  choiceKey: string,
+): string | null {
+  if (!state.remote) return state.ready ? "local" : null;
+  return state.remote.phase === "connected" ? choiceKey : null;
 }
 
 function restore(settings: DjMixerSettings) {
@@ -28,6 +61,7 @@ function restore(settings: DjMixerSettings) {
     deck.setGain(s.gain);
     s.eq.forEach((v, i) => deck.setEq(i as 0 | 1 | 2, v));
     s.kills.forEach((on, i) => deck.setKill(i as 0 | 1 | 2, on));
+    deck.setFilter(s.filter ?? 0);
   }
   dj.setMaster(settings.master);
 }
@@ -39,22 +73,48 @@ export function installDjPersistence() {
   if (installed) return;
   installed = true;
   const store = getDefaultStore();
-  let restored = false;
-  let last = JSON.stringify(store.get(djMixerSettingsAtom));
+  let activeKey: string | null = null;
+  let last = "";
   let timer: number | null = null;
-  dj.onReady(() => {
-    restore(store.get(djMixerSettingsAtom));
-    restored = true;
-  });
-  dj.subscribe(() => {
-    if (!restored || timer !== null) return;
+
+  const apply = (key: string) => {
+    restore(
+      settingsFor(
+        key,
+        store.get(djMixerByEngineAtom),
+        store.get(djMixerSettingsAtom),
+      ),
+    );
+    activeKey = key;
+    last = JSON.stringify(currentSettings());
+  };
+
+  const sync = () => {
+    const key = settledEngineKey(
+      dj.state,
+      djEngineKey(store.get(djEngineAtom)),
+    );
+    if (!key) return;
+    if (key !== activeKey) {
+      apply(key);
+      return;
+    }
+    if (timer !== null) return;
     timer = window.setTimeout(() => {
       timer = null;
-      const next = current();
+      if (activeKey !== key) return;
+      const next = currentSettings();
       const json = JSON.stringify(next);
       if (json === last) return;
       last = json;
-      store.set(djMixerSettingsAtom, next);
+      store.set(djMixerByEngineAtom, {
+        ...store.get(djMixerByEngineAtom),
+        [key]: next,
+      });
     }, WRITE_DELAY_MS);
-  });
+  };
+
+  dj.onReady(sync);
+  dj.subscribe(sync);
+  store.sub(djEngineAtom, sync);
 }

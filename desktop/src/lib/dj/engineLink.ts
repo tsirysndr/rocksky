@@ -2,17 +2,14 @@
 // belongs to the engine, not to the console, so closing the console or
 // leaving the library keeps the mix running on the playerd.
 
-import type { DjEngineChoice } from "../../atoms/djConsole";
+import { type DjEngineChoice, djEngineKey } from "../../atoms/djConsole";
 import { dj } from "./engine";
 import { httpSignaller, relaySignaller } from "./signal";
 
 let applied = "";
 
-const keyOf = (c: DjEngineChoice) =>
-  c.kind === "device" ? `device:${c.deviceId}` : c.kind;
-
 export function applyDjEngineChoice(choice: DjEngineChoice, force = false) {
-  const key = keyOf(choice);
+  const key = djEngineKey(choice);
   if (!force && key === applied) return;
   applied = key;
   if (choice.kind === "local") {
