@@ -1,5 +1,4 @@
-import { beatLength } from "../../lib/dj/analysis";
-import { peaksForRange } from "../../lib/dj/analysis";
+import { beatLength, peaksForRange } from "../../lib/dj/analysis";
 import { type DeckId, type DeckState, dj } from "../../lib/dj/engine";
 
 // Canvas painters for the two waveform views. Both read the playhead straight
@@ -11,6 +10,66 @@ const css = (name: string) =>
 
 export const deckColor = (id: DeckId) =>
   css(id === "a" ? "--color-primary" : "--color-blue");
+
+let probe: CanvasRenderingContext2D | null | undefined;
+const probed = new Map<string, [number, number, number]>();
+
+/**
+ * Any CSS colour as channels. Hex and rgb() are parsed directly; anything
+ * else the theme may use, hsl(), oklch(), is painted on a one-pixel canvas
+ * and read back, since the canvas keeps modern syntaxes verbatim.
+ */
+export function rgbOf(color: string): [number, number, number] {
+  const c = color.trim();
+  const hex = /^#([0-9a-f]{3,8})$/i.exec(c);
+  if (hex) {
+    const v = hex[1];
+    const n = (i: number) =>
+      v.length <= 4
+        ? Number.parseInt(v[i] + v[i], 16)
+        : Number.parseInt(v.slice(i * 2, i * 2 + 2), 16);
+    return [n(0), n(1), n(2)];
+  }
+  const rgb = /^rgba?\(([^)]+)\)$/i.exec(c);
+  if (rgb) {
+    const [r, g, b] = rgb[1].split(/[\s,/]+/).map(Number);
+    return [r || 0, g || 0, b || 0];
+  }
+  const cached = probed.get(c);
+  if (cached) return cached;
+  if (probe === undefined) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    probe = canvas.getContext("2d", { willReadFrequently: true });
+  }
+  if (!probe) return [136, 136, 136];
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = c;
+  probe.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
+  const out: [number, number, number] = a ? [r, g, b] : [136, 136, 136];
+  probed.set(c, out);
+  return out;
+}
+
+const rgba = ([r, g, b]: [number, number, number], alpha: number) =>
+  `rgba(${r}, ${g}, ${b}, ${alpha})`;
+
+/** Moves a colour toward white by `amount` (0..1). */
+export const lighten = (
+  [r, g, b]: [number, number, number],
+  amount: number,
+): [number, number, number] => [
+  Math.round(r + (255 - r) * amount),
+  Math.round(g + (255 - g) * amount),
+  Math.round(b + (255 - b) * amount),
+];
+
+/** SoundCloud-style bars: 2 px wide on a 3 px pitch, bigger above the line. */
+export const BAR_PITCH = 3;
+export const BAR_WIDTH = 2;
+const BAR_BASELINE = 0.68;
 
 export function fitCanvas(
   canvas: HTMLCanvasElement,
@@ -57,7 +116,11 @@ function markers(
   });
 }
 
-/** The whole track at a glance, played part bright, rest dim. */
+/**
+ * The whole track at a glance as spaced bars: the played part in the deck's
+ * colour, the rest grey, each bar standing tall above a baseline with a
+ * shorter reflection below it.
+ */
 export function drawOverview(
   canvas: HTMLCanvasElement,
   id: DeckId,
@@ -71,22 +134,40 @@ export function drawOverview(
   const h = canvas.clientHeight;
   ctx.clearRect(0, 0, w, h);
   if (!deck.peaks || !state.duration) return;
-  const width = Math.floor(w);
-  const cols = columns.length >= width ? columns : new Float32Array(width);
-  peaksForRange(deck.peaks, 0, state.duration, width, cols);
+  const bars = Math.max(1, Math.floor(w / BAR_PITCH));
+  const cols = columns.length >= bars ? columns : new Float32Array(bars);
+  peaksForRange(deck.peaks, 0, state.duration, bars, cols);
   const pos = deck.position();
   const playedX = (pos / state.duration) * w;
-  const color = deckColor(id);
-  for (let x = 0; x < width; x++) {
-    const v = cols[x] * (h / 2) * 0.95;
-    ctx.fillStyle = color;
-    ctx.globalAlpha = x < playedX ? 0.9 : 0.35;
-    ctx.fillRect(x, h / 2 - v, 1, Math.max(1, v * 2));
+  const played = rgbOf(deckColor(id));
+  const rest = rgbOf(css("--color-text-muted"));
+  const baseline = h * BAR_BASELINE;
+  for (let i = 0; i < bars; i++) {
+    const x = i * BAR_PITCH;
+    const tone = x + BAR_WIDTH / 2 < playedX ? played : rest;
+    const up = Math.max(1, cols[i] * baseline * 0.96);
+    const down = Math.max(1, cols[i] * (h - baseline) * 0.9);
+    ctx.fillStyle = rgba(tone, tone === played ? 1 : 0.55);
+    ctx.fillRect(x, baseline - up, BAR_WIDTH, up);
+    ctx.fillStyle = rgba(tone, tone === played ? 0.45 : 0.25);
+    ctx.fillRect(x, baseline + 1, BAR_WIDTH, down);
   }
-  ctx.globalAlpha = 1;
   markers(ctx, state, (s) => (s / state.duration) * w, h);
   ctx.fillStyle = css("--color-text");
   ctx.fillRect(playedX - 1, 0, 2, h);
+}
+
+/** Fades what is drawn so far toward the left and right edges. */
+function fadeEdges(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  const fade = ctx.createLinearGradient(0, 0, w, 0);
+  fade.addColorStop(0, "rgba(0,0,0,0.12)");
+  fade.addColorStop(0.32, "rgba(0,0,0,1)");
+  fade.addColorStop(0.68, "rgba(0,0,0,1)");
+  fade.addColorStop(1, "rgba(0,0,0,0.12)");
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = "source-over";
 }
 
 /** A zoomed window centred on the playhead, with the beat grid behind it. */
@@ -122,13 +203,21 @@ export function drawScrolling(
       ctx.fillRect(x, 0, 1, h);
     }
   }
-  const color = deckColor(id);
-  ctx.fillStyle = color;
+  // Two tones per column: the full swing in the deck's colour, and a brighter
+  // core for its body, so loud passages read as dense rather than just tall.
+  const base = rgbOf(deckColor(id));
+  const outer = rgba(base, 0.62);
+  const core = rgba(lighten(base, 0.45), 1);
   for (let x = 0; x < width; x++) {
     const t = from + (x / width) * windowSeconds;
     if (t < 0 || t > state.duration) continue;
     const v = cols[x] * (h / 2) * 0.92;
+    const body = v * 0.55;
+    ctx.fillStyle = outer;
     ctx.fillRect(x, h / 2 - v, 1, Math.max(1, v * 2));
+    ctx.fillStyle = core;
+    ctx.fillRect(x, h / 2 - body, 1, Math.max(1, body * 2));
   }
+  fadeEdges(ctx, w, h);
   markers(ctx, state, toX, h);
 }
