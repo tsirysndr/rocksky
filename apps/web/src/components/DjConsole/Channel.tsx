@@ -1,6 +1,6 @@
 import styled from "@emotion/styled";
 import { useCallback, useEffect, useRef } from "react";
-import { type DeckId, dj } from "../../lib/dj/engine";
+import { type DeckId, dj, eqGainDb } from "../../lib/dj/engine";
 import { midi } from "../../lib/dj/midi";
 import Knob from "../Knob/Knob";
 import { Bar, Scope, Vertical } from "./styles";
@@ -77,8 +77,6 @@ const FaderColumn = styled.div`
 const KnobSlot = styled.div`
   &[data-midi-learning="true"] { outline: 2px dashed var(--color-warning); border-radius: 50%; }
 `;
-
-const percent = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
 
 export function Channel({ side }: { side: DeckId }) {
   const state = useDeckState(side);
@@ -160,7 +158,7 @@ export function Channel({ side }: { side: DeckId }) {
                   max={1}
                   step={0.01}
                   origin={0}
-                  format={percent}
+                  format={eqGainDb}
                   size={24}
                   readout="bubble"
                   title={band}
