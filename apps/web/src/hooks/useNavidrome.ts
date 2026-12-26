@@ -82,6 +82,8 @@ export function songToQueueTrack(
     trackNumber: song.track ?? null,
     genre: song.genre ?? null,
     streamUrl: getNavidromeStreamUrl(creds, song.id),
+    key: song.key ?? null,
+    bpm: song.bpm ?? null,
   };
 }
 

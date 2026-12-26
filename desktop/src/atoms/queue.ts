@@ -17,6 +17,8 @@ export interface QueueTrack {
   releaseDate?: string | null;
   year?: number | null;
   streamUrl?: string;
+  key?: string | null;
+  bpm?: number | null;
   mimeType?: string;
 }
 

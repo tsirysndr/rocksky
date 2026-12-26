@@ -13,6 +13,8 @@ export function queueTrackToDjTrack(t: QueueTrack): DjTrack | null {
     art: t.albumArt,
     duration: t.duration / 1000,
     url: t.streamUrl,
+    key: t.key ?? null,
+    bpm: t.bpm ?? null,
   };
 }
 
