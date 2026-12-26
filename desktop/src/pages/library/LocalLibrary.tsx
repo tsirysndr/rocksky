@@ -1,3 +1,4 @@
+import DjConsole from "../../components/DjConsole/DjConsole";
 import { useAtom } from "jotai";
 import { libraryAlbumSelectionAtom } from "../../atoms/librarySource";
 import styled from "@emotion/styled";
@@ -467,6 +468,7 @@ export default function LocalLibrary({ sourceSwitcher }: { sourceSwitcher: React
           <Title>Local music</Title>
           {sourceSwitcher}
         </Header>
+        <DjConsole />
 
         <FolderBar>
           <IconFolder size={15} />

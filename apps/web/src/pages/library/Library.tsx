@@ -39,6 +39,8 @@ import {
 import type { QueueTrack } from "../../atoms/queue";
 import { librarySearchOpenAtom } from "../../atoms/searchModal";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
+import DjConsole from "../../components/DjConsole/DjConsole";
+import { DjConsoleButton } from "../../components/DjConsole/DjConsoleButton";
 import { DropdownPortal } from "../../components/DropdownPortal";
 import PlaylistSearch from "../../components/PlaylistSearch";
 import TrackAnalysis, {
@@ -1656,12 +1658,14 @@ export default function Library() {
               justifyContent: "flex-end",
             }}
           >
+            <DjConsoleButton />
             <CoverFlowButton />
             <UploadButton onClick={() => navigate({ to: "/library/upload" })}>
               <IconUpload size={15} /> Upload Music
             </UploadButton>
           </div>
         </Header>
+        <DjConsole />
 
         <SearchWrap>
           <SearchIconWrap>

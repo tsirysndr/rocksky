@@ -1,3 +1,4 @@
+import DjConsole from "../../components/DjConsole/DjConsole";
 import styled from "@emotion/styled";
 import {
   IconAlertTriangle,
@@ -1398,6 +1399,7 @@ export default function Library({
             </UploadButton>
           </HeaderActions>
         </Header>
+        <DjConsole />
 
         <SearchWrap>
           <SearchIconWrap>

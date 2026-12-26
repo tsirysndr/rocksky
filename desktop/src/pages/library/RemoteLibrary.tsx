@@ -1,3 +1,4 @@
+import DjConsole from "../../components/DjConsole/DjConsole";
 import { useAtom } from "jotai";
 import { libraryAlbumSelectionAtom } from "../../atoms/librarySource";
 import styled from "@emotion/styled";
@@ -691,6 +692,7 @@ export default function RemoteLibrary({
           <Title>{source.name}</Title>
           {sourceSwitcher}
         </Header>
+        <DjConsole />
 
         <SearchWrap>
           <SearchIconWrap><IconSearch size={15} /></SearchIconWrap>
