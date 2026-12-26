@@ -4319,6 +4319,7 @@ dependencies = [
  "reqwest",
  "rmp-serde",
  "rmpv",
+ "rockbox-codecs",
  "rockbox-metadata",
  "rockbox-playback",
  "rocksky-metadata",
