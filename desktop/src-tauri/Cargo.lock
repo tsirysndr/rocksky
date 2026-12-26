@@ -5110,7 +5110,7 @@ dependencies = [
 
 [[package]]
 name = "rocksky-desktop"
-version = "1.2.5"
+version = "1.2.6"
 dependencies = [
  "pcsc",
  "reqwest 0.12.28",
