@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { djConsoleCompactAtom } from "../../atoms/djConsole";
 import { dj } from "../../lib/dj/engine";
 import { midi } from "../../lib/dj/midi";
+import { installDjPersistence } from "../../lib/dj/persist";
 import { Center } from "./Center";
 import { Channel } from "./Channel";
 import { Deck } from "./Deck";
@@ -34,6 +35,7 @@ function Panel() {
   const compact = useAtomValue(djConsoleCompactAtom);
 
   useEffect(() => {
+    installDjPersistence();
     void dj.init();
   }, []);
 

@@ -11,6 +11,7 @@ import {
   leadDeckOf,
   otherDeck,
 } from "../../lib/dj/engine";
+import { installDjPersistence } from "../../lib/dj/persist";
 import { queueTrackToDjTrack } from "./djTracks";
 
 // The console as a player device ("Rocksky DJ"): what the miniplayer shows
@@ -135,6 +136,7 @@ export const djTransport = {
 export function useDjPlayerBridge() {
   const player = useAtomValue(playerAtom);
   const setNowPlaying = useSetAtom(nowPlayingAtom);
+  useEffect(() => installDjPersistence(), []);
   useEffect(() => {
     if (player !== "dj") return;
     const update = () => setNowPlaying((prev) => djNowPlaying(prev));

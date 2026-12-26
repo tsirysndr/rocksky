@@ -754,6 +754,7 @@ class DjEngine {
   private decks: Record<DeckId, Deck>;
   private listeners = new Set<() => void>();
   private booting: Promise<void> | null = null;
+  private readyHooks: (() => void)[] = [];
   private fadeTimer: number | null = null;
   private masterLevel = new Float32Array(2048);
   state: DjState = {
@@ -852,6 +853,7 @@ class DjEngine {
       window.setInterval(() => this.autoDjTick(), 500);
       this.state = { ...this.state, ready: true };
       this.emit();
+      for (const hook of this.readyHooks) hook();
       void this.refreshHeadphoneDevices();
     })();
     return this.booting;
@@ -873,6 +875,12 @@ class DjEngine {
       const pcm = await decodeWithRockbox(copy, ext);
       return pcmToAudioBuffer(this.ctx, pcm);
     }
+  }
+
+  /** Runs once the graph exists; immediately if it already does. */
+  onReady(hook: () => void) {
+    if (this.state.ready) hook();
+    else this.readyHooks.push(hook);
   }
 
   masterLevels(): number {
