@@ -1,6 +1,7 @@
 import styled from "@emotion/styled";
 import { useCallback, useEffect, useRef } from "react";
-import { type DeckId, dj, eqGainDb } from "../../lib/dj/engine";
+import { type DeckId, dj } from "../../lib/dj/engine";
+import { eqGainDb } from "../../lib/dj/eq";
 import { midi } from "../../lib/dj/midi";
 import Knob from "../Knob/Knob";
 import { Bar, Scope, Vertical } from "./styles";

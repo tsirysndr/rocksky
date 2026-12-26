@@ -7,6 +7,7 @@ import {
   estimateBeatOffset,
   nearestBeat,
 } from "./analysis";
+import { type DjEq, createEq } from "./eq";
 import { type Effect, type FxKind, createEffect } from "./fx";
 import {
   decodeWithRockbox,
@@ -171,37 +172,12 @@ const initialDeck = (): DeckState => ({
 
 const dB = (v: number) => 10 ** (v / 20);
 
-// Where LOW stops and HIGH starts. 350 Hz keeps the whole body of a kick and
-// a bassline under the LOW knob; a lower split left that body in MID, which
-// then felt like the bass control.
-export const EQ_LOW_CROSSOVER = 350;
-export const EQ_HIGH_CROSSOVER = 3000;
-export const EQ_BOOST_DB = 8;
-
-/**
- * Knob position to band gain. Up to +8 dB on the top half; the bottom half
- * dives faster and faster and reaches silence at the end stop, so the band
- * can be pulled out of the mix with the knob alone.
- */
-export function eqGain(v: number): number {
-  if (v >= 0) return dB(v * EQ_BOOST_DB);
-  if (v <= -0.995) return 0;
-  return dB(v * 24) * (1 + v);
-}
-
-export function eqGainDb(v: number): string {
-  if (v <= -0.995) return "off";
-  const db = 20 * Math.log10(eqGain(v));
-  return `${db >= 0 ? "+" : ""}${db.toFixed(1)} dB`;
-}
-
 class Deck {
   readonly id: DeckId;
   private engine: DjEngine;
   node!: AudioWorkletNode;
   trim!: GainNode;
-  /** Isolator bands: low / mid / high gains after the crossovers. */
-  bands!: [GainNode, GainNode, GainNode];
+  eq!: DjEq;
   lowpass!: BiquadFilterNode;
   highpass!: BiquadFilterNode;
   fxIn!: GainNode;
@@ -236,34 +212,7 @@ class Deck {
     });
     this.node.port.onmessage = (e) => this.onMessage(e.data);
     this.trim = ctx.createGain();
-    // A DJ isolator rather than tone shelves: Linkwitz-Riley 4th-order
-    // crossovers split the signal into three bands that sum back flat, and
-    // each band has its own gain, so a knob at the bottom removes its band
-    // entirely instead of smearing a shelf across the neighbours.
-    const lr4 = (type: "lowpass" | "highpass", frequency: number) => {
-      const first = ctx.createBiquadFilter();
-      const second = ctx.createBiquadFilter();
-      for (const f of [first, second]) {
-        f.type = type;
-        f.frequency.value = frequency;
-        // Web Audio's low/high-pass Q is a resonance in dB, and the response
-        // at the cutoff equals it: -3.01 dB is the Butterworth stage whose
-        // cascade is a Linkwitz-Riley crossover (measured flat to 0.1 dB).
-        f.Q.value = -3.0103;
-      }
-      first.connect(second);
-      return { input: first, output: second };
-    };
-    const lowBand = ctx.createGain();
-    const midBand = ctx.createGain();
-    const highBand = ctx.createGain();
-    this.bands = [highBand, midBand, lowBand];
-    const eqSum = ctx.createGain();
-    const low = lr4("lowpass", EQ_LOW_CROSSOVER);
-    const midHigh = lr4("highpass", EQ_LOW_CROSSOVER);
-    const midLow = lr4("lowpass", EQ_HIGH_CROSSOVER);
-    const high = lr4("highpass", EQ_HIGH_CROSSOVER);
-    midHigh.output.connect(midLow.input);
+    this.eq = createEq(ctx);
     this.lowpass = ctx.createBiquadFilter();
     this.lowpass.type = "lowpass";
     this.lowpass.frequency.value = 22000;
@@ -281,14 +230,8 @@ class Deck {
     this.analyserR = ctx.createAnalyser();
     this.analyserL.fftSize = 2048;
     this.analyserR.fftSize = 2048;
-    this.node.connect(this.trim);
-    this.trim.connect(low.input);
-    this.trim.connect(midHigh.input);
-    this.trim.connect(high.input);
-    low.output.connect(lowBand).connect(eqSum);
-    midLow.output.connect(midBand).connect(eqSum);
-    high.output.connect(highBand).connect(eqSum);
-    eqSum
+    this.node.connect(this.trim).connect(this.eq.input);
+    this.eq.output
       .connect(this.lowpass)
       .connect(this.highpass)
       .connect(this.fxIn)
@@ -745,10 +688,7 @@ class Deck {
 
   private applyEq() {
     const { eq, kills } = this.state;
-    const t = this.engine.ctx.currentTime;
-    this.bands.forEach((band, i) => {
-      band.gain.setTargetAtTime(kills[i] ? 0 : eqGain(eq[i]), t, 0.015);
-    });
+    this.eq.apply(eq, kills, this.engine.ctx.currentTime);
   }
 
   setEq(band: 0 | 1 | 2, v: number) {
