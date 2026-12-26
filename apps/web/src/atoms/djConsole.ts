@@ -1,7 +1,25 @@
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
+import type { DjTrack } from "../lib/dj/engine";
 
-export const djConsoleOpenAtom = atom(false);
+/** Open survives a reload, so a running set keeps its console and its engine link. */
+export const djConsoleOpenAtom = atomWithStorage("dj:open", false, undefined, {
+  getOnInit: true,
+});
+
+/** The Auto DJ programme, kept across reloads. */
+export interface DjProgramme {
+  queue: DjTrack[];
+  queueIndex: number;
+  autoDj: boolean;
+}
+
+export const djProgrammeAtom = atomWithStorage<DjProgramme>(
+  "dj:programme",
+  { queue: [], queueIndex: -1, autoDj: true },
+  undefined,
+  { getOnInit: true },
+);
 
 /** Header strip only: decks and mixer folded away. */
 export const djConsoleCompactAtom = atom(false);

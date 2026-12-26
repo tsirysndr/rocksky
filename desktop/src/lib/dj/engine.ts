@@ -1232,6 +1232,7 @@ export class DjEngine {
       },
     };
     this.emit();
+    this.reconcileWithDecks();
     for (const id of ended) this.onDeckEnded(id);
   }
 
@@ -1448,6 +1449,38 @@ export class DjEngine {
   }
 
   // ── Queue / Auto DJ ──────────────────────────────────────────────────────
+
+  /**
+   * Brings a programme back after a reload without starting anything. The
+   * entry on air is confirmed against whatever the engine turns out to be
+   * playing: a remote engine kept running through the reload, so its lead
+   * deck says where the set really is.
+   */
+  restoreProgramme(queue: DjTrack[], queueIndex: number, autoDj: boolean) {
+    if (!queue.length) return;
+    this.reconcileIndex = true;
+    this.patchQueue({
+      queue,
+      queueIndex: Math.min(queueIndex, queue.length - 1),
+      autoDj,
+      mixing: false,
+    });
+    this.reconcileWithDecks();
+  }
+
+  private reconcileIndex = false;
+
+  /** Once after a restore: the lead deck's track locates the entry on air. */
+  private reconcileWithDecks() {
+    if (!this.reconcileIndex) return;
+    const lead = leadDeckOf(this.state);
+    const track = lead ? this.state.decks[lead].track : null;
+    if (!track) return;
+    this.reconcileIndex = false;
+    const index = this.state.queue.findIndex((t) => t.id === track.id);
+    if (index >= 0 && index !== this.state.queueIndex)
+      this.patchQueue({ queueIndex: index });
+  }
 
   /** Replaces the programme and puts `startIndex` on air. */
   setQueue(tracks: DjTrack[], startIndex = 0) {

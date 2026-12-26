@@ -1,6 +1,7 @@
 import { RemoteController } from "@rocksky/sdk/remote";
 import { type ExtractAtomValue, useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
+import { djEngineAtom } from "../../atoms/djConsole";
 import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { playerAtom } from "../../atoms/player";
 import type { QueueTrack } from "../../atoms/queue";
@@ -13,6 +14,7 @@ import {
   leadDeckOf,
   otherDeck,
 } from "../../lib/dj/engine";
+import { applyDjEngineChoice } from "../../lib/dj/engineLink";
 import { installDjPersistence } from "../../lib/dj/persist";
 import { queueTrackToDjTrack } from "./djTracks";
 
@@ -211,7 +213,13 @@ export function useDjRelayDevice() {
 export function useDjPlayerBridge() {
   const player = useAtomValue(playerAtom);
   const setNowPlaying = useSetAtom(nowPlayingAtom);
+  const engineChoice = useAtomValue(djEngineAtom);
   useEffect(() => installDjPersistence(), []);
+  // The engine link belongs to the set, not to the console panel: a reload
+  // with the console closed still reconnects a remote engine.
+  useEffect(() => {
+    if (player === "dj") applyDjEngineChoice(engineChoice);
+  }, [player, engineChoice]);
   useEffect(() => {
     if (player !== "dj") return;
     const update = () => setNowPlaying((prev) => djNowPlaying(prev));

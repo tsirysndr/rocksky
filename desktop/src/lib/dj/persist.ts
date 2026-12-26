@@ -1,12 +1,15 @@
 import { getDefaultStore } from "jotai";
 import {
   type DjMixerSettings,
+  type DjProgramme,
   djEngineAtom,
   djEngineKey,
   djMixerByEngineAtom,
   djMixerSettingsAtom,
+  djProgrammeAtom,
   flatMixerSettings,
 } from "../../atoms/djConsole";
+import { playerAtom } from "../../atoms/player";
 import { type DeckId, type DjState, dj } from "./engine";
 
 // The mixer's knobs survive a reload, per audio engine: EQ, filter, kills and
@@ -66,13 +69,46 @@ function restore(settings: DjMixerSettings) {
   dj.setMaster(settings.master);
 }
 
+export function currentProgramme(state: DjState = dj.state): DjProgramme {
+  return {
+    queue: state.queue,
+    queueIndex: state.queueIndex,
+    autoDj: state.autoDj,
+  };
+}
+
 let installed = false;
 
-/** Idempotent: wires the stored settings to the engine. */
+/** Idempotent: wires the stored settings and programme to the engine. */
 export function installDjPersistence() {
   if (installed) return;
   installed = true;
   const store = getDefaultStore();
+
+  // The programme first: a set that was running keeps its queue, its place
+  // and Auto DJ, and the miniplayer shows the DJ again.
+  const programme = store.get(djProgrammeAtom);
+  if (programme.queue.length && !dj.state.queue.length) {
+    dj.restoreProgramme(
+      programme.queue,
+      programme.queueIndex,
+      programme.autoDj,
+    );
+    if (store.get(playerAtom) === null) store.set(playerAtom, "dj");
+  }
+  let lastProgramme = JSON.stringify(currentProgramme());
+  let programmeTimer: ReturnType<typeof setTimeout> | null = null;
+  dj.subscribe(() => {
+    if (programmeTimer !== null) return;
+    programmeTimer = setTimeout(() => {
+      programmeTimer = null;
+      const next = currentProgramme();
+      const json = JSON.stringify(next);
+      if (json === lastProgramme) return;
+      lastProgramme = json;
+      store.set(djProgrammeAtom, next);
+    }, WRITE_DELAY_MS);
+  });
   let activeKey: string | null = null;
   let applying = false;
   let last = "";
