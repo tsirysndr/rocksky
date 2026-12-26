@@ -14,11 +14,13 @@ use std::sync::{Arc, Mutex};
 use anyhow::{anyhow, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
+use super::broadcast::Broadcast;
 use super::deck::{Deck, Loop};
 use super::decode::Pcm;
 use super::eq::{ChannelEq, Smooth, SweepFilter};
 use super::fx::{Effect, FxKind};
 use super::protocol::{Command, DeckState, FxState, LoopState, State, TrackRef};
+use rockbox_playback::tap::PcmTap;
 
 pub const PITCH_RANGE: f32 = 16.0;
 const LOOP_SIZES: [f32; 9] = [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0];
@@ -131,7 +133,8 @@ pub fn output_device_names() -> Vec<String> {
 
 impl Engine {
     /// Opens the default output and starts rendering silence until a deck plays.
-    pub fn start() -> Result<Self> {
+    /// With `hls`, the mix also feeds the live stream whenever a deck plays.
+    pub fn start(hls: Option<(Arc<PcmTap>, u32)>) -> Result<Self> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -143,7 +146,8 @@ impl Engine {
         let telemetry = Arc::new(Telemetry::new());
         let (tx, rx) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
-        let mixer = Mixer::new(sample_rate, state.clone(), telemetry.clone(), rx);
+        let mut mixer = Mixer::new(sample_rate, state.clone(), telemetry.clone(), rx);
+        mixer.broadcast = hls.map(|(tap, rate)| Broadcast::new(tap, rate, sample_rate));
         state.lock().unwrap().mixer.headphone_devices = output_device_names();
         std::thread::Builder::new()
             .name("dj-audio".into())
@@ -361,6 +365,7 @@ struct Mixer {
     stopped: bool,
     master_peak: f32,
     cue: Option<Arc<CueRing>>,
+    broadcast: Option<Broadcast>,
 }
 
 fn db(v: f32) -> f32 {
@@ -407,6 +412,7 @@ impl Mixer {
             stopped: false,
             master_peak: 0.0,
             cue: None,
+            broadcast: None,
         }
     }
 
@@ -452,6 +458,10 @@ impl Mixer {
         self.master_peak = 0.0;
         let release = (-(1.0) / (0.1 * self.rate as f32)).exp();
         let mut ended = [false; 2];
+        let active = self
+            .channels
+            .iter()
+            .any(|ch| ch.deck.pcm.is_some() && (ch.deck.playing || ch.deck.scrub.is_some()));
         for f in 0..frames {
             let mut mix = [0f32; 2];
             let mut cue = [0f32; 2];
@@ -496,6 +506,9 @@ impl Mixer {
             self.master_peak = self.master_peak.max(mix[0].abs().max(mix[1].abs()));
             if let Some(ring) = &self.cue {
                 ring.push(cue);
+            }
+            if let Some(b) = self.broadcast.as_mut() {
+                b.push(mix, active);
             }
             let base = f * out_channels;
             for c in 0..out_channels {

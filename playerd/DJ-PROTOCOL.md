@@ -370,6 +370,13 @@ a daemon nobody DJs on costs nothing. Playing a set on the DJ engine does
 not stop the daemon's regular queue; the two are independent players that
 happen to share a sound card.
 
+With the daemon's `[hls]` broadcast enabled, the DJ mix has priority on the
+live stream: whenever a deck plays or is scrubbed, the master output (after
+the limiter, before volume) is resampled to the stream rate and pushed into
+the HLS tap, and the regular player's capture is refused meanwhile. The
+hold lasts 1.5 s past the last deck stopping, so effect tails ring out and a
+quick cue tap does not flap the stream.
+
 ## Source map
 
 | Piece                              | Where                                                      |
@@ -378,6 +385,7 @@ happen to share a sound card.
 | WebRTC transport, channels         | `playerd/src/dj/rtc.rs`                                    |
 | Sessions, signalling, loads, 30 Hz | `playerd/src/dj/mod.rs`                                    |
 | Engine thread, mixer, cue ring     | `playerd/src/dj/engine.rs`                                 |
+| HLS priority feed                  | `playerd/src/dj/broadcast.rs`                              |
 | Deck reader, loops, keylock        | `playerd/src/dj/deck.rs`                                   |
 | EQ and sweep filter                | `playerd/src/dj/eq.rs`                                     |
 | Effects                            | `playerd/src/dj/fx.rs`                                     |

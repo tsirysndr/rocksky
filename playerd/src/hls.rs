@@ -98,9 +98,17 @@ impl HlsConfig {
 
 pub struct LiveHls {
     tap: Arc<PcmTap>,
+    sample_rate: u32,
     server: tokio::task::JoinHandle<()>,
     worker: Option<std::thread::JoinHandle<()>>,
     _dir: tempfile::TempDir,
+}
+
+impl LiveHls {
+    /// The capture the encoder reads, for a second source such as the DJ engine.
+    pub fn tap(&self) -> (Arc<PcmTap>, u32) {
+        (self.tap.clone(), self.sample_rate)
+    }
 }
 
 impl Drop for LiveHls {
@@ -172,6 +180,7 @@ pub async fn start(config: &HlsConfig, player: &mut PlayerConfig) -> Result<Opti
     );
     Ok(Some(LiveHls {
         tap,
+        sample_rate: config.sample_rate,
         server,
         worker: Some(worker),
         _dir: dir,

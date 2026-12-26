@@ -11,6 +11,9 @@ pub struct PcmTap {
     capacity: usize,
     closed: AtomicBool,
     dropped: AtomicU64,
+    /// A priority source (the DJ engine) holds the tap; ordinary captures
+    /// are refused meanwhile so the stream carries one player at a time.
+    priority: AtomicBool,
 }
 
 pub struct PcmTapReader {
@@ -19,7 +22,7 @@ pub struct PcmTapReader {
     offset: usize,
 }
 
-pub(crate) struct Capture<'a> {
+pub struct Capture<'a> {
     frames: MutexGuard<'a, VecDeque<[i16; 2]>>,
     tap: &'a PcmTap,
 }
@@ -32,6 +35,7 @@ impl PcmTap {
             capacity,
             closed: AtomicBool::new(false),
             dropped: AtomicU64::new(0),
+            priority: AtomicBool::new(false),
         });
         let reader = PcmTapReader {
             tap: tap.clone(),
@@ -48,7 +52,19 @@ impl PcmTap {
         self.dropped.load(Ordering::Relaxed)
     }
 
-    pub(crate) fn capture(&self) -> Option<Capture<'_>> {
+    pub fn set_priority(&self, on: bool) {
+        self.priority.store(on, Ordering::Relaxed);
+    }
+
+    pub fn capture(&self) -> Option<Capture<'_>> {
+        if self.priority.load(Ordering::Relaxed) {
+            return None;
+        }
+        self.capture_priority()
+    }
+
+    /// The priority source's entry point; unaffected by `set_priority`.
+    pub fn capture_priority(&self) -> Option<Capture<'_>> {
         if self.closed.load(Ordering::Relaxed) {
             return None;
         }
@@ -60,7 +76,7 @@ impl PcmTap {
 }
 
 impl Capture<'_> {
-    pub(crate) fn push(&mut self, l: i16, r: i16) {
+    pub fn push(&mut self, l: i16, r: i16) {
         if self.frames.len() < self.tap.capacity {
             self.frames.push_back([l, r]);
         } else {

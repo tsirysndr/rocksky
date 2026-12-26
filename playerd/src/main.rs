@@ -162,7 +162,7 @@ async fn main() -> Result<()> {
         }
     }
     let audio_baseline = settings::Baseline::from_player_config(&player_config);
-    let _hls = hls::start(&config.hls, &mut player_config).await?;
+    let hls = hls::start(&config.hls, &mut player_config).await?;
     let engine = Arc::new(Engine::start(player_config).map_err(|e| anyhow!(e))?);
 
     let cache = analysis::cache::AnalysisCache::open(&config.analysis_db_path()).await?;
@@ -284,6 +284,7 @@ async fn main() -> Result<()> {
             config.effective_name(),
             Resolver::new(&config, token),
             remote.clone(),
+            hls.as_ref().map(|h| h.tap()),
         ) {
             tracing::warn!(%error, "dj engine unavailable");
         }

@@ -669,8 +669,11 @@ ice_servers = ["stun:stun.l.google.com:19302"]
 ```
 
 The engine opens its output only when a console connects and is independent
-of the regular queue. The wire protocol, signalling and engine are described
-in [DJ-PROTOCOL.md](DJ-PROTOCOL.md).
+of the regular queue. With the [live HLS broadcast](#live-hls-broadcast)
+enabled, the DJ mix takes the stream over whenever a deck plays and hands it
+back to the regular player a moment after the last deck stops. The wire
+protocol, signalling and engine are described in
+[DJ-PROTOCOL.md](DJ-PROTOCOL.md).
 
 ## Running as a service
 
@@ -745,7 +748,10 @@ no `hlsd` process or `ffmpeg` executable is required.
 
 The audio tap runs at the actual output clock, **after DSP, ReplayGain and
 crossfades, before local volume and stereo balance**. Turning down or muting
-playerd never attenuates the stream. Pausing/stopping produces silence and
+playerd never attenuates the stream. While a [Rocksky DJ](#rocksky-dj-engine)
+deck plays, the stream carries the DJ mix instead, post-limiter and
+pre-volume as well; the regular player's audio returns 1.5 s after the last
+deck stops. Pausing/stopping produces silence and
 preserves the buffered playback position. A preallocated, bounded capture
 buffer isolates the audio callback from encoding, filesystem and HTTP work.
 A slow consumer can drop capture frames, but cannot block local playback.

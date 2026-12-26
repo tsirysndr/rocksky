@@ -3,6 +3,7 @@
 //! the rockbox engine or the player protocol; its only contact with the
 //! relay is the `dj.*` signalling carried on the open `action` namespace.
 
+pub mod broadcast;
 pub mod deck;
 pub mod decode;
 pub mod engine;
@@ -25,6 +26,7 @@ use tokio::sync::mpsc;
 use crate::resolver::Resolver;
 use engine::{Engine, EngineMsg};
 use protocol::{Command, DeckFrame, Event, TrackRef, PROTOCOL_VERSION};
+use rockbox_playback::tap::PcmTap;
 use rtc::{Inbound, Peer, Rtc, CTL};
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
@@ -56,6 +58,8 @@ pub struct DjService {
     name: String,
     rtc: Rtc,
     engine: Mutex<Option<Arc<Engine>>>,
+    /// The live HLS tap and its rate, when broadcasting is on.
+    hls: Option<(Arc<PcmTap>, u32)>,
     peers: Mutex<HashMap<String, Arc<Peer>>>,
     inbox_tx: mpsc::UnboundedSender<Inbound>,
     ice_tx: mpsc::UnboundedSender<(
@@ -76,6 +80,7 @@ impl DjService {
         name: String,
         resolver: Resolver,
         remote: Arc<RemotePlayer>,
+        hls: Option<(Arc<PcmTap>, u32)>,
     ) -> Result<Arc<Self>> {
         let (inbox_tx, inbox_rx) = mpsc::unbounded_channel();
         let (ice_tx, ice_rx) = mpsc::unbounded_channel();
@@ -83,6 +88,7 @@ impl DjService {
             name,
             rtc: Rtc::new(config.ice_servers.clone())?,
             engine: Mutex::new(None),
+            hls,
             peers: Mutex::new(HashMap::new()),
             inbox_tx,
             ice_tx,
@@ -110,8 +116,12 @@ impl DjService {
         if let Some(e) = slot.as_ref() {
             return Ok(e.clone());
         }
-        let engine = Arc::new(Engine::start()?);
-        tracing::info!(rate = engine.sample_rate, "dj engine started");
+        let engine = Arc::new(Engine::start(self.hls.clone())?);
+        tracing::info!(
+            rate = engine.sample_rate,
+            broadcast = self.hls.is_some(),
+            "dj engine started"
+        );
         *slot = Some(engine.clone());
         Ok(engine)
     }
