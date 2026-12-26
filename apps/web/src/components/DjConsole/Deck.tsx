@@ -16,6 +16,7 @@ import {
 } from "../../lib/dj/engine";
 import { FX_KINDS, type FxKind } from "../../lib/dj/fx";
 import { midi } from "../../lib/dj/midi";
+import { loadOnDeck, readDroppedTrack } from "./djTracks";
 import Knob from "../Knob/Knob";
 import {
   Button,
@@ -71,7 +72,7 @@ const PlatterArea = styled.div`
   place-items: center;
 `;
 
-const Platter = styled.div`
+const Platter = styled.div<{ over: boolean }>`
   position: relative;
   width: 100%;
   max-width: 110px;
@@ -81,7 +82,7 @@ const Platter = styled.div`
   border: 6px solid var(--dj-panel);
   background: var(--dj-deep);
   cursor: grab;
-  box-shadow: 0 0 0 1px var(--color-border);
+  box-shadow: ${({ over }) => (over ? "0 0 0 2px var(--deck)" : "0 0 0 1px var(--color-border)")};
   display: grid;
   place-items: center;
   touch-action: none;
@@ -96,7 +97,10 @@ const Spinner = styled.div`
 
 const PlatterArt = styled.img`
   position: absolute;
-  inset: 6px;
+  top: 6px;
+  left: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
   border-radius: 50%;
   object-fit: cover;
   pointer-events: none;
@@ -200,6 +204,7 @@ export function Deck({ side }: { side: DeckId }) {
   const deck = () => dj.deck(side);
   const [fxOpen, setFxOpen] = useState(false);
   const [cueing, setCueing] = useState(false);
+  const [over, setOver] = useState(false);
   const spinnerRef = useRef<HTMLDivElement>(null);
   const platterRef = useRef<HTMLDivElement>(null);
   const jog = useRef({ active: false, angle: 0, time: 0, moved: 0 });
@@ -334,7 +339,25 @@ export function Deck({ side }: { side: DeckId }) {
 
   return (
     <Scope side={side}>
-      <DeckBox side={side} aria-label={`Deck ${side.toUpperCase()}`}>
+      <DeckBox
+        side={side}
+        aria-label={`Deck ${side.toUpperCase()}`}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          if (!over) setOver(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+            setOver(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          const track = readDroppedTrack(e);
+          if (track) void loadOnDeck(side, track);
+        }}
+      >
         <PitchColumn>
           <Bpm title="Tempo">{bpm}</Bpm>
           <Rate>{rate}</Rate>
@@ -406,7 +429,8 @@ export function Deck({ side }: { side: DeckId }) {
         <PlatterArea>
           <Platter
             ref={platterRef}
-            title="Jog wheel: drag to scratch"
+            over={over}
+            title="Jog wheel: drag to scratch, or drop a track here"
             onPointerDown={onJogDown}
             onPointerMove={onJogMove}
             onPointerUp={onJogUp}
