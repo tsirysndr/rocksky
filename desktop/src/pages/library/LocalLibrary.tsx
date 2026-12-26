@@ -1,4 +1,5 @@
 import DjConsole from "../../components/DjConsole/DjConsole";
+import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
 import { useAtom } from "jotai";
 import { libraryAlbumSelectionAtom } from "../../atoms/librarySource";
 import styled from "@emotion/styled";
@@ -69,6 +70,7 @@ import {
 } from "./libraryStyles";
 
 const Page = styled.div`
+  html.dj-console-open & { margin-top: 0; }
   margin-top: 70px;
   margin-bottom: 150px;
 `;
@@ -466,7 +468,10 @@ export default function LocalLibrary({ sourceSwitcher }: { sourceSwitcher: React
       <Page>
         <DjConsole />
         <Header>
-          <Title>Local music</Title>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <LibraryBackButton />
+            <Title>Local music</Title>
+          </div>
           {sourceSwitcher}
         </Header>
 

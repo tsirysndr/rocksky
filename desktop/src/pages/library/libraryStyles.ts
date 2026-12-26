@@ -16,7 +16,7 @@ export const tabsOverrides = {
   TabBar: {
     style: {
       position: "sticky" as const,
-      top: "80px",
+      top: "var(--dj-console-height, 80px)",
       zIndex: 1,
       backgroundColor: "var(--color-background)",
     },

@@ -10,7 +10,7 @@ import {
   IconZoomIn,
   IconZoomOut,
 } from "@tabler/icons-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Knob from "../Knob/Knob";
 import { useDjConsole } from "./useDjConsole";
 
@@ -30,7 +30,7 @@ const EQ_BANDS = ["High", "Mid", "Low", "Filter"];
 
 const Console = styled.section`
   position: sticky;
-  top: 80px;
+  top: 0;
   z-index: 5;
   margin-bottom: 24px;
   border-radius: 8px;
@@ -1117,9 +1117,32 @@ function Center() {
 
 export default function DjConsole() {
   const { open } = useDjConsole();
-  if (!open) return null;
+  return open ? <Panel /> : null;
+}
+
+// While the console is up the page gives it the top edge: the navbar hides
+// and the library tabs pin under the console, both driven by this class and
+// variable on <html> so the layouts need no state of their own.
+function Panel() {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const html = document.documentElement;
+    const el = ref.current;
+    if (!el) return;
+    html.classList.add("dj-console-open");
+    const measure = () =>
+      html.style.setProperty("--dj-console-height", `${el.offsetHeight}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      html.classList.remove("dj-console-open");
+      html.style.removeProperty("--dj-console-height");
+    };
+  }, []);
   return (
-    <Console aria-label="DJ console">
+    <Console ref={ref} aria-label="DJ console">
       <Top>
         <DeckHeader side="a" />
         <MasterPanel />

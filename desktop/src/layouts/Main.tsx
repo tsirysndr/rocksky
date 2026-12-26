@@ -39,6 +39,7 @@ const Flex = styled.div`
   display: flex;
   width: 770px;
   margin-top: 50px;
+  html.dj-console-open & { margin-top: 0; }
   flex-direction: column;
   margin-bottom: 200px;
 `;

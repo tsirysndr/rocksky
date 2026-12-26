@@ -28,6 +28,7 @@ import NotificationBell from "./NotificationBell";
 const Container = styled.div`
   position: fixed;
   top: 0;
+  html.dj-console-open & { display: none; }
   width: 1090px;
   z-index: 1;
   display: flex;

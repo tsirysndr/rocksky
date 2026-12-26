@@ -1,4 +1,5 @@
 import DjConsole from "../../components/DjConsole/DjConsole";
+import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
 import styled from "@emotion/styled";
 import {
   IconAlertTriangle,
@@ -187,6 +188,7 @@ const rememberedTab = (): LibraryTab | undefined => {
 // ---------------------------------------------------------------------------
 
 const Page = styled.div`
+  html.dj-console-open & { margin-top: 0; }
   margin-top: 70px;
   margin-bottom: 150px;
 `;
@@ -1392,7 +1394,10 @@ export default function Library({
       <Page>
         <DjConsole />
         <Header>
-          <Title>My Library</Title>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <LibraryBackButton />
+            <Title>My Library</Title>
+          </div>
           <HeaderActions>
             {sourceSwitcher}
             <UploadButton onClick={() => navigate({ to: "/library/upload" })}>

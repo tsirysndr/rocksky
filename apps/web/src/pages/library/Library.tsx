@@ -41,6 +41,7 @@ import { librarySearchOpenAtom } from "../../atoms/searchModal";
 import { AddToPlaylistMenu } from "../../components/AddToPlaylistMenu";
 import DjConsole from "../../components/DjConsole/DjConsole";
 import { DjConsoleButton } from "../../components/DjConsole/DjConsoleButton";
+import { LibraryBackButton } from "../../components/DjConsole/LibraryBackButton";
 import { DropdownPortal } from "../../components/DropdownPortal";
 import PlaylistSearch from "../../components/PlaylistSearch";
 import TrackAnalysis, {
@@ -160,7 +161,7 @@ const tabsOverrides = {
   TabBar: {
     style: {
       position: "sticky" as const,
-      top: "80px",
+      top: "var(--dj-console-height, 80px)",
       zIndex: 1,
       backgroundColor: "var(--color-background)",
     },
@@ -174,6 +175,7 @@ const tabsOverrides = {
 // ---------------------------------------------------------------------------
 
 const Page = styled.div`
+  html.dj-console-open & { margin-top: 0; }
   margin-top: 70px;
   margin-bottom: 150px;
 `;
@@ -1650,7 +1652,10 @@ export default function Library() {
       <Page>
         <DjConsole />
         <Header>
-          <Title>My Library</Title>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <LibraryBackButton />
+            <Title>My Library</Title>
+          </div>
           <div
             style={{
               display: "flex",
