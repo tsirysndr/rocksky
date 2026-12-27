@@ -55,7 +55,8 @@
     "apps/xata-proxy",
     "apps/cast",
     "packages/themes",
-    "packages/dj-engine"
+    "packages/dj-engine",
+    "packages/dj-protocol"
   ],
   "overrides": {
     "react": "^18.3.1",

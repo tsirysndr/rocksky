@@ -12,6 +12,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check src"
   },
+  "dependencies": {
+    "@rocksky/dj-protocol": "workspace:*"
+  },
   "devDependencies": {
     "@biomejs/biome": "^2.2.3",
     "typescript": "~5.6.2",

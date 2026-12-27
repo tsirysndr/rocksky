@@ -1,0 +1,21 @@
+{
+  "name": "@rocksky/dj-protocol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The DJ console wire protocol, written in Gleam and bundled to JavaScript: MessagePack codec plus the typed commands, events and state shared with playerd",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "gleam build",
+    "test": "gleam test",
+    "bundle": "gleam build && esbuild build/dev/javascript/dj_protocol/api.mjs --bundle --format=esm --platform=browser --minify --outfile=dist/index.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.12"
+  }
+}

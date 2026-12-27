@@ -1,0 +1,16 @@
+name = "dj_protocol"
+version = "0.1.0"
+target = "javascript"
+
+description = "The wire protocol between a Rocksky DJ console and a DJ engine: the MessagePack codec and the typed commands, events and state, compiled to JavaScript for the browser"
+licences = ["MIT"]
+
+[javascript]
+runtime = "nodejs"
+typescript_declarations = false
+
+[dependencies]
+gleam_stdlib = ">= 0.71.0 and < 2.0.0"
+
+[dev-dependencies]
+gleeunit = ">= 1.2.0 and < 2.0.0"
