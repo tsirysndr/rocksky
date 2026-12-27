@@ -55,6 +55,7 @@
     "apps/xata-proxy",
     "apps/cast",
     "packages/themes",
+    "packages/personal-spaces",
     "packages/dj-engine",
     "packages/dj-protocol"
   ],

@@ -5,11 +5,13 @@ import gleam/json
 import gleam/option.{None, Some}
 import gleam/string
 import rocksky_api/atproto/agent as atproto
+import rocksky_api/atproto/personal_spaces
 import rocksky_api/context.{type Context}
 import rocksky_api/error
 import rocksky_api/lexicon/validation
 import rocksky_api/lib/agent
 import rocksky_api/lib/durable_submission
+import rocksky_api/lib/scrobble_guard
 import rocksky_api/lib/scrobble_status
 import rocksky_api/lib/track
 import rocksky_api/node/hono
@@ -122,8 +124,19 @@ fn process(
               task.fail(error.InvalidRequest("Invalid stored record key"))
           },
         )
-        use _ <- task.then(case decoded {
-          Teal(_) -> {
+        use private <- task.then(personal_spaces.private_at(
+          ctx,
+          identity.0,
+          rkey,
+        ))
+        use _ <- task.then(case decoded, private {
+          Teal(_), True -> task.ok(Nil)
+          Rocksky(track), True -> {
+            use agent <- task.then(factory(identity.0))
+            use _ <- task.then(scrobble_guard.assert_allowed(ctx, identity.0))
+            personal_spaces.save_listen(agent, identity.0, track, rkey)
+          }
+          Teal(_), False -> {
             use enabled <- task.then(push_enabled.is_enabled(ctx, identity.0))
             case enabled {
               False -> task.ok(Nil)
@@ -147,7 +160,7 @@ fn process(
               }
             }
           }
-          Rocksky(track) -> {
+          Rocksky(track), False -> {
             use agent <- task.then(factory(identity.0))
             let skip =
               decode.run(body, decode.at(["skipTeal"], decode.bool)) == Ok(True)

@@ -8,6 +8,7 @@ import gleam/string
 import rocksky_api/atproto/agent as atproto
 import rocksky_api/atproto/identity
 import rocksky_api/atproto/oauth
+import rocksky_api/auth/client as oauth_client
 import rocksky_api/auth/jwks
 import rocksky_api/auth/store
 import rocksky_api/context.{type Context}
@@ -65,7 +66,13 @@ fn optional(name, value, encode) {
   }
 }
 
-fn authorize(ctx: Context, handle: String, prompt: Option(String), cli: Bool) {
+fn authorize(
+  ctx: Context,
+  handle: String,
+  prompt: Option(String),
+  cli: Bool,
+  spaces: Bool,
+) {
   use url <- task.map(
     oauth.authorize(
       ctx.oauth_client,
@@ -73,7 +80,10 @@ fn authorize(ctx: Context, handle: String, prompt: Option(String), cli: Bool) {
         Some(_) -> ctx.env.rocksky_signup_pds
         None -> handle
       },
-      context.scope_string(),
+      case spaces {
+        True -> oauth_client.spaces_scope_string()
+        False -> context.scope_string()
+      },
       prompt,
     )
     |> task.attempt_result,
@@ -241,6 +251,7 @@ pub fn app(ctx: Context) {
             handle,
             prompt,
             option.is_some(helpers.non_empty(hono.query(c, "cli"))),
+            hono.query(c, "spaces") == Some("1"),
           ),
           hono.redirect(c, _),
         )
@@ -261,7 +272,7 @@ pub fn app(ctx: Context) {
       case identity.is_valid_handle(handle), password {
         False, _ -> task.fail(error.InvalidRequest("Invalid handle"))
         True, Some(password) -> password_login(ctx, handle, password)
-        True, None -> authorize(ctx, handle, None, cli)
+        True, None -> authorize(ctx, handle, None, cli, False)
       }
     }
     respond.with(c, work, hono.text(c, _, 200))

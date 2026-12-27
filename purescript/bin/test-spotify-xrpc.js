@@ -12,6 +12,7 @@ const Control=await import('../output/Rocksky.Xrpc.App.Rocksky.Spotify.Control/i
 const Current=await import('../output/Rocksky.Xrpc.App.Rocksky.Spotify.GetCurrentlyPlaying/index.js');
 const {loadLexicons}=await import('../output/Rocksky.Lexicon/index.js');
 const run=aff=>fromAff(aff)();
+const {createDb,migrateToLatest}=await import("../output/Rocksky.Db/index.js");const sqliteDb=createDb(":memory:")();await run(migrateToLatest(sqliteDb));
 const encrypt=s=>Crypto.encrypt(s)(process.env.SPOTIFY_ENCRYPTION_KEY)();
 function db(responses){return {select(){const q={};for(const name of ['from','where','leftJoin'])q[name]=()=>q;q.execute=async()=>{assert.ok(responses.length,'unexpected query');return responses.shift()};return q}};}
 const requests=[],originalFetch=globalThis.fetch;
@@ -39,7 +40,7 @@ try{
   return {rows:[columns.map(column=>data[[...column.matchAll(/"([^"]+)"/g)].at(-1)[1]]??null)]};
  }};
  const cached={item:{name:'Song',artists:[{name:'Artist'}],album:{name:'Album'}},progress_ms:12};
- const ctx={pools:{pool:{async connect(){return client}}},db:db([[{account:{email:'actor@example.test'}}]]),redis:{async get(key){assert.equal(key,'actor@example.test:current');return JSON.stringify(cached)}}};
+ const ctx={sqliteDb,pools:{pool:{async connect(){return client}}},db:db([[{account:{email:'actor@example.test'}}]]),redis:{async get(key){assert.equal(key,'actor@example.test:current');return JSON.stringify(cached)}}};
  const result=await run(Current.retrieve(ctx)(new Just('actor.test'))(new Just('did:plc:viewer')));
  assert.equal(result.songUri,'song-uri');assert.equal(result.artistUri,'artist-uri');assert.equal(result.albumUri,null);assert.equal(result.liked,true);assert.equal(result.sha256,undefined);assert.equal(releases,2);
  assert.ok(queries[0].params.includes('actor.test'));assert.ok(queries.at(-1).params.includes('did:plc:actor'),'likes belong to selected actor');

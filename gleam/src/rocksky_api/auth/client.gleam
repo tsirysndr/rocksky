@@ -23,6 +23,14 @@ pub fn scope_string() -> String {
   string.join(scopes, " ")
 }
 
+pub fn spaces_scope_string() -> String {
+  scope_string()
+  <> " "
+  <> "space:app.rocksky.listeningHistory?authority=self&skey=self&manage=create&collection=app.rocksky.listeningHistory&action=read_self&action=create&action=update&action=delete"
+  <> " "
+  <> "space:app.rocksky.privatePlaylist?authority=self&skey=self&manage=create&collection=app.rocksky.privatePlaylist&action=read_self&action=create&action=update&action=delete"
+}
+
 pub fn create(
   env: Env,
   sqlite: Store,
@@ -35,7 +43,7 @@ pub fn create(
     False -> public_url
   }
   let https = string.starts_with(url, "https")
-  let scope = scope_string()
+  let scope = spaces_scope_string()
   let client_id = case local {
     False -> url <> "/oauth-client-metadata.json"
     True ->

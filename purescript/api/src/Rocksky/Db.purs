@@ -58,6 +58,8 @@ createPostgresDb url = do
   Kysely.raw db "create schema if not exists atproto_auth" []
   Kysely.raw db "create table if not exists atproto_auth.auth_session (\"key\" text primary key, \"session\" text not null, \"expiresAt\" text)" []
   Kysely.raw db "create table if not exists atproto_auth.auth_state (\"key\" text primary key, \"state\" text not null)" []
+  Kysely.raw db "CREATE TABLE IF NOT EXISTS atproto_auth.private_history (did text NOT NULL, started bigint NOT NULL, ended bigint, PRIMARY KEY (did, started))" []
+  Kysely.raw db "CREATE UNIQUE INDEX IF NOT EXISTS one_open_private_interval ON atproto_auth.private_history (did) WHERE ended IS NULL" []
   pure db
 
 -- Migration names must stay "001"/"002": existing databases recorded them.
@@ -76,6 +78,10 @@ migrations =
     -- for parity with rows created by the TypeScript migration.
     , up: [ "alter table \"auth_session\" add column \"expiresAt\" text default 'NULL'" ]
     , down: [ "alter table \"auth_session\" drop column \"expiresAt\"" ]
+    }
+  , { name: "003"
+    , up: [ "CREATE TABLE IF NOT EXISTS private_history (did text NOT NULL, started bigint NOT NULL, ended bigint, PRIMARY KEY (did, started))", "CREATE UNIQUE INDEX IF NOT EXISTS one_open_private_interval ON private_history (did) WHERE ended IS NULL" ]
+    , down: [ "DROP TABLE private_history" ]
     }
   ]
 

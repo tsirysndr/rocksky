@@ -7,6 +7,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/result
 import rocksky_api/atproto/agent as atproto
+import rocksky_api/atproto/personal_spaces
 import rocksky_api/context.{type Context}
 import rocksky_api/db/row
 import rocksky_api/error
@@ -328,6 +329,7 @@ pub fn changed(
   raw: RawTrack,
   factory: fn(String) -> task.Task(Option(atproto.Agent)),
 ) {
+  use <- personal_spaces.public_playback(ctx, did, Nil)
   let key = raw.name <> ":" <> raw.artist
   let unchanged = case map.get(state.last, did) {
     Some(Some(last)) ->

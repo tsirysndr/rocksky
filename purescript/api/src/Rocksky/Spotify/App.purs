@@ -19,6 +19,7 @@ import Foreign (Foreign)
 import Hono as Hono
 import Node.Crypto (hashHex)
 import Redis as Redis
+import Rocksky.PersonalSpaces as Spaces
 import Rocksky.Context (Context)
 import Rocksky.Lib.AuthVerifier (bearerFrom)
 import Rocksky.Lib.Foreign (mergeForeign, parseJson, toForeign, undefined, unsafeFromForeign)
@@ -49,33 +50,35 @@ currentlyPlaying ctx c = do
       case head users of
         Nothing -> Rest.text c 401 "Unauthorized"
         Just user -> do
-          accounts :: Array { spotifyAccount :: SelectSpotifyAccount } <- run ctx.db
-            (selectFieldsFrom { spotifyAccount: tableSQL T.spotifyAccounts, user: tableSQL T.users } T.spotifyAccounts
-              # innerJoin T.users (SQL.eq (toSQL T.spotifyAccountsC.userId) (toSQL T.usersC.id)) # where_ condition # limit 1)
-          case head accounts of
-            Nothing -> Rest.text c 401 "Unauthorized"
-            Just account -> do
-              cached <- Redis.get ctx.redis (account.spotifyAccount.email <> ":current")
-              case cached of
-                Nothing -> Rest.json c 200 (toForeign {})
-                Just "" -> Rest.json c 200 (toForeign {})
-                Just text -> do
-                  track <- case parseJson text of
-                    Left message -> throwError (error message)
-                    Right track -> pure track
-                  let data_ = unsafeFromForeign track :: { item :: { name :: String, artists :: Array { name :: String }, album :: { name :: String } } }
-                      sha256 = hashHex "sha256" (toLower (data_.item.name <> " - " <> joinWith ", " (map _.name data_.item.artists) <> " - " <> data_.item.album.name))
-                  rows <- sequential $ { track: _, liked: _ }
-                    <$> parallel (run ctx.db (selectFrom T.tracks # where_ (SQL.eq (toSQL T.tracksC.sha256) (SQL.string sha256)) # limit 1) :: Aff (Array SelectTrack))
-                    <*> parallel (run ctx.db
-                      (selectFieldsFrom { lovedTrack: tableSQL T.lovedTracks, track: tableSQL T.tracks } T.lovedTracks
-                        # innerJoin T.tracks (SQL.eq (toSQL T.lovedTracksC.trackId) (toSQL T.tracksC.id))
-                        # where_ (SQL.and (SQL.eq (toSQL T.lovedTracksC.userId) (SQL.string user.id)) (SQL.eq (toSQL T.tracksC.sha256) (SQL.string sha256))) # limit 1) :: Aff (Array { lovedTrack :: Foreign }))
-                  Rest.json c 200 (mergeForeign track (toForeign
-                    { songUri: fromMaybe undefined (toForeign <<< _.uri <$> head rows.track)
-                    , artistUri: fromMaybe undefined (toForeign <<< _.artistUri <$> head rows.track)
-                    , albumUri: fromMaybe undefined (toForeign <<< _.albumUri <$> head rows.track)
-                    , liked: isJust (head rows.liked), sha256 }))
+          private <- Spaces.privateNow ctx user.did
+          if private then Rest.json c 200 (toForeign {}) else do
+            accounts :: Array { spotifyAccount :: SelectSpotifyAccount } <- run ctx.db
+              (selectFieldsFrom { spotifyAccount: tableSQL T.spotifyAccounts, user: tableSQL T.users } T.spotifyAccounts
+                # innerJoin T.users (SQL.eq (toSQL T.spotifyAccountsC.userId) (toSQL T.usersC.id)) # where_ condition # limit 1)
+            case head accounts of
+              Nothing -> Rest.text c 401 "Unauthorized"
+              Just account -> do
+                cached <- Redis.get ctx.redis (account.spotifyAccount.email <> ":current")
+                case cached of
+                  Nothing -> Rest.json c 200 (toForeign {})
+                  Just "" -> Rest.json c 200 (toForeign {})
+                  Just text -> do
+                    track <- case parseJson text of
+                      Left message -> throwError (error message)
+                      Right track -> pure track
+                    let data_ = unsafeFromForeign track :: { item :: { name :: String, artists :: Array { name :: String }, album :: { name :: String } } }
+                        sha256 = hashHex "sha256" (toLower (data_.item.name <> " - " <> joinWith ", " (map _.name data_.item.artists) <> " - " <> data_.item.album.name))
+                    rows <- sequential $ { track: _, liked: _ }
+                      <$> parallel (run ctx.db (selectFrom T.tracks # where_ (SQL.eq (toSQL T.tracksC.sha256) (SQL.string sha256)) # limit 1) :: Aff (Array SelectTrack))
+                      <*> parallel (run ctx.db
+                        (selectFieldsFrom { lovedTrack: tableSQL T.lovedTracks, track: tableSQL T.tracks } T.lovedTracks
+                          # innerJoin T.tracks (SQL.eq (toSQL T.lovedTracksC.trackId) (toSQL T.tracksC.id))
+                          # where_ (SQL.and (SQL.eq (toSQL T.lovedTracksC.userId) (SQL.string user.id)) (SQL.eq (toSQL T.tracksC.sha256) (SQL.string sha256))) # limit 1) :: Aff (Array { lovedTrack :: Foreign }))
+                    Rest.json c 200 (mergeForeign track (toForeign
+                      { songUri: fromMaybe undefined (toForeign <<< _.uri <$> head rows.track)
+                      , artistUri: fromMaybe undefined (toForeign <<< _.artistUri <$> head rows.track)
+                      , albumUri: fromMaybe undefined (toForeign <<< _.albumUri <$> head rows.track)
+                      , liked: isJust (head rows.liked), sha256 }))
 app :: Context -> Effect Hono.App
 app ctx = do
   a <- Hono.new

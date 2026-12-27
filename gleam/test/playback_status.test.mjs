@@ -1,3 +1,4 @@
+import { open } from '../build/dev/javascript/rocksky_api/rocksky_api/auth/store.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import axios from 'axios';
@@ -15,7 +16,7 @@ test('Playback status handles source handoff, deferred stops, expiry and rate li
   deleteRecord:async p=>{deletes.push(p);stored=undefined;return {};}
  }}}};
  const factory=async()=>new Ok(new Some(agent));
- const ctx={redis:{del:async(...keys)=>{redisDeletes.push(...keys.flat());return 1;}},matching:axios.create({adapter:async config=>({status:200,headers:{},data:{status:'unmatched',policyVersion:'1',track:null,candidates:[]},config})})};
+ const ctx={sqlite:open(":memory:")[0],redis:{del:async(...keys)=>{redisDeletes.push(...keys.flat());return 1;}},matching:axios.create({adapter:async config=>({status:200,headers:{},data:{status:'unmatched',policyVersion:'1',track:null,candidates:[]},config})})};
  const state=status.new$();
  const parse=raw=>{const result=run(raw,status.raw_decoder());assert.ok(result instanceof Ok);return result[0];};
  const raw=parse({name:'Song',artist:'Artist',album:'Album',source:'rockbox',duration_ms:20000,track_number:0});
@@ -45,7 +46,7 @@ test('timestamped scrobbles update the PDS status with original expiry and canno
   putRecord:async p=>{writes.push(p);return {data:{uri:'at://status',cid:'cid'}};}
  }}}};
  const factory=async()=>new Ok(new Some(agent));
- const ctx={redis:{del:async()=>1},matching:axios.create({adapter:async config=>({status:200,headers:{},data:{status:'unmatched',policyVersion:'1',track:null,candidates:[]},config})})};
+ const ctx={sqlite:open(":memory:")[0],redis:{del:async()=>1},matching:axios.create({adapter:async config=>({status:200,headers:{},data:{status:'unmatched',policyVersion:'1',track:null,candidates:[]},config})})};
  const parse=value=>{const r=run(value,status.raw_decoder());assert.ok(r instanceof Ok);return r[0];};
  const state=status.new$();
  const raw={name:'Song',artist:'Artist',album:'Album',source:'scrobble',duration_ms:200000,started_at:Date.now()-100000};

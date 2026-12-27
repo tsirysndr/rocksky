@@ -23,6 +23,7 @@ import Effect.Unsafe (unsafePerformEffect)
 import Foreign (Foreign)
 import Nats (Subscription)
 import Redis as Redis
+import Rocksky.PersonalSpaces as Spaces
 import Rocksky.Context (Context)
 import Rocksky.Lib.Agent (createAgent)
 import Rocksky.Lib.Foreign (asNumber, asString, omitNulls, path, readNumberAt, readStringAt, toForeign, undefined)
@@ -143,7 +144,8 @@ changed s ctx payload = do
   let did = fromMaybe "(unknown)" (readStringAt "did" payload)
   result <- attempt do
     limited <- liftEffect (isRateLimited s did)
-    unless limited do
+    private <- Spaces.privateNow ctx did
+    unless (limited || private) do
       let raw = fromMaybe undefined (path "track" payload)
       let key = fromMaybe "" (readStringAt "name" raw) <> ":" <> Info.artist raw
       let source = Info.source raw

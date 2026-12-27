@@ -32,6 +32,7 @@
         "@opentelemetry/semantic-conventions": "^1.32.0",
         "@pyroscope/nodejs": "^0.4.5",
         "@rocksky/analysis": "file:../crates/analysis-node",
+        "@rocksky/personal-spaces": "file:../packages/personal-spaces",
         "@rsql/ast": "^1.6.0",
         "@rsql/parser": "^1.6.0",
         "axios": "^1.7.9",
@@ -578,6 +579,8 @@
     "@redis/time-series": ["@redis/time-series@1.1.0", "", { "peerDependencies": { "@redis/client": "^1.0.0" } }, "sha512-c1Q99M5ljsIuc4YdaCwfUEXsofakb9c8+Zse2qxTadu8TalLXuAESzLvFAvNVbkmSlvlzIQOLpBCmWI9wTOt+g=="],
 
     "@rocksky/analysis": ["@rocksky/analysis@file:../crates/analysis-node", { "devDependencies": { "cargo-cp-artifact": "^0.1.9" } }],
+
+    "@rocksky/personal-spaces": ["@rocksky/personal-spaces@file:../packages/personal-spaces", { "dependencies": { "@atproto/common": "^0.4.6", "hono": "^4.4.7", "kysely": "^0.27.5", "zod": "^3.24.1" } }],
 
     "@rsql/ast": ["@rsql/ast@1.6.0", "", {}, "sha512-ClciA8jxCCekVx53DEg5sNQLYFHZgq9KR4rbPLLzxStnvWh+Mym9W8wFoRLwMpGemXT+c+Sl0TwumLJ5ysw0Dg=="],
 

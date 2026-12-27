@@ -1,3 +1,4 @@
+import { open } from '../build/dev/javascript/rocksky_api/rocksky_api/auth/store.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import pg from 'pg';
@@ -14,7 +15,7 @@ test('Internal workers authenticate, validate persisted work, confirm recovery, 
   await pool.query("INSERT INTO mirror_sources (user_id,provider,enabled,push_enabled) VALUES ('u','tealfm',true,false)");
   let calls=0,expired=false;
   const mock={did,com:{atproto:{repo:{getRecord:async p=>({data:{uri:`at://${did}/${p.collection}/${p.rkey}`,cid:'cid',value:{}}})}}}};
-  const ctx={db:{pool},env:{submissions_secret:secret,disabled_tealfm:''}};
+  const ctx={sqlite:open(":memory:")[0],db:{pool},env:{submissions_secret:secret,disabled_tealfm:''}};
   const app=app_with_agent_factory(ctx,async()=>{calls++;return expired?new GError(new PdsSessionExpired()):new Ok(mock);});
   const body={did,submissionId:'a'.repeat(64),recordKey:'3mv234567abcd',track:{title:'Song',artist:'Artist',album:'Album',albumArtist:'Artist',duration:100,timestamp:1700000000}};
   const call=(path,payload=body,token=secret)=>app.request(path,{method:'POST',headers:{'content-type':'application/json','x-rocksky-submissions-secret':token},body:JSON.stringify(payload)});

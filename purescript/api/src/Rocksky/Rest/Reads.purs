@@ -29,6 +29,7 @@ import Foreign (Foreign)
 import Foreign.Object as Object
 import Hono as Hono
 import Redis as Redis
+import Rocksky.PersonalSpaces as Spaces
 import Rocksky.Context (Context)
 import Rocksky.Lib.AuthVerifier (bearerFrom)
 import Rocksky.Lib.Credits (creditsArtist)
@@ -155,12 +156,14 @@ register ctx app = do
         case A.head users of
           Nothing -> Rest.text c 401 "Unauthorized"
           Just user -> do
-            values <- sequential $ { track: _, status: _ } <$> parallel (Redis.get ctx.redis ("nowplaying:" <> user.did)) <*> parallel (Redis.get ctx.redis ("nowplaying:" <> user.did <> ":status"))
-            case nonempty values.track of
-              Nothing -> submittedNowPlaying ctx submittedLookup user.did >>= Rest.json c 200
-              Just encoded -> case F.parseJson encoded of
-                Left err -> throwError (error err)
-                Right track -> Rest.json c 200 (F.mergeForeign track (F.toForeign { is_playing: fromMaybe (values.status == Just "1") (F.readBooleanAt "is_playing" track) }))
+            private <- Spaces.privateNow ctx user.did
+            if private then Rest.json c 200 (F.toForeign {}) else do
+              values <- sequential $ { track: _, status: _ } <$> parallel (Redis.get ctx.redis ("nowplaying:" <> user.did)) <*> parallel (Redis.get ctx.redis ("nowplaying:" <> user.did <> ":status"))
+              case nonempty values.track of
+                Nothing -> submittedNowPlaying ctx submittedLookup user.did >>= Rest.json c 200
+                Just encoded -> case F.parseJson encoded of
+                  Left err -> throwError (error err)
+                  Right track -> Rest.json c 200 (F.mergeForeign track (F.toForeign { is_playing: fromMaybe (values.status == Just "1") (F.readBooleanAt "is_playing" track) }))
   for_ [{ path: "/now-playings", method: "library.getDistinctScrobbles", size: 10.0 }, { path: "/tracks", method: "library.getTracks", size: 100.0 }, { path: "/albums", method: "library.getAlbums", size: 100.0 }, { path: "/artists", method: "library.getArtists", size: 100.0 }] \config ->
     Common.route ctx app "GET" config.path \c -> do
       response <- Axios.post ctx.analytics config.method (F.toForeign { pagination: { skip: queryNumber c "offset" 0.0, take: queryNumber c "size" config.size } })

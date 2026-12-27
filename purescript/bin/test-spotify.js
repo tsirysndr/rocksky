@@ -1,3 +1,7 @@
+import { createDb, migrateToLatest } from "../output/Rocksky.Db/index.js";
+import { fromAff as runMigration } from "../output/Control.Promise/index.js";
+const sqliteDb = createDb(":memory:")();
+await runMigration(migrateToLatest(sqliteDb))();
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import jwt from "jsonwebtoken";
@@ -18,7 +22,7 @@ const token = { refreshToken: encrypt("refresh") };
 const authorization = "Bearer " + jwt.sign({ did: user.did }, process.env.JWT_SECRET);
 function context(responses) {
   const writes = [], publications = [];
-  const ctx = {
+  const ctx = { sqliteDb,
     kv: Ref["new"](Map.empty)(), metrics: { requestCounter: { add() {} } },
     redis: { async eval() { return 1; }, async get() { return null; } },
     nc: { publish(subject, bytes) { publications.push([subject, Buffer.from(bytes).toString()]); } },

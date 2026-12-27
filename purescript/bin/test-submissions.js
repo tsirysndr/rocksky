@@ -10,8 +10,11 @@ const { loadLexicons } = await import("../output/Rocksky.Lexicon/index.js");
 const { Lexicons } = await import("@atproto/lexicon");
 const run = value => fromAff(value)();
 const lexicons = new Lexicons(await run(loadLexicons));
+const { createDb, migrateToLatest } = await import("../output/Rocksky.Db/index.js");
+const sqliteDb = createDb(":memory:")();
+await run(migrateToLatest(sqliteDb));
 let dbCalls = 0;
-const ctx = new Proxy({ lexicons, db: {
+const ctx = new Proxy({ sqliteDb, lexicons, db: {
   select() {
     dbCalls++;
     const b = { from: () => b, innerJoin: () => b, where: () => b, limit: () => b, execute: async () => [{ pushEnabled: false }] };
@@ -80,11 +83,6 @@ console.log("Verified missing versus explicit-null track metadata survives submi
 const { fromError, toError, ScrobbleBlocked } = await import("../output/Rocksky.Lib.ScrobbleGuard/index.js");
 const blocked = fromError(toError(new ScrobbleBlocked({ did: base.did, retryAfter: 127 })));
 assert.equal(blocked.value0.value0.retryAfter, 127, "Numeric retryAfter must survive error conversion");
-const { Kysely, DummyDriver, SqliteQueryCompiler, SqliteAdapter, SqliteIntrospector } = await import("kysely");
-const sqliteDb = new Kysely({ dialect: {
-  createDriver: () => new DummyDriver(), createQueryCompiler: () => new SqliteQueryCompiler(),
-  createAdapter: () => new SqliteAdapter(), createIntrospector: db => new SqliteIntrospector(db),
-} });
 const statusEvents = [];
 async function processWith({ isBot = false, ttl = -1, pds = "missing", revoked = false, track = stored }) {
   const route = app({

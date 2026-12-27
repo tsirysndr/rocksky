@@ -55,6 +55,7 @@
     "test:feeds": "bun run build:feeds && node --test feeds/test/*.test.mjs"
   },
   "dependencies": {
+    "@rocksky/personal-spaces": "workspace:*",
     "@atproto/api": "^0.13.31",
     "@atproto/common": "^0.4.6",
     "@atproto/identity": "^0.4.5",
@@ -97,6 +98,7 @@
     "http-proxy-middleware": "^3.0.5",
     "ioredis": "^5.8.1",
     "jsonwebtoken": "^9.0.2",
+    "kysely": "^0.27.5",
     "libsodium-wrappers": "^0.8.4",
     "music-metadata": "^11.12.3",
     "nats": "^2.29.2",

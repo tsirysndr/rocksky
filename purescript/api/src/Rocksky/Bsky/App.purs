@@ -28,7 +28,7 @@ import Jsonwebtoken as Jwt
 import Kysely as Kysely
 import Nats as Nats
 import Redis as Redis
-import Rocksky.Auth.Client (scopes)
+import Rocksky.Auth.Client (scopes, spacesScopes)
 import Rocksky.Context (Context)
 import Rocksky.Lib.Agent (createAgent)
 import Rocksky.Lib.AuthVerifier (bearerFrom)
@@ -52,9 +52,9 @@ tokenFor did cli = do
   now <- Date.getTime <$> Date.now
   pure (Jwt.sign (toForeign { did, exp: floor (now / 1000.0) + if cli then 60.0 * 60.0 * 24.0 * 365.0 * 1000.0 else 60.0 * 60.0 * 24.0 * 7.0 }) env."JWT_SECRET")
 
-authorize :: Context -> String -> Maybe String -> Aff String
-authorize ctx handle prompt = OAuth.authorize ctx.oauthClient handle OAuth.defaultAuthorizeOptions
-  { scope = notNull (joinWith " " scopes), prompt = toNullable prompt }
+authorize :: Boolean -> Context -> String -> Maybe String -> Aff String
+authorize spaces ctx handle prompt = OAuth.authorize ctx.oauthClient handle OAuth.defaultAuthorizeOptions
+  { scope = notNull (joinWith " " (if spaces then spacesScopes else scopes)), prompt = toNullable prompt }
 
 loginPassword :: Context -> String -> String -> Aff String
 loginPassword ctx handle password = do
@@ -114,7 +114,7 @@ app ctx = do
     if not (isValidHandle handle) && not hasPrompt then Rest.text c 400 "Invalid handle"
     else do
       result <- attempt do
-        url <- authorize ctx (if hasPrompt then env."ROCKSKY_SIGNUP_PDS" else handle) prompt
+        url <- authorize (Hono.reqQuery c "spaces" == Just "1") ctx (if hasPrompt then env."ROCKSKY_SIGNUP_PDS" else handle) prompt
         when (fromMaybe "" (Hono.reqQuery c "cli") /= "") (liftEffect (Ref.modify_ (Map.insert ("cli:" <> handle) "1") ctx.kv))
         liftEffect (Hono.redirect c url 302)
       case result of
@@ -130,7 +130,7 @@ app ctx = do
         let password = fromMaybe "" (readStringAt "password" body)
         if password /= "" then loginPassword ctx handle password >>= Rest.text c 200
         else do
-          url <- authorize ctx handle Nothing
+          url <- authorize false ctx handle Nothing
           let cli = fromMaybe false (readBooleanAt "cli" body) || fromMaybe "" (readStringAt "cli" body) /= ""
           when cli (liftEffect (Ref.modify_ (Map.insert ("cli:" <> handle) "1") ctx.kv))
           Rest.text c 200 url

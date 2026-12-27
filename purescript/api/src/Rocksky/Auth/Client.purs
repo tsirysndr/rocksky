@@ -1,5 +1,5 @@
 -- | The OAuth client (`src/auth/client.ts`).
-module Rocksky.Auth.Client (scopes, createClient) where
+module Rocksky.Auth.Client (scopes, spacesScopes, createClient) where
 
 import Prelude
 
@@ -21,6 +21,9 @@ import Rocksky.Auth.OauthClient as Custom
 import Rocksky.Auth.Storage (sessionStore, stateStore)
 import Rocksky.Db (Database)
 import Rocksky.Lib.Env (env)
+
+spacesScopes :: Array String
+spacesScopes = scopes <> [ "space:app.rocksky.listeningHistory?authority=self&skey=self&manage=create&collection=app.rocksky.listeningHistory&action=read_self&action=create&action=update&action=delete", "space:app.rocksky.privatePlaylist?authority=self&skey=self&manage=create&collection=app.rocksky.privatePlaylist&action=read_self&action=create&action=update&action=delete" ]
 
 scopes :: Array String
 scopes =
@@ -57,7 +60,7 @@ createClient db pdsProxyFetch = do
     enc s = case encodeURIComponent s of
       Just e -> e
       Nothing -> s
-    scope = joinWith " " scopes
+    scope = joinWith " " spacesScopes
   redis <- liftEffect (IORedis.create env."REDIS_URL")
   redlock <- liftEffect (Redlock.create [ redis ])
   keyset <-

@@ -29,7 +29,7 @@
     "test:shouts-likes": "spago build -p rocksky-api && node bin/test-shouts-likes.js && node bin/test-notification-fanout.js",
     "test:matching": "spago build -p rocksky-api && node bin/test-matching.js",
     "test:nowplaying": "spago build -p rocksky-api && node bin/test-nowplaying.js",
-    "test:submissions": "spago build -p rocksky-api && node bin/test-submissions.js",
+    "test:submissions": "spago build -p rocksky-api && node bin/test-submissions.js && node bin/test-personal-spaces.js",
     "test:status": "spago build -p rocksky-api && node bin/test-status.js",
     "test:discogs": "spago build -p rocksky-api && node bin/test-discogs.js",
     "test:rest-storage": "spago build -p rocksky-api && node bin/test-rest-storage.js",
@@ -108,6 +108,7 @@
     "bundle:feeds": "bun run build:feeds && esbuild feeds/index.js --bundle --format=esm --platform=node --packages=external --outfile=feeds/dist/index.js"
   },
   "dependencies": {
+    "@rocksky/personal-spaces": "file:../packages/personal-spaces",
     "@atproto/api": "^0.13.31",
     "@atproto/common": "^0.4.6",
     "@atproto/identity": "^0.4.5",

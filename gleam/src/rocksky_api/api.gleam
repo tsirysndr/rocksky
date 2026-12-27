@@ -28,6 +28,7 @@ import gleam/json
 import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
+import rocksky_api/atproto/personal_spaces
 import rocksky_api/context.{type Context}
 import rocksky_api/db/row
 import rocksky_api/drizzle/orm.{
@@ -119,6 +120,7 @@ pub fn app(ctx: Context) -> App {
   })
   |> hono.cors()
   |> hono.route("/session", session.app(ctx))
+  |> hono.route("/personal-spaces", personal_spaces.app(ctx))
   |> hono.route("/", bsky.app(ctx))
   |> hono.route("/apikeys", apikeys.app(ctx))
   |> hono.route("/access-tokens", access_tokens.app(ctx))
@@ -293,6 +295,7 @@ fn root_routes(app: App, ctx: Context) -> App {
         |> task.require_task("Unauthorized")
         |> unauthorized,
       )
+      use <- personal_spaces.public_playback(ctx, user.did, json.object([]))
       use #(now_playing, status) <- task.then(task.all2(
         task.attempt_result(redis.get(ctx.redis, "nowplaying:" <> user.did)),
         task.attempt_result(redis.get(

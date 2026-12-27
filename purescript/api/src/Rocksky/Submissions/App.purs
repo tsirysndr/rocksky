@@ -14,6 +14,7 @@ import Effect.Class (liftEffect)
 import Foreign (Foreign)
 import Hono as Hono
 import Nats as Nats
+import Rocksky.PersonalSpaces as Spaces
 import Rocksky.Context (Context)
 import Rocksky.Lib.Agent (createAgent, pdsSessionExpired)
 import Rocksky.Lib.DurableSubmission (submissionRecordKey, validSubmissionSecret)
@@ -22,7 +23,7 @@ import Rocksky.Lib.Foreign (path, readBooleanAt, readStringAt, stringify, toFore
 import Rocksky.Lib.ScrobbleStatus (scrobbleStatus)
 import Rocksky.Lib.Matching (matches)
 import Rocksky.Lib.Rest as Rest
-import Rocksky.Lib.ScrobbleGuard (ScrobbleGuardError(..), fromError)
+import Rocksky.Lib.ScrobbleGuard (ScrobbleGuardError(..), fromError, assertNotBotFlagged, assertNotScrobbleBlocked)
 import Rocksky.Nowplaying.Service (scrobbleTrack)
 import Rocksky.Tealfm.Publication (publishTealRecord)
 import Rocksky.Tealfm.PushEnabled (isTealPushEnabled)
@@ -53,7 +54,8 @@ app ctx = do
             Left _ -> failure c 400 "Invalid stored record key"
             Right rkey -> do
               result <- attempt do
-                enabled <- isTealPushEnabled ctx input.did
+                private <- Spaces.privateAt ctx input.did rkey
+                enabled <- if private then pure false else isTealPushEnabled ctx input.did
                 if not enabled then success c input.submissionId
                 else do
                   maybeAgent <- createAgent ctx input.did
@@ -82,11 +84,17 @@ app ctx = do
                   Nothing -> Rest.json c 401 (toForeign pdsSessionExpired)
                   Just agent -> do
                     result <- attempt do
-                      scrobbleTrack ctx track agent input.did false Nothing (Just { id: input.submissionId, rkey, skipTeal: readBooleanAt "skipTeal" body == Just true })
-                      current <- liftEffect (Date.getTime <$> Date.now)
-                      case scrobbleStatus input.did track current of
-                        Nothing -> pure unit
-                        Just event -> liftEffect (Nats.publishString ctx.nc "rocksky.song.changed" (stringify event))
+                      private <- Spaces.privateAt ctx input.did rkey
+                      if private then do
+                        assertNotBotFlagged ctx input.did
+                        assertNotScrobbleBlocked ctx input.did
+                        Spaces.saveListen agent input.did track rkey
+                      else do
+                        scrobbleTrack ctx track agent input.did false Nothing (Just { id: input.submissionId, rkey, skipTeal: readBooleanAt "skipTeal" body == Just true })
+                        current <- liftEffect (Date.getTime <$> Date.now)
+                        case scrobbleStatus input.did track current of
+                          Nothing -> pure unit
+                          Just event -> liftEffect (Nats.publishString ctx.nc "rocksky.song.changed" (stringify event))
                     case result of
                       Right _ -> success c input.submissionId
                       Left e -> case fromError e of

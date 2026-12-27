@@ -59,6 +59,8 @@ pub fn open_postgres(url: String) -> Task(Store) {
 const postgres_schema =
   "
 CREATE SCHEMA IF NOT EXISTS atproto_auth;
+CREATE TABLE IF NOT EXISTS atproto_auth.private_history (did text NOT NULL, started bigint NOT NULL, ended bigint, PRIMARY KEY (did, started));
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_private_interval ON atproto_auth.private_history (did) WHERE ended IS NULL;
 CREATE TABLE IF NOT EXISTS atproto_auth.auth_session (key text PRIMARY KEY, session text NOT NULL, \"expiresAt\" text);
 CREATE TABLE IF NOT EXISTS atproto_auth.auth_state (key text PRIMARY KEY, state text NOT NULL);
 "
@@ -81,7 +83,14 @@ fn migrate(db: Database) -> Result(Nil, Error) {
       decode.run(row, decode.at(["name"], decode.string))
     })
   use _ <- result.try(apply(db, applied, "001", migration_001))
-  apply(db, applied, "002", migration_002)
+  use _ <- result.try(apply(db, applied, "002", migration_002))
+  apply(
+    db,
+    applied,
+    "003",
+    "CREATE TABLE IF NOT EXISTS private_history (did text NOT NULL, started bigint NOT NULL, ended bigint, PRIMARY KEY (did, started));
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_private_interval ON private_history (did) WHERE ended IS NULL;",
+  )
 }
 
 const migration_001 =

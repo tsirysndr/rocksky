@@ -11,6 +11,10 @@ test('Bluesky login, callback and one-time tokens preserve web and CLI lifetimes
  const server=app(ctx);
  assert.equal((await server.request('/login?handle=invalid')).status,400);
  assert.equal((await server.request('/login?handle='+handle+'&cli=1')).status,302);assert.equal(calls[0].input,handle);assert.match(calls[0].options.scope,/repo:app.rocksky.song/);
+ assert.doesNotMatch(calls[0].options.scope,/space:/);
+ assert.equal((await server.request('/login?handle='+handle+'&spaces=1')).status,302);
+ assert.match(calls.at(-1).options.scope,/space:app.rocksky.listeningHistory/);
+ assert.match(calls.at(-1).options.scope,/space:app.rocksky.privatePlaylist/);
  const callback=await server.request('/oauth/callback?code=test');assert.equal(callback.status,302);assert.equal(callback.headers.get('location'),'https://front.test?did='+did+'&cli=1');
  let response=await server.request('/token',{headers:{'session-did':did}});assert.equal(response.status,200);const token=(await response.json()).token;const claims=jwt.verify(token,'test-secret');assert.equal(claims.exp-claims.iat,86400*365*1000);
  assert.equal((await server.request('/token',{headers:{'session-did':did}})).status,401);

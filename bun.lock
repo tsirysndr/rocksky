@@ -42,6 +42,7 @@
         "@opentelemetry/semantic-conventions": "^1.32.0",
         "@pyroscope/nodejs": "^0.4.5",
         "@rocksky/analysis": "workspace:*",
+        "@rocksky/personal-spaces": "workspace:*",
         "@rsql/ast": "^1.6.0",
         "@rsql/parser": "^1.6.0",
         "@types/prompts": "^2.4.9",
@@ -494,6 +495,7 @@
         "@opentelemetry/sdk-trace-base": "^2.0.0",
         "@pyroscope/nodejs": "^0.4.5",
         "@rocksky/analysis": "workspace:*",
+        "@rocksky/personal-spaces": "workspace:*",
         "@rsql/ast": "^1.6.0",
         "@rsql/parser": "^1.6.0",
         "axios": "^1.7.9",
@@ -510,6 +512,7 @@
         "http-proxy-middleware": "^3.0.5",
         "ioredis": "^5.8.1",
         "jsonwebtoken": "^9.0.2",
+        "kysely": "^0.27.5",
         "libsodium-wrappers": "^0.8.4",
         "music-metadata": "^11.12.3",
         "nats": "^2.29.2",
@@ -545,6 +548,16 @@
       "version": "0.1.0",
       "devDependencies": {
         "esbuild": "^0.25.12",
+      },
+    },
+    "packages/personal-spaces": {
+      "name": "@rocksky/personal-spaces",
+      "version": "0.0.1",
+      "dependencies": {
+        "@atproto/common": "^0.4.6",
+        "hono": "^4.4.7",
+        "kysely": "^0.27.5",
+        "zod": "^3.24.1",
       },
     },
     "packages/themes": {
@@ -1537,6 +1550,8 @@
     "@rocksky/dj-protocol": ["@rocksky/dj-protocol@workspace:packages/dj-protocol"],
 
     "@rocksky/doc": ["@rocksky/doc@workspace:apps/doc"],
+
+    "@rocksky/personal-spaces": ["@rocksky/personal-spaces@workspace:packages/personal-spaces"],
 
     "@rocksky/sdk": ["@rocksky/sdk@workspace:sdk/typescript"],
 

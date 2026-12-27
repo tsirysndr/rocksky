@@ -4,6 +4,7 @@ import gleam/list
 import gleam/option.{None, Some}
 import gleam/result
 import gleam/string
+import rocksky_api/atproto/personal_spaces
 import rocksky_api/context.{type Context}
 import rocksky_api/drizzle/orm.{
   all_columns, and, eq, eq_columns, field, from, inner_join, one, or, required,
@@ -79,6 +80,7 @@ pub fn retrieve(ctx: Context, actor: String, include_sha: Bool) {
     |> where(or([eq(u.did(users), actor), eq(u.handle(users), actor)]))
     |> required(ctx.db, "User not found"),
   )
+  use <- personal_spaces.public_playback(ctx, user.did, json.object([]))
   use account <- task.then(
     select(accounts, field("email", sa.email(accounts)))
     |> where(eq(sa.user_id(accounts), user.id))
