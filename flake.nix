@@ -309,7 +309,7 @@
         bunNodeModulesHash =
           {
             aarch64-darwin = "sha256-eG3SR0kgVIZvgaF4b58Lf1iA3fZt6wWzlZaG0mJh3VM=";
-            x86_64-linux = "sha256-Kkfa64FPLWCNy7vAMM2wkPv7zWksV5HLfK0zYECX0m8=";
+            x86_64-linux = "sha256-YiF9mTl90UIGZwhFFEiuKUTI37HysMz1GF++DOtjQVM=";
             aarch64-linux = "sha256-t4r8fE3scUf/Y1lzUojpiLIK5zYGgzZ/E6PCbn6uwJE=";
           }
           .${system} or lib.fakeHash;
