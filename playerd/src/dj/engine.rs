@@ -23,6 +23,22 @@ use super::protocol::{Command, DeckState, FxState, LoopState, State, TrackRef};
 use rockbox_playback::tap::PcmTap;
 
 pub const PITCH_RANGE: f32 = 16.0;
+
+/// The pitch, in percent, that puts a `mine` BPM track on `target` BPM or on
+/// its half or double, whichever needs the smaller stretch. Mirrors
+/// `syncPitch` in the shared DJ library (purescript/dj).
+pub fn sync_pitch(target: f32, mine: f32) -> f32 {
+    if target <= 0.0 || mine <= 0.0 {
+        return 0.0;
+    }
+    [0.5f32, 1.0, 2.0]
+        .iter()
+        .map(|m| (target * m / mine - 1.0) * 100.0)
+        .fold(
+            f32::INFINITY,
+            |best, p| if p.abs() < best.abs() { p } else { best },
+        )
+}
 const LOOP_SIZES: [f32; 9] = [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0];
 const JUMP_SIZES: [u8; 6] = [1, 2, 4, 8, 16, 32];
 const HOT_CUES: usize = 8;
@@ -1174,7 +1190,7 @@ impl Mixer {
             self.bump();
             return;
         };
-        let pitch = ((target / mine - 1.0) * 100.0).clamp(-PITCH_RANGE, PITCH_RANGE);
+        let pitch = sync_pitch(target, mine).clamp(-PITCH_RANGE, PITCH_RANGE);
         {
             let mut s = self.state.lock().unwrap();
             Self::deck_state(&mut s, i).pitch = pitch;
@@ -1221,5 +1237,19 @@ impl Mixer {
         if follows {
             self.sync(other, true);
         }
+    }
+}
+
+#[cfg(test)]
+mod sync_tests {
+    use super::sync_pitch;
+
+    #[test]
+    fn sync_lands_on_the_nearest_tempo_multiple() {
+        assert!(sync_pitch(128.0, 128.0).abs() < 1e-4);
+        assert!(sync_pitch(140.0, 70.0).abs() < 1e-4);
+        assert!(sync_pitch(64.0, 128.0).abs() < 1e-4);
+        assert!((sync_pitch(128.0, 60.0) - 6.6667).abs() < 1e-3);
+        assert!((sync_pitch(126.0, 128.0) + 1.5625).abs() < 1e-3);
     }
 }
