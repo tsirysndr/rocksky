@@ -69,6 +69,7 @@ pub fn api(path: String) -> Bool {
   || list.any(
     [
       "/oauth/callback",
+      "/personal-spaces/",
       "/users",
       "/albums",
       "/artists",

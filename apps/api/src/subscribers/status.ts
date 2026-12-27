@@ -1,4 +1,5 @@
 import { matchTrack, matchingRequest } from "lib/matching";
+import { privateHistory } from "personal-spaces/history";
 import { consola } from "consola";
 import type { Context } from "context";
 import { JSONCodec } from "nats";
@@ -247,6 +248,7 @@ export function onSongChanged(ctx: Context) {
         did = payload.did;
         const { track: rawTrack } = payload;
 
+        if (await privateHistory(ctx.sqliteDb, did)) continue;
         if (isRateLimited(did)) {
           consola.debug(
             `[status] song.changed skipped for ${did} — PDS rate limited until ${new Date(rateLimitedUntil.get(did)!).toISOString()}`,

@@ -1,3 +1,5 @@
+import { deliverListen, privateHistory } from "personal-spaces/history";
+import { saveListen } from "personal-spaces/spaces";
 import { Hono } from "hono";
 import { ctx } from "context";
 import { createAgent, pdsSessionExpired } from "lib/agent";
@@ -7,6 +9,8 @@ import {
 } from "lib/durableSubmission";
 import { env } from "lib/env";
 import {
+  assertNotBotFlagged,
+  assertNotScrobbleBlocked,
   ScrobbleBlockedError,
   ScrobbleBotFlaggedError,
 } from "lib/scrobbleGuard";
@@ -47,7 +51,7 @@ app.post("/tealfm/process", async (c) => {
   }
   try {
     // Recheck preferences on every attempt, including after long outages.
-    if (await isTealPushEnabled(body.did)) {
+    if (!(await privateHistory(ctx.sqliteDb, body.did, rkey)) && await isTealPushEnabled(body.did)) {
       const agent = await createAgent(ctx.oauthClient, body.did);
       if (!agent) return c.json(pdsSessionExpired, 401);
       await publishTealRecord(agent, body.track, rkey);
@@ -90,14 +94,24 @@ app.post("/process", async (c) => {
   const agent = await createAgent(ctx.oauthClient, body.did);
   if (!agent) return c.json(pdsSessionExpired, 401);
   try {
-    await scrobbleTrack(ctx, track.data, agent, body.did, false, undefined, {
-      id: body.submissionId,
-      rkey,
-      skipTeal: body.skipTeal === true,
+    await deliverListen(ctx.sqliteDb, body.did, rkey, {
+      personal: async () => {
+        if (agent.assertDid !== body.did) throw new Error("Session mismatch");
+        await assertNotBotFlagged(ctx, body.did);
+        await assertNotScrobbleBlocked(ctx, body.did);
+        await saveListen(agent, track.data, rkey);
+      },
+      publish: async () => {
+        await scrobbleTrack(ctx, track.data, agent, body.did, false, undefined, {
+          id: body.submissionId,
+          rkey,
+          skipTeal: body.skipTeal === true,
+        });
+        const status = scrobbleStatus(body.did, track.data);
+        if (status)
+          ctx.nc.publish("rocksky.song.changed", JSONCodec().encode(status));
+      },
     });
-    const status = scrobbleStatus(body.did, track.data);
-    if (status)
-      ctx.nc.publish("rocksky.song.changed", JSONCodec().encode(status));
     return c.json({ status: "published", submissionId: body.submissionId });
   } catch (error) {
     if (error instanceof ScrobbleBotFlaggedError)

@@ -24,6 +24,7 @@ import { Route as AnalyticsRouteImport } from './routes/analytics'
 import { Route as AccessTokensRouteImport } from './routes/access-tokens'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LibraryIndexRouteImport } from './routes/library/index'
+import { Route as SettingsScrobblingRouteImport } from './routes/settings.scrobbling'
 import { Route as SettingsAudioRouteImport } from './routes/settings.audio'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as LibraryUploadRouteImport } from './routes/library/upload'
@@ -120,6 +121,11 @@ const IndexRoute = IndexRouteImport.update({
 const LibraryIndexRoute = LibraryIndexRouteImport.update({
   id: '/library/',
   path: '/library/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsScrobblingRoute = SettingsScrobblingRouteImport.update({
+  id: '/settings/scrobbling',
+  path: '/settings/scrobbling',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsAudioRoute = SettingsAudioRouteImport.update({
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/library/upload': typeof LibraryUploadRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
+  '/settings/scrobbling': typeof SettingsScrobblingRoute
   '/library': typeof LibraryIndexRoute
   '/$did/album/$rkey': typeof DidAlbumRkeyRoute
   '/$did/artist/$rkey': typeof DidArtistRkeyRoute
@@ -292,6 +299,7 @@ export interface FileRoutesByTo {
   '/library/upload': typeof LibraryUploadRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
+  '/settings/scrobbling': typeof SettingsScrobblingRoute
   '/library': typeof LibraryIndexRoute
   '/$did/album/$rkey': typeof DidAlbumRkeyRoute
   '/$did/artist/$rkey': typeof DidArtistRkeyRoute
@@ -332,6 +340,7 @@ export interface FileRoutesById {
   '/library/upload': typeof LibraryUploadRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/audio': typeof SettingsAudioRoute
+  '/settings/scrobbling': typeof SettingsScrobblingRoute
   '/library/': typeof LibraryIndexRoute
   '/$did/album/$rkey': typeof DidAlbumRkeyRoute
   '/$did/artist/$rkey': typeof DidArtistRkeyRoute
@@ -373,6 +382,7 @@ export interface FileRouteTypes {
     | '/library/upload'
     | '/settings/appearance'
     | '/settings/audio'
+    | '/settings/scrobbling'
     | '/library'
     | '/$did/album/$rkey'
     | '/$did/artist/$rkey'
@@ -412,6 +422,7 @@ export interface FileRouteTypes {
     | '/library/upload'
     | '/settings/appearance'
     | '/settings/audio'
+    | '/settings/scrobbling'
     | '/library'
     | '/$did/album/$rkey'
     | '/$did/artist/$rkey'
@@ -451,6 +462,7 @@ export interface FileRouteTypes {
     | '/library/upload'
     | '/settings/appearance'
     | '/settings/audio'
+    | '/settings/scrobbling'
     | '/library/'
     | '/$did/album/$rkey'
     | '/$did/artist/$rkey'
@@ -491,6 +503,7 @@ export interface RootRouteChildren {
   LibraryUploadRoute: typeof LibraryUploadRoute
   SettingsAppearanceRoute: typeof SettingsAppearanceRoute
   SettingsAudioRoute: typeof SettingsAudioRoute
+  SettingsScrobblingRoute: typeof SettingsScrobblingRoute
   LibraryIndexRoute: typeof LibraryIndexRoute
   DidAlbumRkeyRoute: typeof DidAlbumRkeyRoute
   DidArtistRkeyRoute: typeof DidArtistRkeyRoute
@@ -617,6 +630,13 @@ declare module '@tanstack/react-router' {
       path: '/library'
       fullPath: '/library'
       preLoaderRoute: typeof LibraryIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/scrobbling': {
+      id: '/settings/scrobbling'
+      path: '/settings/scrobbling'
+      fullPath: '/settings/scrobbling'
+      preLoaderRoute: typeof SettingsScrobblingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/audio': {
@@ -795,6 +815,7 @@ const rootRouteChildren: RootRouteChildren = {
   LibraryUploadRoute: LibraryUploadRoute,
   SettingsAppearanceRoute: SettingsAppearanceRoute,
   SettingsAudioRoute: SettingsAudioRoute,
+  SettingsScrobblingRoute: SettingsScrobblingRoute,
   LibraryIndexRoute: LibraryIndexRoute,
   DidAlbumRkeyRoute: DidAlbumRkeyRoute,
   DidArtistRkeyRoute: DidArtistRkeyRoute,

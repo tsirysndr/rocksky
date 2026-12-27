@@ -40,6 +40,16 @@ Rocksky automatically tracks ("scrobbles") the music you listen to from Spotify,
 
 ## ✨ Features
 
+### Private scrobbling
+
+Open your **profile menu → Scrobbling** and select **Connect Spaces access** to authorize Rocksky on a Spaces-capable PDS. Return to Scrobbling and turn on **Private scrobbling**. You can review and delete private listens on this page. Turning it off resumes public scrobbling and leaves private records in place. Existing public records stay public.
+
+In **Profile → Playlists**, check **Private** when creating or editing a playlist. Only you can see it on your profile. Moving a public playlist copies your entries to your personal Space before removing the public records. Other people may retain copies. My Library playlists remain managed by Navidrome. Playing a song can still produce a public scrobble when private scrobbling is off.
+
+The TypeScript API routes listens by the time the durable submissions service accepted them. An offline play submitted later follows the setting at submission. Rocksky processes the music metadata and queues it for delivery. Spaces restrict access at the PDS and do not provide end-to-end encryption. External apps can share activity independently.
+
+For self-hosting, deploy the OAuth metadata proxy, TypeScript API (including its submissions callback) and web app together. Keep the submission server and API clocks synchronized. All API instances must share the same persistent auth database. Its startup migration adds `private_history`, which stores the privacy intervals needed for retries. Preserve this table when moving or restoring the auth store. Use a Spaces-capable PDS and reconnect after a grant expires. A failed private write stays on the private delivery path.
+
 ### 🎵 Scrobbling
 
 - **Last.fm compatible API** — works with almost any existing Last.fm scrobbler

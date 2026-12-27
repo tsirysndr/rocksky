@@ -1,5 +1,11 @@
-// The playlist is created on "Next", not at the end: adding a song needs the
-// playlist's AT-URI to reference.
+import { useQueryClient } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
+import { profileAtom } from "../../atoms/profile";
+import { API_URL } from "../../consts";
+import { getSongByUri } from "../../api/library";
+import { privateRequest, type Playlist } from "../../api/personalSpaces";
+import { Panel as SpacePanel } from "../PersonalSpace";
+import { PrivatePlaylistEditor } from "../../pages/profile/playlists/PrivatePlaylists";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Search as SearchIcon } from "@styled-icons/evaicons-solid";
 import { IconCheck, IconPlus } from "@tabler/icons-react";
@@ -89,15 +95,70 @@ function DetailsStep({
       description: editing?.description ?? "",
     },
   });
+  const profile = useAtomValue(profileAtom);
+  const client = useQueryClient();
+  const [isPrivate, setPrivate] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [draft, setDraft] = useState<Playlist | null>(null);
+  const privateSaved = () => {
+    void client.invalidateQueries({
+      queryKey: ["personal-space", profile?.did, "playlists"],
+    });
+    if (editing) {
+      void client.invalidateQueries({ queryKey: ["playlists"] });
+      void client.invalidateQueries({ queryKey: ["playlist"] });
+    }
+    onSaved();
+  };
   const create = useCreatePlaylistMutation();
   const update = useUpdatePlaylistMutation();
   const addSongs = useAddSongsToPlaylistMutation();
   const isPending =
-    create.isPending || update.isPending || addSongs.isPending;
+    saving || create.isPending || update.isPending || addSongs.isPending;
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const onSubmit = handleSubmit(async (values) => {
     setSubmitError(null);
+    if (isPrivate) {
+      if (!profile)
+        return setSubmitError("Sign in to save a private playlist.");
+      setSaving(true);
+      try {
+        if (editing) {
+          if (
+            !window.confirm(
+              "Move this playlist and your entries to a private Space and remove their public records? Copies saved by others may remain.",
+            )
+          )
+            return;
+          await privateRequest(profile.did, "playlists/move", "POST", {
+            ...values,
+            uri: editing.uri,
+          });
+          privateSaved();
+        } else {
+          const songs = await Promise.all(
+            seedSongUris.map(async (uri) => {
+              const song = await getSongByUri(uri);
+              if (!song) throw new Error("Could not load the selected song.");
+              return { uri, title: song.title, artist: song.artist };
+            }),
+          );
+          setDraft({
+            name: values.name,
+            description: values.description,
+            songs,
+          });
+        }
+      } catch (error) {
+        setSubmitError(
+          error instanceof Error ? error.message : "Could not save privately.",
+        );
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     try {
       if (editing) {
         await update.mutateAsync({
@@ -125,6 +186,17 @@ function DetailsStep({
     }
   });
 
+  if (draft && profile)
+    return (
+      <SpacePanel style={{ overflowY: "auto", padding: 22 }}>
+        <PrivatePlaylistEditor
+          did={profile.did}
+          initial={draft}
+          cancel={onCancel}
+          saved={privateSaved}
+        />
+      </SpacePanel>
+    );
   return (
     <>
       <Header>
@@ -181,11 +253,45 @@ function DetailsStep({
           )}
         </Field>
 
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            color: "var(--color-text)",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={isPrivate}
+            disabled={isPending}
+            onChange={(e) => {
+              setPrivate(e.target.checked);
+              setSubmitError(null);
+            }}
+          />
+          Private · Only you
+        </label>
+        {isPrivate && profile && (
+          <a
+            href={
+              API_URL +
+              "/login?spaces=1&handle=" +
+              encodeURIComponent(profile.handle)
+            }
+          >
+            Connect Spaces access
+          </a>
+        )}
         {submitError && <ErrorText>{submitError}</ErrorText>}
       </Form>
 
       <Footer>
-        <span>Published to your PDS as an app.rocksky.playlist record.</span>
+        <span>
+          {isPrivate
+            ? "Stored in your personal Space."
+            : "Published publicly on your PDS."}
+        </span>
         <FooterActions>
           <Button onClick={onCancel} disabled={isPending}>
             Cancel
@@ -196,7 +302,9 @@ function DetailsStep({
                 ? "Saving…"
                 : "Creating…"
               : editing
-                ? "Save"
+                ? isPrivate
+                  ? "Make private"
+                  : "Save"
                 : "Next"}
           </Button>
         </FooterActions>

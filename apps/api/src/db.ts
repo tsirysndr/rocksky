@@ -1,3 +1,4 @@
+import { historyTable } from "./personal-spaces/history";
 import SqliteDb from "better-sqlite3";
 import chalk from "chalk";
 import type { Context } from "context";
@@ -18,6 +19,7 @@ import { consola } from "consola";
 // Types
 
 export type DatabaseSchema = {
+  private_history: { did: string; started: number; ended: number | null };
   status: Status;
   auth_session: AuthSession;
   auth_state: AuthState;
@@ -99,6 +101,13 @@ migrations["002"] = {
   },
 };
 
+migrations["003"] = {
+  up: historyTable,
+  async down(db) {
+    await db.schema.dropTable("private_history").execute();
+  },
+};
+
 // APIs
 
 export const createDb = (location: string): Database => {
@@ -151,7 +160,9 @@ export const createPostgresAuthDb = async (url: string): Promise<Database> => {
   await sql`CREATE TABLE IF NOT EXISTS atproto_auth.auth_state (key text PRIMARY KEY, state text NOT NULL)`.execute(
     db,
   );
-  return db.withPlugin(new WithSchemaPlugin("atproto_auth"));
+  const auth = db.withPlugin(new WithSchemaPlugin("atproto_auth"));
+  await historyTable(auth);
+  return auth;
 };
 
 export const migrateToLatest = async (db: Database) => {

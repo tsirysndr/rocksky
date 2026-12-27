@@ -37,3 +37,24 @@ test('keeps encoded scrobble links in the app for guests and signed-in visitors'
 		}
 	}
 });
+
+test('forwards personal library writes to the API without caching them', async () => {
+	let forwarded: Request | undefined;
+	globalThis.fetch = mock(async (input: RequestInfo | URL) => {
+		forwarded = new Request(input);
+		return Response.json({ enabled: true });
+	}) as typeof fetch;
+	const result = await worker.fetch(
+		new Request('https://rocksky.app/personal-spaces/settings', {
+			method: 'PUT',
+			headers: { authorization: 'Bearer user', 'content-type': 'application/json' },
+			body: JSON.stringify({ enabled: true }),
+		}),
+		{} as Env,
+		{} as ExecutionContext,
+	);
+	expect(forwarded?.url).toBe('https://api.rocksky.app/personal-spaces/settings');
+	expect(forwarded?.method).toBe('PUT');
+	expect(forwarded?.headers.get('authorization')).toBe('Bearer user');
+	expect(result.headers.get('cache-control')).toContain('no-store');
+});

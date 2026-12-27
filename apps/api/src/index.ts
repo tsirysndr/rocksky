@@ -5,6 +5,7 @@ import { installOutboundAgent } from "./lib/outbound";
 import { serve } from "@hono/node-server";
 import { trace } from "@opentelemetry/api";
 import chalk from "chalk";
+import { privateHistory } from "personal-spaces/history";
 import { consola } from "consola";
 import { ctx } from "context";
 import { and, desc, eq, isNotNull, or } from "drizzle-orm";
@@ -28,6 +29,8 @@ import {
 } from "lovedtracks/lovedtracks.service";
 import { enqueueSubmission, SubmissionUnavailable } from "lib/durableSubmission";
 import { env } from "lib/env";
+import navidromePlaylists from "./schema/navidrome-playlists";
+import { personalSpaces } from "./personal-spaces/app";
 import submissionsApp from "./submissions/app";
 import { rateLimiter } from "ratelimiter";
 import subscribe from "subscribers";
@@ -109,6 +112,17 @@ app.route(
   }),
 );
 
+app.route("/personal-spaces", personalSpaces({
+  db: ctx.sqliteDb,
+  mirrored: async (uri) => {
+    const [mirror] = await ctx.db.select({ id: navidromePlaylists.id })
+      .from(navidromePlaylists).where(eq(navidromePlaylists.uri, uri)).limit(1);
+    return !!mirror;
+  },
+  verify: verifyToken,
+  agent: (did) => createAgent(ctx.oauthClient, did),
+}));
+
 app.route("/", bsky);
 
 app.route("/spotify", spotify);
@@ -175,10 +189,6 @@ app.post("/now-playing", async (c) => {
   }
 
   const body = await c.req.json();
-  consola.debug(
-    `[now-playing] received payload for ${chalk.cyan(did)}:`,
-    JSON.stringify(body),
-  );
 
   const parsed = trackSchema.safeParse(body);
 
@@ -191,9 +201,6 @@ app.post("/now-playing", async (c) => {
     return c.text("Invalid track data: " + parsed.error.message);
   }
   const track = parsed.data;
-  consola.debug(
-    `[now-playing] validation passed for ${chalk.cyan(did)} — title="${track.title}" artist="${track.artist}" duration=${track.duration} timestamp=${track.timestamp}`,
-  );
 
   const agent = await createAgent(ctx.oauthClient, did);
   if (!agent) {
@@ -275,6 +282,8 @@ app.get("/now-playing", async (c) => {
     c.status(401);
     return c.text("Unauthorized");
   }
+
+  if (await privateHistory(ctx.sqliteDb, user.did)) return c.json({});
 
   const [nowPlaying, status] = await Promise.all([
     ctx.redis.get(`nowplaying:${user.did}`),

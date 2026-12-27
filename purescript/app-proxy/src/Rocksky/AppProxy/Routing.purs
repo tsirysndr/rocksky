@@ -35,6 +35,7 @@ isApiRoute :: String -> Boolean
 isApiRoute path = elem path [ "/login", "/profile", "/token", "/now-playing", "/ws", "/oauth-client-metadata.json", "/jwks.json" ]
   || any (\prefix -> startsWith prefix path)
     [ "/oauth/callback"
+    , "/personal-spaces/"
     , "/users"
     , "/albums"
     , "/artists"

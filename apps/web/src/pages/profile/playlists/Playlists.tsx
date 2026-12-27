@@ -1,3 +1,4 @@
+import PrivatePlaylists from "./PrivatePlaylists";
 import styled from "@emotion/styled";
 import { uriToPath } from "../../../lib/uri";
 import { Link as DefaultLink, useParams } from "@tanstack/react-router";
@@ -268,6 +269,10 @@ function Playlists() {
         )}
       </Toolbar>
 
+      {isOwnProfile && loggedInProfile && (
+        <PrivatePlaylists key={loggedInProfile.did} did={loggedInProfile.did} term={term} />
+      )}
+
       {playlistsData.isPending && (
         <ResponsiveFlexGrid
           flexGridColumnGap="scale800"
@@ -282,14 +287,14 @@ function Playlists() {
       )}
 
       {isEmpty && isFiltered && (
-        <EmptyState>No playlists match “{term}”.</EmptyState>
+        <EmptyState>No public playlists match “{term}”.</EmptyState>
       )}
 
       {isEmpty && !isFiltered && (
         <EmptyState>
           {isOwnProfile ? (
             <>
-              <span>No playlists yet, create one</span>
+              <span>No public playlists yet</span>
               <CreateButton onClick={() => openCreate(true)}>
                 <IconPlus size={16} /> Create Playlist
               </CreateButton>

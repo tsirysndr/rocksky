@@ -11,6 +11,7 @@ import { env } from "../lib/env";
 import { pdsProxyFetch } from "../lib/pdsProxy";
 import { CustomOAuthClient } from "./oauth-client";
 import { SessionStore, StateStore } from "./storage";
+import { spaceScopes } from "../personal-spaces/spaces";
 
 export const SCOPES = [
   "atproto",
@@ -93,10 +94,10 @@ export const createClient = async (db: Database) => {
         ? `${url}/oauth-client-metadata.json`
         : `http://localhost?redirect_uri=${enc(
             `${url}/oauth/callback`,
-          )}&scope=${enc(SCOPES.join(" "))}`,
+          )}&scope=${enc([...SCOPES, ...spaceScopes].join(" "))}`,
       client_uri: url,
       redirect_uris: [`${url}/oauth/callback`],
-      scope: SCOPES.join(" "),
+      scope: [...SCOPES, ...spaceScopes].join(" "),
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       application_type: "web",

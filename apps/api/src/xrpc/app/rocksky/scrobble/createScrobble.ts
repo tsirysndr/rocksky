@@ -68,11 +68,6 @@ export default function (server: Server, ctx: Context) {
         }
 
         const track: Track = parsed.data;
-        span?.setAttributes({
-          "scrobble.track": track.title,
-          "scrobble.artist": track.artist,
-          "scrobble.album": track.album,
-        });
 
         // Bail out synchronously with a comprehensive 429 if this user is
         // currently flagged as a suspected bot, so the client gets a real error

@@ -19,7 +19,7 @@ metadata =
   , response_types: [ "code" ]
   , grant_types: [ "authorization_code", "refresh_token" ]
   , scope:
-      "atproto repo:app.rocksky.album repo:app.rocksky.artist repo:app.rocksky.graph.follow repo:app.rocksky.like repo:app.rocksky.playlist repo:app.rocksky.playlist.song repo:app.rocksky.scrobble repo:app.rocksky.shout repo:app.rocksky.song repo:app.rocksky.feed.generator repo:fm.teal.feed.play repo:fm.teal.actor.status repo:fm.teal.alpha.feed.play repo:fm.teal.alpha.actor.status repo:app.rocksky.actor.status repo:app.rocksky.rockbox.audio.settings repo:app.rocksky.equalizer repo:community.lexicon.calendar.rsvp"
+      "atproto repo:app.rocksky.album repo:app.rocksky.artist repo:app.rocksky.graph.follow repo:app.rocksky.like repo:app.rocksky.playlist repo:app.rocksky.playlist.song repo:app.rocksky.scrobble repo:app.rocksky.shout repo:app.rocksky.song repo:app.rocksky.feed.generator repo:fm.teal.feed.play repo:fm.teal.actor.status repo:fm.teal.alpha.feed.play repo:fm.teal.alpha.actor.status repo:app.rocksky.actor.status repo:app.rocksky.rockbox.audio.settings repo:app.rocksky.equalizer repo:community.lexicon.calendar.rsvp space:app.rocksky.listeningHistory?authority=self&skey=self&manage=create&collection=app.rocksky.listeningHistory&action=read_self&action=create&action=update&action=delete space:app.rocksky.privatePlaylist?authority=self&skey=self&manage=create&collection=app.rocksky.privatePlaylist&action=read_self&action=create&action=update&action=delete"
   , token_endpoint_auth_method: "private_key_jwt"
   , token_endpoint_auth_signing_alg: "ES256"
   , jwks_uri: "https://rocksky.app/jwks.json"

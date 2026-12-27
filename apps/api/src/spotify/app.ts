@@ -1,3 +1,4 @@
+import { privateHistory } from "personal-spaces/history";
 import { consola } from "consola";
 import { ctx } from "context";
 import { and, eq, or, sql } from "drizzle-orm";
@@ -301,6 +302,8 @@ app.get("/currently-playing", async (c) => {
     c.status(401);
     return c.text("Unauthorized");
   }
+
+  if (await privateHistory(ctx.sqliteDb, user.did)) return c.json({});
 
   const spotifyAccount = await ctx.db
     .select({

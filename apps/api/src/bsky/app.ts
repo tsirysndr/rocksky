@@ -1,5 +1,6 @@
 import { AtpAgent } from "@atproto/api";
 import { isValidHandle } from "@atproto/syntax";
+import { spaceScopes } from "../personal-spaces/spaces";
 import { SCOPES } from "auth/client";
 import { consola } from "consola";
 import { ctx } from "context";
@@ -31,7 +32,10 @@ app.get("/login", async (c) => {
     const url = await ctx.oauthClient.authorize(
       prompt ? env.ROCKSKY_SIGNUP_PDS : handle,
       {
-        scope: SCOPES.join(" "),
+        scope: (c.req.query("spaces") === "1"
+          ? [...SCOPES, ...spaceScopes]
+          : SCOPES
+        ).join(" "),
         // @ts-expect-error: allow custom prompt param
         prompt,
       },

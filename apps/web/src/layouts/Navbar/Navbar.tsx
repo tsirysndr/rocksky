@@ -323,6 +323,14 @@ function Navbar() {
                       ),
                     },
                     {
+                      id: "scrobbling",
+                      label: (
+                        <LabelMedium className="!text-[var(--color-text)]">
+                          Scrobbling
+                        </LabelMedium>
+                      ),
+                    },
+                    {
                       id: "mirrors",
                       label: (
                         <LabelMedium className="!text-[var(--color-text)]">
@@ -394,6 +402,9 @@ function Navbar() {
                         break;
                       case "storage":
                         navigate({ to: "/storage" });
+                        break;
+                      case "scrobbling":
+                        navigate({ to: "/settings/scrobbling" });
                         break;
                       case "mirrors":
                         navigate({ to: "/mirrors" });
