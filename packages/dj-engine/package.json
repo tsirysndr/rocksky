@@ -1,0 +1,20 @@
+{
+  "name": "@rocksky/dj-engine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Rocksky DJ console engine shared by web and desktop: Web Audio decks, EQ, effects, tempo analysis, waveforms, MIDI learn, and the remote engine protocol over WebRTC",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "biome check src"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.2.3",
+    "typescript": "~5.6.2",
+    "vitest": "^3.0.4"
+  }
+}

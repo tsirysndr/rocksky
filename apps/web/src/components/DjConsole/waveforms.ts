@@ -1,5 +1,5 @@
-import { beatLength, peaksForRange } from "../../lib/dj/analysis";
-import { type DeckId, type DeckState, dj } from "../../lib/dj/engine";
+import { beatLength, peaksForRange } from "@rocksky/dj-engine/analysis";
+import { type DeckId, type DeckState, dj } from "@rocksky/dj-engine/engine";
 
 // Canvas painters for the two waveform views. Both read the playhead straight
 // from the engine every frame; React never sees a position.

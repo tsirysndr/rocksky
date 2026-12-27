@@ -1,5 +1,5 @@
 import styled from "@emotion/styled";
-import type { DeckId } from "../../lib/dj/engine";
+import type { DeckId } from "@rocksky/dj-engine/engine";
 
 export const DECK_COLOR: Record<DeckId, string> = {
   a: "var(--color-primary)",

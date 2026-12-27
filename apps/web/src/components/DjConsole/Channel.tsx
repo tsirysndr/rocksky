@@ -1,8 +1,8 @@
 import styled from "@emotion/styled";
+import { type DeckId, dj } from "@rocksky/dj-engine/engine";
+import { eqGainDb } from "@rocksky/dj-engine/eq";
+import { midi } from "@rocksky/dj-engine/midi";
 import { useCallback, useEffect, useRef } from "react";
-import { type DeckId, dj } from "../../lib/dj/engine";
-import { eqGainDb } from "../../lib/dj/eq";
-import { midi } from "../../lib/dj/midi";
 import Knob from "../Knob/Knob";
 import { Bar, Scope, Vertical } from "./styles";
 import { useAnimationFrame, useDeckState, useMidiState } from "./useDj";

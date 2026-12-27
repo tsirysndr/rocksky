@@ -1,3 +1,11 @@
+import {
+  type DjState,
+  type DjTrack,
+  dj,
+  freeDeckOf,
+  leadDeckOf,
+  otherDeck,
+} from "@rocksky/dj-engine/engine";
 import { RemoteController } from "@rocksky/sdk/remote";
 import { type ExtractAtomValue, useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
@@ -6,14 +14,6 @@ import { nowPlayingAtom } from "../../atoms/nowpaying";
 import { playerAtom } from "../../atoms/player";
 import type { QueueTrack } from "../../atoms/queue";
 import { API_URL } from "../../consts";
-import {
-  type DjState,
-  type DjTrack,
-  dj,
-  freeDeckOf,
-  leadDeckOf,
-  otherDeck,
-} from "../../lib/dj/engine";
 import { applyDjEngineChoice } from "../../lib/dj/engineLink";
 import { installDjPersistence } from "../../lib/dj/persist";
 import { queueTrackToDjTrack } from "./djTracks";

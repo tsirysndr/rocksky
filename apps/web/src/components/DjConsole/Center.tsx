@@ -1,4 +1,6 @@
 import styled from "@emotion/styled";
+import { type DeckId, dj } from "@rocksky/dj-engine/engine";
+import { midi } from "@rocksky/dj-engine/midi";
 import {
   IconChevronLeft,
   IconChevronRight,
@@ -7,8 +9,6 @@ import {
   IconZoomOut,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type DeckId, dj } from "../../lib/dj/engine";
-import { midi } from "../../lib/dj/midi";
 import { Canvas, Cursor, DECK_COLOR, Horizontal } from "./styles";
 import { useAnimationFrame, useDjState, useMidiState } from "./useDj";
 import { drawScrolling } from "./waveforms";

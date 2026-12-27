@@ -1,6 +1,6 @@
+import type { DjTrack } from "@rocksky/dj-engine/engine";
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
-import type { DjTrack } from "../lib/dj/engine";
 
 /** Open survives a reload, so a running set keeps its console and its engine link. */
 export const djConsoleOpenAtom = atomWithStorage("dj:open", false, undefined, {

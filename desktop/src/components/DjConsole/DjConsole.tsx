@@ -1,10 +1,10 @@
+import { dj } from "@rocksky/dj-engine/engine";
+import { midi } from "@rocksky/dj-engine/midi";
 import { useLocation } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
 import { useEffect, useRef } from "react";
 import { djConsoleCompactAtom, djEngineAtom } from "../../atoms/djConsole";
-import { dj } from "../../lib/dj/engine";
 import { applyDjEngineChoice } from "../../lib/dj/engineLink";
-import { midi } from "../../lib/dj/midi";
 import { installDjPersistence } from "../../lib/dj/persist";
 import { Center } from "./Center";
 import { Channel } from "./Channel";

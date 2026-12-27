@@ -2,9 +2,9 @@
 // belongs to the engine, not to the console, so closing the console or
 // leaving the library keeps the mix running on the playerd.
 
+import { dj } from "@rocksky/dj-engine/engine";
+import { httpSignaller, relaySignaller } from "@rocksky/dj-engine/signal";
 import { type DjEngineChoice, djEngineKey } from "../../atoms/djConsole";
-import { dj } from "./engine";
-import { httpSignaller, relaySignaller } from "./signal";
 
 let applied = "";
 

@@ -1,6 +1,6 @@
+import { type DeckId, type DjTrack, dj } from "@rocksky/dj-engine/engine";
 import { remoteLibraries } from "../../api/remoteLibraries";
 import type { QueueTrack } from "../../atoms/queue";
-import { type DeckId, type DjTrack, dj } from "../../lib/dj/engine";
 
 export const DJ_TRACK_MIME = "application/x-rocksky-dj-track";
 

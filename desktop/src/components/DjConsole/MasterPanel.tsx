@@ -1,4 +1,12 @@
 import styled from "@emotion/styled";
+import { beatPhase } from "@rocksky/dj-engine/analysis";
+import { type DeckId, dj } from "@rocksky/dj-engine/engine";
+import { midi } from "@rocksky/dj-engine/midi";
+import {
+  discoverLoopback,
+  djHosts,
+  probeDjHosts,
+} from "@rocksky/dj-engine/signal";
 import { IconSettings, IconX } from "@tabler/icons-react";
 import { useAtom, useAtomValue } from "jotai";
 import {
@@ -10,11 +18,7 @@ import {
 } from "react";
 import { devicesAtom } from "../../atoms/devices";
 import { type DjEngineChoice, djEngineAtom } from "../../atoms/djConsole";
-import { beatPhase } from "../../lib/dj/analysis";
-import { type DeckId, dj } from "../../lib/dj/engine";
 import { reconnectDjEngine } from "../../lib/dj/engineLink";
-import { midi } from "../../lib/dj/midi";
-import { discoverLoopback, djHosts, probeDjHosts } from "../../lib/dj/signal";
 import Knob from "../Knob/Knob";
 import {
   Bar,

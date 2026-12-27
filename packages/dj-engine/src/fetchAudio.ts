@@ -61,7 +61,7 @@ async function readBody(
       stalled = true;
       attempt.abort();
     }, stallMs);
-    let step: ReadableStreamReadResult<Uint8Array>;
+    let step: Awaited<ReturnType<typeof reader.read>>;
     try {
       step = await reader.read();
     } catch (cause) {

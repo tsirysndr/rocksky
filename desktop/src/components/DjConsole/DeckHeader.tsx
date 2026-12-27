@@ -1,7 +1,7 @@
 import styled from "@emotion/styled";
+import { type DeckId, dj } from "@rocksky/dj-engine/engine";
 import { IconVinyl } from "@tabler/icons-react";
 import { useCallback, useRef, useState } from "react";
-import { type DeckId, dj } from "../../lib/dj/engine";
 import { loadOnDeck, readDroppedTrack } from "./djTracks";
 import { Canvas, formatTime } from "./styles";
 import { useAnimationFrame, useDeckState } from "./useDj";

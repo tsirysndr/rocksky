@@ -54,7 +54,7 @@ function impulse(ctx: AudioContext, seconds: number): AudioBuffer {
   return buffer;
 }
 
-function crushCurve(bits: number): Float32Array {
+function crushCurve(bits: number) {
   const steps = 2 ** bits;
   const curve = new Float32Array(65536);
   for (let i = 0; i < curve.length; i++) {

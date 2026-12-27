@@ -1,6 +1,6 @@
+import { type DeckId, type DjState, dj } from "@rocksky/dj-engine/engine";
+import { type MidiHandler, midi } from "@rocksky/dj-engine/midi";
 import { useEffect, useSyncExternalStore } from "react";
-import { type DeckId, type DjState, dj } from "../../lib/dj/engine";
-import { type MidiHandler, midi } from "../../lib/dj/midi";
 
 export function useDjState(): DjState {
   return useSyncExternalStore(dj.subscribe, dj.getSnapshot, dj.getSnapshot);

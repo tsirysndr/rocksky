@@ -1,5 +1,13 @@
 import styled from "@emotion/styled";
 import {
+  type DeckId,
+  dj,
+  HOT_CUE_COUNT,
+  PITCH_RANGE,
+} from "@rocksky/dj-engine/engine";
+import { FX_KINDS, type FxKind } from "@rocksky/dj-engine/fx";
+import { midi } from "@rocksky/dj-engine/midi";
+import {
   IconChevronLeft,
   IconChevronRight,
   IconMinus,
@@ -8,24 +16,16 @@ import {
   IconX,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  type DeckId,
-  HOT_CUE_COUNT,
-  PITCH_RANGE,
-  dj,
-} from "../../lib/dj/engine";
-import { FX_KINDS, type FxKind } from "../../lib/dj/fx";
-import { midi } from "../../lib/dj/midi";
-import { loadOnDeck, readDroppedTrack } from "./djTracks";
 import Knob from "../Knob/Knob";
+import { loadOnDeck, readDroppedTrack } from "./djTracks";
 import {
   Button,
+  formatBeats,
   Mini,
   Popover,
   PopoverTitle,
   Scope,
   Vertical,
-  formatBeats,
 } from "./styles";
 import { useAnimationFrame, useDeckState, useMidiState } from "./useDj";
 

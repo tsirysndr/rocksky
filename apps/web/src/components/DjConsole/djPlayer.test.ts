@@ -1,5 +1,5 @@
+import { type DjState, dj } from "@rocksky/dj-engine/engine";
 import { describe, expect, it } from "vitest";
-import { type DjState, dj } from "../../lib/dj/engine";
 import { freeDeck, leadDeck } from "./djPlayer";
 
 const track = (id: string) => ({

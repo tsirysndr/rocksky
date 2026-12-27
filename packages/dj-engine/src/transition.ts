@@ -1,9 +1,9 @@
 // How two tracks should be mixed, decided the way a DJ would: a long blend
 // with the bass handed over halfway when key and tempo agree, a shorter
 // synced fade when only the tempo does, and a quick cut when they clash.
-// The rules live in the PureScript library (see ../../../../apps/shared/dj/README.md).
+// The rules live in the PureScript library (see ../../../../shared/dj/README.md).
 
-import * as Dj from "../../../../apps/shared/dj/dist/index.js";
+import * as Dj from "../../../apps/shared/dj/dist/index.js";
 
 export type Mixable = Dj.Mixable;
 export type TransitionPlan = Dj.Plan;

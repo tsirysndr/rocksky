@@ -1,3 +1,4 @@
+import { type DeckId, type DjState, dj } from "@rocksky/dj-engine/engine";
 import { getDefaultStore } from "jotai";
 import {
   type DjMixerSettings,
@@ -10,7 +11,6 @@ import {
   flatMixerSettings,
 } from "../../atoms/djConsole";
 import { playerAtom } from "../../atoms/player";
-import { type DeckId, type DjState, dj } from "./engine";
 
 // The mixer's knobs survive a reload, per audio engine: EQ, filter, kills and
 // trim per channel and the master level live in a stored map keyed by the

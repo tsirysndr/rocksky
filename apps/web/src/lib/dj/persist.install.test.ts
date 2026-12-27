@@ -65,7 +65,7 @@ const fake = {
   },
 };
 
-vi.mock("./engine", () => ({ dj: fake }));
+vi.mock("@rocksky/dj-engine/engine", () => ({ dj: fake }));
 
 const { installDjPersistence } = await import("./persist");
 const { djEngineAtom, djMixerByEngineAtom, djProgrammeAtom } = await import(

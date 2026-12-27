@@ -1,4 +1,10 @@
 import styled from "@emotion/styled";
+import { dj, MANUAL_MIX_SECONDS } from "@rocksky/dj-engine/engine";
+import {
+  dispatchDjCommand,
+  dispatchDjSignal,
+  registerDjRelay,
+} from "@rocksky/dj-engine/signal";
 import type { SongViewBasic } from "@rocksky/sdk";
 import {
   RemoteController,
@@ -61,12 +67,6 @@ import {
   streamUrlFor,
 } from "../../lib/audio/rockbox-engine";
 import { SILENT_AUDIO_DATA_URI } from "../../lib/audio/silence";
-import { dj, MANUAL_MIX_SECONDS } from "../../lib/dj/engine";
-import {
-  dispatchDjCommand,
-  dispatchDjSignal,
-  registerDjRelay,
-} from "../../lib/dj/signal";
 import { rocksky } from "../../lib/rocksky";
 import {
   DJ_DEVICE_NAME,

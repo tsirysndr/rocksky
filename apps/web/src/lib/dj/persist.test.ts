@@ -1,5 +1,5 @@
+import type { DjState } from "@rocksky/dj-engine/engine";
 import { describe, expect, it } from "vitest";
-import type { DjState } from "./engine";
 import { settingsFor, settledEngineKey } from "./persist";
 
 const legacy = {
