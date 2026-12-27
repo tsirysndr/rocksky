@@ -1,0 +1,19 @@
+package:
+  name: rocksky-dj
+  description: Rocksky DJ decisions (Camelot keys, tempo sync, transitions, programme order), bundled for web and desktop
+  dependencies:
+    - arrays
+    - effect
+    - foldable-traversable
+    - functions
+    - integers
+    - maybe
+    - nullable
+    - numbers
+    - prelude
+    - strings
+  test:
+    main: Test.Dj.Main
+    dependencies:
+      - spec
+      - spec-node

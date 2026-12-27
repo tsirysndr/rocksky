@@ -1,59 +1,21 @@
-import { keyDistance, tempoDistance } from "../../../../shared/browser/autoDj";
-import { parseKey } from "../../../../shared/browser/musicKey";
-import { beatLength } from "./analysis";
-
 // How two tracks should be mixed, decided the way a DJ would: a long blend
 // with the bass handed over halfway when key and tempo agree, a shorter
-// synced fade when only the tempo does, and a quick cut when they clash
-// (stretching a track 15% to force a sync sounds worse than a clean cut).
+// synced fade when only the tempo does, and a quick cut when they clash.
+// The rules live in the PureScript library (see ../../../../shared/dj/README.md).
 
-export interface Mixable {
-  key: string | null;
-  bpm: number | null;
-}
+import * as Dj from "../../../../shared/dj/dist/index.js";
 
-export interface TransitionPlan {
-  seconds: number;
-  sync: boolean;
-  bassSwap: boolean;
-}
+export type Mixable = Dj.Mixable;
+export type TransitionPlan = Dj.Plan;
 
-export const PHRASE_BEATS = 16;
+export const PHRASE_BEATS = Dj.phraseBeats;
 
-export function planTransition(
-  from: Mixable,
-  to: Mixable,
-  maxSeconds: number,
-): TransitionPlan {
-  const tempo = tempoDistance(from.bpm, to.bpm);
-  const key = keyDistance(parseKey(from.key), parseKey(to.key));
-  const sync = !!from.bpm && !!to.bpm && tempo <= 0.08;
-  const blend = sync && key <= 1;
-  const seconds = Math.max(2, Math.min(maxSeconds, blend ? 24 : sync ? 12 : 6));
-  return { seconds, sync, bassSwap: blend };
-}
+/** The most Auto DJ will stretch a track to sync it, as a fraction of its tempo. */
+export const AUTO_SYNC_MAX = Dj.autoSyncMax;
 
-/** True within half a beat after a 16-beat phrase line of the track's grid. */
-export function atPhraseBoundary(
-  seconds: number,
-  bpm: number | null,
-  beatOffset: number,
-): boolean {
-  if (!bpm) return true;
-  const beats = (seconds - beatOffset) / beatLength(bpm);
-  const into = ((beats % PHRASE_BEATS) + PHRASE_BEATS) % PHRASE_BEATS;
-  return into < 0.5;
-}
+/** The pitch that puts `mine` on `target` or its half or double, whichever is nearer. */
+export const syncPitch = Dj.syncPitch;
 
-/** Seconds until the next phrase line, so a mix can wait for it when there is time. */
-export function secondsToPhrase(
-  seconds: number,
-  bpm: number | null,
-  beatOffset: number,
-): number {
-  if (!bpm) return 0;
-  const beat = beatLength(bpm);
-  const beats = (seconds - beatOffset) / beat;
-  const into = ((beats % PHRASE_BEATS) + PHRASE_BEATS) % PHRASE_BEATS;
-  return (PHRASE_BEATS - into) * beat;
-}
+export const planTransition = Dj.planTransition;
+export const atPhraseBoundary = Dj.atPhraseBoundary;
+export const secondsToPhrase = Dj.secondsToPhrase;

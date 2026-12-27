@@ -24,7 +24,7 @@ import {
   rockboxDecoderAvailable,
 } from "./rockboxDecode";
 import type { Signaller } from "./signal";
-import { atPhraseBoundary, planTransition } from "./transition";
+import { atPhraseBoundary, planTransition, syncPitch } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
 // The DJ engine: two worklet decks through a mixer into the speakers, with a
@@ -165,6 +165,8 @@ export const PHRASE_SLACK_SECONDS = 8;
 export const MANUAL_MIX_SECONDS = 4;
 
 export const PITCH_RANGE = 16;
+/** How long a track takes to ease back to its own tempo after a synced mix. */
+export const PITCH_RELEASE_SECONDS = 8;
 export const HOT_CUE_COUNT = 8;
 export const LOOP_SIZES = [0.125, 0.25, 0.5, 1, 2, 4, 8, 16, 32];
 export const JUMP_SIZES = [1, 2, 4, 8, 16, 32];
@@ -804,10 +806,9 @@ class Deck {
     const target = this.engine.masterBpmFor(this.id);
     const mine = this.state.bpm;
     if (!target || !mine) return;
-    const rate = target / mine;
     const pitch = Math.max(
       -PITCH_RANGE,
-      Math.min(PITCH_RANGE, (rate - 1) * 100),
+      Math.min(PITCH_RANGE, syncPitch(target, mine)),
     );
     this.patch({ pitch });
     this.applyRate();
@@ -1693,8 +1694,36 @@ export class DjEngine {
     this.decks[from].pause();
     this.decks[from].setKill(2, false);
     deck.setKill(2, false);
-    if (this.state.decks[id].sync) this.patchDeck(id, { sync: false });
+    if (this.state.decks[id].sync) deck.sync(false);
+    // The stretch was only for the blend: with the floor to itself the
+    // track eases back to its own tempo, so a set never drifts.
+    if (plan.sync) this.rampPitch(id, 0, PITCH_RELEASE_SECONDS);
     this.patchQueue({ mixing: false });
+  }
+
+  private pitchRamps: Partial<Record<DeckId, ReturnType<typeof setInterval>>> =
+    {};
+
+  /** Moves deck `id`'s pitch to `to` in small steps, stopping if its track changes. */
+  rampPitch(id: DeckId, to: number, seconds: number) {
+    const existing = this.pitchRamps[id];
+    if (existing !== undefined) clearInterval(existing);
+    const deck = this.decks[id];
+    const trackId = this.state.decks[id].track?.id;
+    const from = this.state.decks[id].pitch;
+    const steps = Math.max(1, Math.round(seconds * 10));
+    let step = 0;
+    const timer = setInterval(() => {
+      step += 1;
+      const done = step >= steps;
+      if (this.state.decks[id].track?.id !== trackId || done) {
+        clearInterval(timer);
+        delete this.pitchRamps[id];
+      }
+      if (this.state.decks[id].track?.id !== trackId) return;
+      deck.setPitch(from + ((to - from) * Math.min(step, steps)) / steps);
+    }, 100);
+    this.pitchRamps[id] = timer;
   }
 
   /** The track on air ran out before a mix: the programme carries straight on. */

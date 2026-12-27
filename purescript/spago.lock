@@ -822,6 +822,29 @@
           "dependencies": []
         }
       },
+      "rocksky-dj": {
+        "path": "dj",
+        "core": {
+          "dependencies": [
+            "arrays",
+            "effect",
+            "foldable-traversable",
+            "functions",
+            "integers",
+            "maybe",
+            "nullable",
+            "numbers",
+            "prelude",
+            "strings"
+          ]
+        },
+        "test": {
+          "dependencies": [
+            "spec",
+            "spec-node"
+          ]
+        }
+      },
       "rocksky-feeds": {
         "path": "feeds",
         "core": {

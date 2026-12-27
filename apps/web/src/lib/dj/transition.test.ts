@@ -3,6 +3,7 @@ import {
   atPhraseBoundary,
   planTransition,
   secondsToPhrase,
+  syncPitch,
 } from "./transition";
 
 describe("transition planning", () => {
@@ -22,6 +23,25 @@ describe("transition planning", () => {
       60,
     );
     expect(plan).toEqual({ seconds: 12, sync: true, bassSwap: false });
+  });
+
+  it("syncs across half and double time without a stretch", () => {
+    expect(syncPitch(140, 70)).toBeCloseTo(0, 5);
+    expect(syncPitch(64, 128)).toBeCloseTo(0, 5);
+    expect(syncPitch(128, 60)).toBeCloseTo(6.667, 2);
+    expect(syncPitch(126, 128)).toBeCloseTo(-1.5625, 3);
+    expect(
+      planTransition({ key: "Am", bpm: 140 }, { key: "Am", bpm: 70 }, 60),
+    ).toEqual({ seconds: 24, sync: true, bassSwap: true });
+  });
+
+  it("will not stretch a track more than six percent to sync it", () => {
+    expect(
+      planTransition({ key: "Am", bpm: 126 }, { key: "Am", bpm: 136 }, 60),
+    ).toEqual({ seconds: 6, sync: false, bassSwap: false });
+    expect(
+      planTransition({ key: "Am", bpm: 126 }, { key: "Am", bpm: 133 }, 60).sync,
+    ).toBe(true);
   });
 
   it("cuts quickly, without stretching, when the tempos are far apart", () => {
