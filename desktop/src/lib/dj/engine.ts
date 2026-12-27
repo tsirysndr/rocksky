@@ -109,7 +109,8 @@ export interface MixerState {
 /** A playerd rendering the mix instead of this browser. */
 export interface RemoteEngineState {
   name: string;
-  phase: ConnectionPhase;
+  /** "reconnecting": the session dropped and the next attempt is booked. */
+  phase: ConnectionPhase | "reconnecting";
   rttMs: number | null;
   error: string | null;
 }
@@ -993,9 +994,19 @@ function trackFromRef(ref: RemoteTrackRef): DjTrack {
   };
 }
 
+interface RemoteLink {
+  signaller: Signaller;
+  name: string;
+}
+
+const RECONNECT_MAX_MS = 30_000;
+
 export class DjEngine {
   ctx!: AudioContext;
   remote: RemoteDjSession | null = null;
+  private remoteLink: RemoteLink | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectAttempts = 0;
   private rttTimer: number | null = null;
   private master!: GainNode;
   private masterAnalyser!: AnalyserNode;
@@ -1094,23 +1105,51 @@ export class DjEngine {
    */
   async connectRemote(signaller: Signaller, name: string): Promise<void> {
     this.disconnectRemote();
-    const session = new RemoteDjSession(signaller);
+    const link: RemoteLink = { signaller, name };
+    this.remoteLink = link;
     // The graph may still be booting when the console opens; a deck without
     // its worklet has nothing to pause.
     if (this.state.ready) {
       for (const deck of Object.values(this.decks)) deck.pause();
     }
-    this.remote = session;
     this.state = {
       ...this.state,
       remote: { name, phase: "connecting", rttMs: null, error: null },
     };
     this.emit();
+    await this.openRemote(link);
+  }
+
+  protected createSession(signaller: Signaller): RemoteDjSession {
+    return new RemoteDjSession(signaller);
+  }
+
+  /**
+   * One session with the chosen engine. The engine stays chosen whatever
+   * happens to the session: a drop or a refused attempt books the next try,
+   * and the decks keep mirroring the engine rather than falling back to the
+   * browser, so nothing plays here while the playerd is out of reach.
+   */
+  private async openRemote(link: RemoteLink): Promise<void> {
+    const session = this.createSession(link.signaller);
+    const resumed = this.remote !== null;
+    this.remote = session;
+    let settled = false;
     session
       .on("welcome", (info) => {
-        this.patchRemote({ name: info.name || name, phase: "connected" });
+        this.patchRemote({
+          name: info.name || link.name,
+          phase: "connected",
+          error: null,
+        });
       })
-      .on("state", (remote) => this.applyRemoteState(remote))
+      .on("state", (remote) => {
+        this.applyRemoteState(remote);
+        if (resumed && !settled) {
+          settled = true;
+          this.resumeProgrammeIfIdle(remote);
+        }
+      })
       .on("peaks", (id, peaks) => {
         this.decks[id].peaks = peaks;
         this.emit();
@@ -1118,8 +1157,7 @@ export class DjEngine {
       .on("error", (message) => this.patchRemote({ error: message }))
       .on("closed", (reason) => {
         if (this.remote !== session) return;
-        this.patchRemote({ phase: session.phase, error: reason });
-        this.leaveRemote();
+        this.scheduleReconnect(link, reason);
       });
     try {
       await session.connect();
@@ -1128,25 +1166,75 @@ export class DjEngine {
         3000,
       );
       if (this.remote === session && session.name)
-        this.patchRemote({ name: session.name, phase: "connected" });
+        this.patchRemote({
+          name: session.name,
+          phase: "connected",
+          error: null,
+        });
     } catch (cause) {
       if (this.remote === session) {
-        this.patchRemote({
-          phase: "failed",
-          error: cause instanceof Error ? cause.message : String(cause),
-        });
-        this.leaveRemote();
+        this.scheduleReconnect(
+          link,
+          cause instanceof Error ? cause.message : String(cause),
+        );
+        session.close();
       }
       throw cause;
     }
+    this.reconnectAttempts = 0;
+    this.stopRtt();
     this.rttTimer = window.setInterval(
       () => this.patchRemote({ rttMs: session.rttMs }),
       1000,
     );
   }
 
+  /** Books the next attempt, backing off up to half a minute between tries. */
+  private scheduleReconnect(link: RemoteLink, reason: string) {
+    if (this.remoteLink !== link || this.reconnectTimer !== null) return;
+    this.stopRtt();
+    const delay = Math.min(
+      RECONNECT_MAX_MS,
+      1000 * 2 ** Math.min(this.reconnectAttempts, 5),
+    );
+    this.reconnectAttempts += 1;
+    this.patchRemote({ phase: "reconnecting", error: reason, rttMs: null });
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.remoteLink !== link) return;
+      void this.openRemote(link).catch(() => undefined);
+    }, delay);
+  }
+
+  /**
+   * After an outage the engine may have run out of music: a restarted
+   * playerd comes back with empty decks, one that stayed up has finished
+   * the deck it was on. Auto DJ carries the programme on either way, from
+   * the interrupted entry when the engine lost it and from the next one
+   * when it still holds the track it finished.
+   */
+  private resumeProgrammeIfIdle(remote: RemoteState) {
+    const s = this.state;
+    if (!s.autoDj || s.mixing || !s.queue.length) return;
+    if (remote.a.playing || remote.b.playing) return;
+    const current = s.queue[s.queueIndex];
+    const held =
+      !!current &&
+      (remote.a.track?.id === current.id || remote.b.track?.id === current.id);
+    const index = held
+      ? this.nextIndex()
+      : s.queueIndex >= 0
+        ? Math.min(s.queueIndex, s.queue.length - 1)
+        : 0;
+    if (index !== null) void this.goTo(index, 0);
+  }
+
   /** Back to the browser's own decks, which start out empty. */
   disconnectRemote() {
+    this.remoteLink = null;
+    if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.reconnectAttempts = 0;
     const session = this.remote;
     if (!session) return;
     this.leaveRemote();
@@ -1155,9 +1243,13 @@ export class DjEngine {
     this.emit();
   }
 
-  private leaveRemote() {
+  private stopRtt() {
     if (this.rttTimer !== null) window.clearInterval(this.rttTimer);
     this.rttTimer = null;
+  }
+
+  private leaveRemote() {
+    this.stopRtt();
     this.remote = null;
     for (const deck of Object.values(this.decks)) {
       deck.peaks = null;
@@ -1627,6 +1719,9 @@ export class DjEngine {
   private autoDjTick() {
     const s = this.state;
     if (!s.autoDj || s.mixing) return;
+    // Nothing reaches the engine while the session is down; a mix started
+    // now would advance the programme here and nowhere else.
+    if (this.remote && !this.remote.connected) return;
     const nextIndex = this.nextIndex();
     if (nextIndex === null) return;
     const next = s.queue[nextIndex];

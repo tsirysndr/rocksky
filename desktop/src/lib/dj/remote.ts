@@ -88,6 +88,12 @@ export type ConnectionPhase = "connecting" | "connected" | "failed" | "closed";
 
 const PING_INTERVAL_MS = 2000;
 const CONNECT_TIMEOUT_MS = 20000;
+// Telemetry flows at 30 Hz and pongs every 2 s, so a connection that has
+// carried nothing for this long is dead whatever the ICE layer still thinks.
+const SILENCE_LIMIT_MS = 10000;
+// "disconnected" mostly heals within seconds (a Wi-Fi hiccup, a laptop
+// waking); only one that lasts ends the session.
+const DISCONNECT_GRACE_MS = 12000;
 
 export class RemoteDjSession {
   readonly id = Math.random().toString(36).slice(2, 10);
@@ -106,6 +112,8 @@ export class RemoteDjSession {
   private rt: RTCDataChannel | null = null;
   private handlers: Partial<RemoteSessionEvents> = {};
   private pingTimer: number | null = null;
+  private graceTimer: number | null = null;
+  private lastHeardAt = 0;
   private peakBuffers: Record<
     "a" | "b",
     { total: number; bins: Float32Array; rate: number } | null
@@ -150,15 +158,23 @@ export class RemoteDjSession {
         window.clearTimeout(timer);
         resolve();
       };
+      const gone = () => {
+        window.clearTimeout(timer);
+        reject(new Error("The player went away."));
+        this.teardown("The player went away.");
+      };
       pc.onconnectionstatechange = () => {
-        if (
-          pc.connectionState === "failed" ||
-          pc.connectionState === "closed" ||
-          pc.connectionState === "disconnected"
-        ) {
-          window.clearTimeout(timer);
-          reject(new Error("The player went away."));
-          this.teardown("The player went away.");
+        const state = pc.connectionState;
+        if (state === "connected") {
+          if (this.graceTimer !== null) window.clearTimeout(this.graceTimer);
+          this.graceTimer = null;
+        } else if (state === "failed" || state === "closed") {
+          gone();
+        } else if (state === "disconnected" && this.graceTimer === null) {
+          this.graceTimer = window.setTimeout(() => {
+            this.graceTimer = null;
+            gone();
+          }, DISCONNECT_GRACE_MS);
         }
       };
     });
@@ -180,6 +196,7 @@ export class RemoteDjSession {
     await pc.setRemoteDescription({ type: "answer", sdp: answer });
     await opened;
     this.phase = "connected";
+    this.lastHeardAt = performance.now();
     this.send({ t: "hello", v: REMOTE_PROTOCOL_VERSION });
     this.pingTimer = window.setInterval(() => this.ping(), PING_INTERVAL_MS);
     this.ping();
@@ -199,6 +216,10 @@ export class RemoteDjSession {
   }
 
   private ping() {
+    if (performance.now() - this.lastHeardAt > SILENCE_LIMIT_MS) {
+      this.teardown("The player stopped answering.");
+      return;
+    }
     this.sendRt({ t: "ping", sent: performance.now() });
   }
 
@@ -234,6 +255,7 @@ export class RemoteDjSession {
       return;
     }
     if (!msg || typeof msg !== "object" || Array.isArray(msg)) return;
+    this.lastHeardAt = performance.now();
     const m = msg as Record<string, Packable>;
     switch (m.t) {
       case "welcome": {
@@ -301,10 +323,23 @@ export class RemoteDjSession {
   }
 
   private teardown(reason: string) {
-    if (this.phase === "closed") return;
+    if (this.phase === "closed" || this.phase === "failed") return;
+    // The playheads stop where they were last seen instead of running on.
+    for (const id of ["a", "b"] as const) {
+      const f = this.frames[id];
+      if (f.at)
+        this.frames[id] = {
+          ...f,
+          pos: this.position(id),
+          at: performance.now(),
+          playing: false,
+        };
+    }
     this.phase = this.phase === "connected" ? "closed" : "failed";
     if (this.pingTimer !== null) window.clearInterval(this.pingTimer);
     this.pingTimer = null;
+    if (this.graceTimer !== null) window.clearTimeout(this.graceTimer);
+    this.graceTimer = null;
     this.unIce?.();
     this.unIce = null;
     try {

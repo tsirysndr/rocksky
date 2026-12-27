@@ -182,7 +182,11 @@ function EngineSettings() {
         }`
       : remote.phase === "connecting"
         ? `Connecting to ${remote.name}…`
-        : remote.error || "Not connected."
+        : remote.phase === "reconnecting"
+          ? `Reconnecting to ${remote.name}…${
+              remote.error ? ` ${remote.error}` : ""
+            }`
+          : remote.error || "Not connected."
     : "The mix plays in this browser.";
   return (
     <div>
