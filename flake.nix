@@ -308,7 +308,7 @@
         # and copy the hash from the mismatch error.
         bunNodeModulesHash =
           {
-            aarch64-darwin = "sha256-G5FNlgxvKML2m8/i69zKomllIirePcD3XlGQ8kD294M=";
+            aarch64-darwin = lib.fakeHash;
             x86_64-linux = "sha256-Kkfa64FPLWCNy7vAMM2wkPv7zWksV5HLfK0zYECX0m8=";
             aarch64-linux = "sha256-t4r8fE3scUf/Y1lzUojpiLIK5zYGgzZ/E6PCbn6uwJE=";
           }
@@ -364,6 +364,12 @@
               # Workspace packages the desktop imports; bun links them into
               # node_modules/@rocksky/* relative to the repository root.
               (fs.difference ./packages/themes (fs.maybeMissing ./packages/themes/node_modules))
+              (fs.difference ./packages/dj-engine (fs.maybeMissing ./packages/dj-engine/node_modules))
+              # The Gleam protocol ships its bundled dist/, so gleam is not needed here.
+              (fs.difference ./packages/dj-protocol (fs.unions [
+                (fs.maybeMissing ./packages/dj-protocol/node_modules)
+                (fs.maybeMissing ./packages/dj-protocol/build)
+              ]))
               (fs.difference ./sdk/typescript (fs.unions [
                 (fs.maybeMissing ./sdk/typescript/node_modules)
                 (fs.maybeMissing ./sdk/typescript/dist)
