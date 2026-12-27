@@ -42,6 +42,29 @@ describe("the Auto DJ programme", () => {
     expect(e.hasNext()).toBe(false);
   });
 
+  it("lists a track once however often it is queued", () => {
+    const e = new DjEngine();
+    e.state = { ...e.state, queue: [track("1"), track("2")], queueIndex: 0 };
+    e.enqueueLast([track("2"), track("3"), track("3")]);
+    expect(e.state.queue.map((t) => t.id)).toEqual(["1", "2", "3"]);
+    e.enqueueNext([track("3"), track("4")]);
+    expect(e.state.queue.map((t) => t.id)).toEqual(["1", "4", "2", "3"]);
+    e.enqueueNext([track("1")]);
+    expect(e.state.queue.map((t) => t.id)).toEqual(["1", "4", "2", "3"]);
+  });
+
+  it("keeps the first copy when a programme is set with duplicates", () => {
+    const e = new DjEngine();
+    const gone: number[] = [];
+    e.goTo = async (index: number) => {
+      gone.push(index);
+      return true;
+    };
+    e.setQueue([track("1"), track("2"), track("1"), track("3")], 2);
+    expect(e.state.queue.map((t) => t.id)).toEqual(["1", "2", "3"]);
+    expect(gone).toEqual([0]);
+  });
+
   it("has nothing to play from an empty programme", () => {
     const e = new DjEngine();
     e.state = { ...e.state, queue: [], queueIndex: -1, autoDj: true };

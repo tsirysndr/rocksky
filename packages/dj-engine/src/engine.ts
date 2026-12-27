@@ -159,6 +159,18 @@ export function freeDeckOf(state: DjState): DeckId {
   return lead ? otherDeck(lead) : "a";
 }
 
+/** The tracks not yet in `seen`, each once, in order. */
+export function uniqueTracks(
+  tracks: DjTrack[],
+  seen: Set<string> = new Set(),
+): DjTrack[] {
+  return tracks.filter((t) => {
+    if (seen.has(t.id)) return false;
+    seen.add(t.id);
+    return true;
+  });
+}
+
 /** Seconds before the end of the track on air when the next one is fetched / mixed in. */
 export const PRELOAD_SECONDS = 60;
 /** The mix may start up to a phrase early to land on a phrase line. */
@@ -1571,22 +1583,38 @@ export class DjEngine {
   }
 
   /** Replaces the programme and puts `startIndex` on air. */
+  /**
+   * Replaces the programme. A track listed twice keeps its first entry, so
+   * one pass through the queue never plays the same track again; Auto DJ
+   * starts over from the top once the last entry has played.
+   */
   setQueue(tracks: DjTrack[], startIndex = 0) {
     this.skipped.clear();
-    this.patchQueue({ queue: tracks, queueIndex: -1 });
-    void this.goTo(startIndex, MANUAL_MIX_SECONDS);
+    const queue = uniqueTracks(tracks);
+    const startId = tracks[startIndex]?.id;
+    const start = Math.max(
+      0,
+      queue.findIndex((t) => t.id === startId),
+    );
+    this.patchQueue({ queue, queueIndex: -1 });
+    void this.goTo(start, MANUAL_MIX_SECONDS);
   }
 
   enqueueNext(tracks: DjTrack[]) {
     const { queue, queueIndex } = this.state;
+    const fresh = uniqueTracks(tracks, new Set(queue.map((t) => t.id)));
+    if (fresh.length === 0) return;
     const at = queueIndex + 1;
     this.patchQueue({
-      queue: [...queue.slice(0, at), ...tracks, ...queue.slice(at)],
+      queue: [...queue.slice(0, at), ...fresh, ...queue.slice(at)],
     });
   }
 
   enqueueLast(tracks: DjTrack[]) {
-    this.patchQueue({ queue: [...this.state.queue, ...tracks] });
+    const { queue } = this.state;
+    const fresh = uniqueTracks(tracks, new Set(queue.map((t) => t.id)));
+    if (fresh.length === 0) return;
+    this.patchQueue({ queue: [...queue, ...fresh] });
   }
 
   removeQueued(index: number) {
