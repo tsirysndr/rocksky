@@ -6,6 +6,7 @@
 pub mod broadcast;
 pub mod deck;
 pub mod decode;
+pub mod download;
 pub mod engine;
 pub mod eq;
 pub mod fx;
@@ -71,7 +72,7 @@ pub struct DjService {
         webrtc::ice_transport::ice_candidate::RTCIceCandidateInit,
     )>,
     resolver: tokio::sync::Mutex<Resolver>,
-    http: reqwest::Client,
+    downloader: download::Downloader,
     /// Peaks of the track on each deck, re-sent to consoles that join later.
     peaks: Mutex<[Option<(u32, Arc<Vec<u8>>)>; 2]>,
     /// Which console loaded each deck last, for routing load errors.
@@ -101,7 +102,7 @@ impl DjService {
             inbox_tx,
             ice_tx,
             resolver: tokio::sync::Mutex::new(resolver),
-            http: reqwest::Client::new(),
+            downloader: download::Downloader::new(MAX_TRACK_BYTES)?,
             peaks: Mutex::new([None, None]),
             loads: Mutex::new([0, 0]),
             prefs_path,
@@ -487,12 +488,15 @@ impl DjService {
         let mut fetched: Option<(String, Vec<u8>)> = None;
         let mut last_error = None;
         for uri in sources {
-            match fetch(&self.http, &uri).await {
+            match self.downloader.fetch(&uri).await {
                 Ok(bytes) => {
                     fetched = Some((uri, bytes));
                     break;
                 }
-                Err(e) => last_error = Some(e),
+                Err(e) => {
+                    tracing::warn!(error = %e, transient = e.transient, "dj source failed");
+                    last_error = Some(e.error);
+                }
             }
         }
         let (uri, bytes) =
@@ -592,31 +596,6 @@ fn deck_index(id: &str) -> Option<usize> {
         "b" => Some(1),
         _ => None,
     }
-}
-
-async fn fetch(http: &reqwest::Client, uri: &str) -> Result<Vec<u8>> {
-    if let Some(path) = uri.strip_prefix("file://") {
-        return std::fs::read(path).with_context(|| format!("reading {path}"));
-    }
-    if !(uri.starts_with("http://") || uri.starts_with("https://")) {
-        return std::fs::read(uri).with_context(|| format!("reading {uri}"));
-    }
-    let response = http
-        .get(uri)
-        .send()
-        .await
-        .with_context(|| format!("fetching {uri}"))?;
-    if !response.status().is_success() {
-        bail!("fetching audio: HTTP {}", response.status());
-    }
-    if response.content_length().unwrap_or(0) as usize > MAX_TRACK_BYTES {
-        bail!("track too large");
-    }
-    let bytes = response.bytes().await.context("reading audio body")?;
-    if bytes.len() > MAX_TRACK_BYTES {
-        bail!("track too large");
-    }
-    Ok(bytes.to_vec())
 }
 
 fn hint_for(uri: &str) -> Option<String> {

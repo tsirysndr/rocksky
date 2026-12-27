@@ -120,6 +120,7 @@ describe("a remote engine that drops out", () => {
     const gone: number[] = [];
     e.goTo = async (index: number) => {
       gone.push(index);
+      return true;
     };
     await e.connectRemote(signaller, "pi");
     e.sessions[0].drop("The player stopped answering.");

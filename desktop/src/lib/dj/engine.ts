@@ -8,6 +8,7 @@ import {
   type Peaks,
 } from "./analysis";
 import { createEq, type DjEq } from "./eq";
+import { fetchAudio } from "./fetchAudio";
 import { createEffect, type Effect, type FxKind } from "./fx";
 import {
   type ConnectionPhase,
@@ -163,6 +164,10 @@ export const PRELOAD_SECONDS = 60;
 /** The mix may start up to a phrase early to land on a phrase line. */
 export const PHRASE_SLACK_SECONDS = 8;
 export const MANUAL_MIX_SECONDS = 4;
+/** A programmed track that would not load is asked for again this many times... */
+export const LOAD_RETRIES = 2;
+/** ...this far apart, before Auto DJ leaves it out and carries on. */
+export const LOAD_RETRY_MS = 8_000;
 
 export const PITCH_RANGE = 16;
 /** How long a track takes to ease back to its own tempo after a synced mix. */
@@ -412,17 +417,11 @@ class Deck {
     });
     this.engine.recomputeMaster();
     try {
-      const res = await fetch(track.url, { signal: abort.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const bytes = await res.arrayBuffer();
+      const { bytes, contentType } = await fetchAudio(track.url, abort.signal);
       if (abort.signal.aborted) return;
       // decodeAudioData detaches the buffer, so the tags are read first.
       const rg = readReplayGain(bytes);
-      const buffer = await this.engine.decode(
-        bytes,
-        res.headers.get("content-type"),
-        track.url,
-      );
+      const buffer = await this.engine.decode(bytes, contentType, track.url);
       if (abort.signal.aborted) return;
       const peaks = computePeaks(buffer);
       const tempo =
@@ -1573,6 +1572,7 @@ export class DjEngine {
 
   /** Replaces the programme and puts `startIndex` on air. */
   setQueue(tracks: DjTrack[], startIndex = 0) {
+    this.skipped.clear();
     this.patchQueue({ queue: tracks, queueIndex: -1 });
     void this.goTo(startIndex, MANUAL_MIX_SECONDS);
   }
@@ -1621,11 +1621,62 @@ export class DjEngine {
     this.patchQueue({ autoDj: on });
   }
 
-  /** The entry to play after the current one; Auto DJ wraps to the start. */
+  /**
+   * The entry to play after the current one, passing over tracks that would
+   * not load; Auto DJ wraps to the start.
+   */
   nextIndex(): number | null {
     const { queue, queueIndex, autoDj } = this.state;
-    if (queueIndex + 1 < queue.length) return queueIndex + 1;
-    return autoDj && queue.length > 0 ? 0 : null;
+    for (let i = queueIndex + 1; i < queue.length; i++)
+      if (!this.skipped.has(queue[i].id)) return i;
+    if (!autoDj) return null;
+    for (let i = 0; i < Math.min(queueIndex + 1, queue.length); i++)
+      if (!this.skipped.has(queue[i].id)) return i;
+    return null;
+  }
+
+  /** Tracks Auto DJ gave up loading; cleared with the programme. */
+  private skipped = new Set<string>();
+  private loadRetry: { trackId: string; attempts: number; at: number } | null =
+    null;
+  /** The track on air ran out and its successor failed to load: nothing plays. */
+  private airLost = false;
+
+  /**
+   * A programmed track that would not load: asked for again after a pause,
+   * a couple of times, then left out so the set carries on. With `start`
+   * the retry puts it on air as well, since nothing is playing.
+   */
+  private retryOrSkip(deckId: DeckId, index: number, start: boolean) {
+    const track = this.state.queue[index];
+    if (!track) return;
+    const now = Date.now();
+    if (this.loadRetry?.trackId !== track.id)
+      this.loadRetry = { trackId: track.id, attempts: 0, at: now };
+    const retry = this.loadRetry;
+    if (retry.attempts < LOAD_RETRIES) {
+      if (now - retry.at < LOAD_RETRY_MS) return;
+      retry.attempts += 1;
+      retry.at = now;
+      if (start) void this.goTo(index, 0);
+      else void this.decks[deckId].load(track);
+      return;
+    }
+    this.skipped.add(track.id);
+    this.loadRetry = null;
+    const following = this.nextIndex();
+    if (following !== null && start) void this.goTo(following, 0);
+  }
+
+  /** Whether a deck holds queue entry `index` and failed to load it. */
+  private failedDeckFor(index: number): DeckId | null {
+    const track = this.state.queue[index];
+    if (!track) return null;
+    for (const id of ["a", "b"] as DeckId[]) {
+      const d = this.state.decks[id];
+      if (d.track?.id === track.id && d.error && !d.loading) return id;
+    }
+    return null;
   }
 
   hasNext(): boolean {
@@ -1638,19 +1689,33 @@ export class DjEngine {
     if (next !== null) void this.goTo(next, MANUAL_MIX_SECONDS);
   }
 
-  /** Puts queue entry `index` on air: loads it on a free deck and mixes into it. */
-  async goTo(index: number, seconds: number) {
+  /**
+   * Puts queue entry `index` on air: loads it on a free deck and mixes into
+   * it. Resolves to whether the mix happened.
+   */
+  async goTo(index: number, seconds: number): Promise<boolean> {
     const track = this.state.queue[index];
-    if (!track || this.state.mixing) return;
-    const id = freeDeckOf(this.state);
+    if (!track || this.state.mixing) return false;
+    // A deck already holding the track (a failed load, say) is used again.
+    const holding = (["a", "b"] as DeckId[]).find(
+      (d) =>
+        this.state.decks[d].track?.id === track.id &&
+        !this.state.decks[d].playing,
+    );
+    const id = holding ?? freeDeckOf(this.state);
     const deck = this.decks[id];
-    if (this.state.decks[id].track?.id !== track.id) await deck.load(track);
     if (
       this.state.decks[id].track?.id !== track.id ||
       this.state.decks[id].error
     )
-      return;
+      await deck.load(track);
+    if (
+      this.state.decks[id].track?.id !== track.id ||
+      this.state.decks[id].error
+    )
+      return false;
     await this.mixInto(id, index, seconds);
+    return true;
   }
 
   /**
@@ -1738,7 +1803,10 @@ export class DjEngine {
     )
       return;
     const next = this.nextIndex();
-    if (next !== null) void this.goTo(next, 0);
+    if (next === null) return;
+    void this.goTo(next, 0).then((mixed) => {
+      if (!mixed && this.failedDeckFor(next) !== null) this.airLost = true;
+    });
   }
 
   private autoDjTick() {
@@ -1751,9 +1819,16 @@ export class DjEngine {
     if (nextIndex === null) return;
     const next = s.queue[nextIndex];
     const leadId = leadDeckOf(s);
-    if (!leadId) return;
-    const lead = s.decks[leadId];
-    if (!lead.playing || !lead.duration) return;
+    const lead = leadId ? s.decks[leadId] : null;
+    if (!leadId || !lead || !lead.playing || !lead.duration) {
+      // Silence is the listener's choice unless the air was lost to a track
+      // that would not load at the end of the last one.
+      if (!this.airLost) return;
+      const failed = this.failedDeckFor(nextIndex);
+      if (failed !== null) this.retryOrSkip(failed, nextIndex, true);
+      return;
+    }
+    this.airLost = false;
     const remaining = lead.duration - this.decks[leadId].position();
     const otherId = otherDeck(leadId);
     const other = s.decks[otherId];
@@ -1771,7 +1846,11 @@ export class DjEngine {
         void this.decks[otherId].load(next);
       return;
     }
-    if (other.loading || other.error) return;
+    if (other.loading) return;
+    if (other.error) {
+      this.retryOrSkip(otherId, nextIndex, false);
+      return;
+    }
     // Go when the mix is due, or a phrase early if a phrase line comes up.
     const plan = planTransition(lead, other, Math.max(2, remaining - 2));
     const due = remaining <= plan.seconds + 2;
