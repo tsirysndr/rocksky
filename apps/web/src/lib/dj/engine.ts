@@ -535,11 +535,7 @@ class Deck {
     const s = Math.max(0, Math.min(this.state.duration, seconds));
     if (this.remote) {
       this.cmd("seek", { seconds: s });
-      this.remote.frames[this.id] = {
-        ...this.remote.frames[this.id],
-        pos: s,
-        at: performance.now(),
-      };
+      this.remote.assume(this.id, s);
       return;
     }
     this.post({ type: "seek", pos: s * this.sampleRate });

@@ -94,6 +94,20 @@ const SILENCE_LIMIT_MS = 10000;
 // "disconnected" mostly heals within seconds (a Wi-Fi hiccup, a laptop
 // waking); only one that lasts ends the session.
 const DISCONNECT_GRACE_MS = 12000;
+// A frame's position is as stale as the engine's last audio block plus the
+// network, so taken literally the playhead would jump back and forth by tens
+// of milliseconds thirty times a second. The playhead runs on its own clock
+// and is only steered toward what the frames report; a larger disagreement
+// is a seek or a transport change and is taken at once.
+const SNAP_SECONDS = 0.2;
+const STEER_FRACTION = 0.1;
+
+interface Anchor {
+  pos: number;
+  at: number;
+  rate: number;
+  playing: boolean;
+}
 
 export class RemoteDjSession {
   readonly id = Math.random().toString(36).slice(2, 10);
@@ -107,6 +121,7 @@ export class RemoteDjSession {
     b: { pos: 0, playing: false, rate: 0, levels: [0, 0], at: 0 },
   };
   masterLevel = 0;
+  private anchors: Record<"a" | "b", Anchor | null> = { a: null, b: null };
   private pc: RTCPeerConnection | null = null;
   private ctl: RTCDataChannel | null = null;
   private rt: RTCDataChannel | null = null;
@@ -239,12 +254,56 @@ export class RemoteDjSession {
     else this.send(cmd);
   }
 
-  /** The deck's playhead now, extrapolated from the last telemetry frame. */
+  /** The deck's playhead now, run forward from its steered anchor. */
   position(deck: "a" | "b"): number {
-    const f = this.frames[deck];
-    if (!f.at) return 0;
-    const elapsed = f.playing ? (performance.now() - f.at) / 1000 : 0;
-    return Math.max(0, f.pos + elapsed * f.rate);
+    const a = this.anchors[deck];
+    if (!a) return 0;
+    const elapsed = a.playing ? (performance.now() - a.at) / 1000 : 0;
+    return Math.max(0, a.pos + elapsed * a.rate);
+  }
+
+  /** A seek issued here shows at once rather than a frame later. */
+  assume(deck: "a" | "b", pos: number) {
+    const at = performance.now();
+    this.frames[deck] = { ...this.frames[deck], pos, at };
+    const a = this.anchors[deck];
+    this.anchors[deck] = {
+      pos,
+      at,
+      rate: a?.rate ?? this.frames[deck].rate,
+      playing: a?.playing ?? this.frames[deck].playing,
+    };
+  }
+
+  private steer(deck: "a" | "b", f: DeckFrame) {
+    const a = this.anchors[deck];
+    const snap = (): Anchor => ({
+      pos: f.pos,
+      at: f.at,
+      rate: f.rate,
+      playing: f.playing,
+    });
+    if (!a || a.playing !== f.playing || !f.playing) {
+      this.anchors[deck] = snap();
+      return;
+    }
+    const elapsed = (f.at - a.at) / 1000;
+    const predicted = a.pos + elapsed * a.rate;
+    const err = f.pos - predicted;
+    if (Math.abs(err) > SNAP_SECONDS || Math.abs(f.rate - a.rate) > 0.02) {
+      this.anchors[deck] = snap();
+      return;
+    }
+    // Never further than half the ground covered since the last frame, so
+    // the playhead slows or hurries but never visibly stalls or reverses.
+    const bound = Math.max(0, elapsed * a.rate * 0.5);
+    const nudge = Math.max(-bound, Math.min(bound, err * STEER_FRACTION));
+    this.anchors[deck] = {
+      pos: predicted + nudge,
+      at: f.at,
+      rate: f.rate,
+      playing: true,
+    };
   }
 
   private receive(data: ArrayBuffer) {
@@ -281,6 +340,7 @@ export class RemoteDjSession {
             levels: d.levels as [number, number],
             at,
           };
+          this.steer(id, this.frames[id]);
         }
         this.masterLevel = Number(m.master ?? 0);
         break;
@@ -326,14 +386,12 @@ export class RemoteDjSession {
     if (this.phase === "closed" || this.phase === "failed") return;
     // The playheads stop where they were last seen instead of running on.
     for (const id of ["a", "b"] as const) {
-      const f = this.frames[id];
-      if (f.at)
-        this.frames[id] = {
-          ...f,
-          pos: this.position(id),
-          at: performance.now(),
-          playing: false,
-        };
+      const a = this.anchors[id];
+      if (!a) continue;
+      const pos = this.position(id);
+      const at = performance.now();
+      this.anchors[id] = { ...a, pos, at, playing: false };
+      this.frames[id] = { ...this.frames[id], pos, at, playing: false };
     }
     this.phase = this.phase === "connected" ? "closed" : "failed";
     if (this.pingTimer !== null) window.clearInterval(this.pingTimer);
