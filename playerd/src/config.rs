@@ -415,6 +415,11 @@ impl Config {
     pub fn transport_state_path(&self) -> PathBuf {
         self.resume_file_path().with_extension("transport.json")
     }
+
+    /// Absolute path of the DJ mixer settings file beside it.
+    pub fn dj_state_path(&self) -> PathBuf {
+        self.resume_file_path().with_file_name("playerd-dj.json")
+    }
 }
 
 #[cfg(test)]

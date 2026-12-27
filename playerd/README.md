@@ -672,9 +672,12 @@ The engine opens its output only when a console connects and is independent
 of the regular queue. Tracks play at ReplayGain level when their tags carry
 one, like the regular player. With the [live HLS broadcast](#live-hls-broadcast)
 enabled, the DJ mix takes the stream over whenever a deck plays and hands it
-back to the regular player a moment after the last deck stops. The wire
-protocol, signalling and engine are described in
-[DJ-PROTOCOL.md](DJ-PROTOCOL.md).
+back to the regular player a moment after the last deck stops. The mixer
+settings (each channel's EQ, kills, trim, filter and fader, the crossfader
+and master) are saved to `playerd-dj.json` beside the resume file a second
+after the last change and restored when the engine starts, so a console that
+connects finds the knobs where they were left. The wire protocol, signalling
+and engine are described in [DJ-PROTOCOL.md](DJ-PROTOCOL.md).
 
 ## Running as a service
 

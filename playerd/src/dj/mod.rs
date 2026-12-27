@@ -9,11 +9,13 @@ pub mod decode;
 pub mod engine;
 pub mod eq;
 pub mod fx;
+pub mod prefs;
 pub mod protocol;
 pub mod rtc;
 pub mod tempo;
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -25,6 +27,7 @@ use tokio::sync::mpsc;
 
 use crate::resolver::Resolver;
 use engine::{Engine, EngineMsg};
+use prefs::MixerPrefs;
 use protocol::{Command, DeckFrame, Event, TrackRef, PROTOCOL_VERSION};
 use rockbox_playback::tap::PcmTap;
 use rtc::{Inbound, Peer, Rtc, CTL};
@@ -32,6 +35,7 @@ use rtc::{Inbound, Peer, Rtc, CTL};
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
 const PEAKS_SLICE: usize = 16 * 1024;
 const MAX_TRACK_BYTES: usize = 300 * 1024 * 1024;
+const PERSIST_DEBOUNCE: Duration = Duration::from_secs(1);
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
@@ -72,6 +76,9 @@ pub struct DjService {
     peaks: Mutex<[Option<(u32, Arc<Vec<u8>>)>; 2]>,
     /// Which console loaded each deck last, for routing load errors.
     loads: Mutex<[u64; 2]>,
+    prefs_path: PathBuf,
+    /// Raised on every mixer change; the persist loop coalesces them.
+    dirty: tokio::sync::Notify,
 }
 
 impl DjService {
@@ -81,6 +88,7 @@ impl DjService {
         resolver: Resolver,
         remote: Arc<RemotePlayer>,
         hls: Option<(Arc<PcmTap>, u32)>,
+        prefs_path: PathBuf,
     ) -> Result<Arc<Self>> {
         let (inbox_tx, inbox_rx) = mpsc::unbounded_channel();
         let (ice_tx, ice_rx) = mpsc::unbounded_channel();
@@ -96,8 +104,11 @@ impl DjService {
             http: reqwest::Client::new(),
             peaks: Mutex::new([None, None]),
             loads: Mutex::new([0, 0]),
+            prefs_path,
+            dirty: tokio::sync::Notify::new(),
         });
         tokio::spawn(service.clone().inbox_loop(inbox_rx));
+        tokio::spawn(service.clone().persist_loop());
         tokio::spawn(service.clone().frame_loop());
         tokio::spawn(Self::ice_loop(ice_rx, remote.clone()));
         tokio::spawn(service.clone().signal_loop(remote));
@@ -116,10 +127,13 @@ impl DjService {
         if let Some(e) = slot.as_ref() {
             return Ok(e.clone());
         }
-        let engine = Arc::new(Engine::start(self.hls.clone())?);
+        let prefs = MixerPrefs::load(&self.prefs_path);
+        let restored = prefs.is_some();
+        let engine = Arc::new(Engine::start(self.hls.clone(), prefs)?);
         tracing::info!(
             rate = engine.sample_rate,
             broadcast = self.hls.is_some(),
+            restored,
             "dj engine started"
         );
         *slot = Some(engine.clone());
@@ -293,6 +307,16 @@ impl DjService {
                 .await;
             return;
         };
+        let mixer_change = matches!(
+            cmd,
+            Command::Eq { .. }
+                | Command::Kill { .. }
+                | Command::Gain { .. }
+                | Command::Filter { .. }
+                | Command::Fader { .. }
+                | Command::Crossfader { .. }
+                | Command::Master { .. }
+        );
         match cmd {
             Command::Hello { v } => {
                 if v != PROTOCOL_VERSION {
@@ -409,6 +433,22 @@ impl DjService {
                 });
             }
             other => engine.send(EngineMsg::Command(other)),
+        }
+        if mixer_change {
+            self.dirty.notify_one();
+        }
+    }
+
+    /// Writes the mixer settings a second after the last change, so a knob
+    /// sweep costs one write rather than hundreds.
+    async fn persist_loop(self: Arc<Self>) {
+        loop {
+            self.dirty.notified().await;
+            tokio::time::sleep(PERSIST_DEBOUNCE).await;
+            let engine = self.engine.lock().unwrap().clone();
+            if let Some(engine) = engine {
+                MixerPrefs::from_state(&engine.snapshot()).save(&self.prefs_path);
+            }
         }
     }
 

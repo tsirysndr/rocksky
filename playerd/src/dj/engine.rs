@@ -19,6 +19,7 @@ use super::deck::{Deck, Loop};
 use super::decode::Pcm;
 use super::eq::{ChannelEq, Smooth, SweepFilter};
 use super::fx::{Effect, FxKind};
+use super::prefs::MixerPrefs;
 use super::protocol::{Command, DeckState, FxState, LoopState, State, TrackRef};
 use rockbox_playback::tap::PcmTap;
 
@@ -150,7 +151,8 @@ pub fn output_device_names() -> Vec<String> {
 impl Engine {
     /// Opens the default output and starts rendering silence until a deck plays.
     /// With `hls`, the mix also feeds the live stream whenever a deck plays.
-    pub fn start(hls: Option<(Arc<PcmTap>, u32)>) -> Result<Self> {
+    /// Saved mixer settings are in place before the first callback.
+    pub fn start(hls: Option<(Arc<PcmTap>, u32)>, prefs: Option<MixerPrefs>) -> Result<Self> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -164,6 +166,11 @@ impl Engine {
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
         let mut mixer = Mixer::new(sample_rate, state.clone(), telemetry.clone(), rx);
         mixer.broadcast = hls.map(|(tap, rate)| Broadcast::new(tap, rate, sample_rate));
+        if let Some(prefs) = prefs {
+            for cmd in prefs.commands() {
+                mixer.command(cmd);
+            }
+        }
         state.lock().unwrap().mixer.headphone_devices = output_device_names();
         std::thread::Builder::new()
             .name("dj-audio".into())
@@ -1237,6 +1244,42 @@ impl Mixer {
         if follows {
             self.sync(other, true);
         }
+    }
+}
+
+#[cfg(test)]
+mod prefs_tests {
+    use super::super::prefs::DeckPrefs;
+    use super::*;
+
+    #[test]
+    fn restored_settings_reach_the_channels_and_the_state() {
+        let state = Arc::new(Mutex::new(State::default()));
+        let (_tx, rx) = mpsc::channel();
+        let mut mixer = Mixer::new(48000, state.clone(), Arc::new(Telemetry::new()), rx);
+        let prefs = MixerPrefs {
+            a: DeckPrefs {
+                gain: 0.5,
+                eq: [0.0, -0.5, 1.0],
+                kills: [false, true, false],
+                filter: 0.3,
+                fader: 0.7,
+            },
+            crossfader: 0.25,
+            master: 0.8,
+            ..Default::default()
+        };
+        for cmd in prefs.commands() {
+            mixer.command(cmd);
+        }
+        assert_eq!(MixerPrefs::from_state(&state.lock().unwrap()), prefs);
+        let ch = &mixer.channels[0];
+        assert_eq!(ch.eq.knobs, [0.0, -0.5, 1.0]);
+        assert_eq!(ch.eq.kills, [false, true, false]);
+        assert!((ch.trim.target - db(6.0)).abs() < 1e-6);
+        assert!((ch.fader.target - 0.7).abs() < 1e-6);
+        assert!((mixer.master.target - 0.8).abs() < 1e-6);
+        assert!(mixer.channels[0].cross.target > mixer.channels[1].cross.target);
     }
 }
 
