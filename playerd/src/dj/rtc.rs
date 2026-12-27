@@ -170,11 +170,11 @@ impl Rtc {
             let peer = peer.clone();
             let inbox = inbox.clone();
             pc.on_peer_connection_state_change(Box::new(move |state: RTCPeerConnectionState| {
+                // Disconnected is transient and usually heals; the ICE agent
+                // reports Failed on its own once it has given up.
                 if matches!(
                     state,
-                    RTCPeerConnectionState::Failed
-                        | RTCPeerConnectionState::Closed
-                        | RTCPeerConnectionState::Disconnected
+                    RTCPeerConnectionState::Failed | RTCPeerConnectionState::Closed
                 ) && !peer.closed.swap(true, Ordering::Relaxed)
                 {
                     let _ = inbox.send(Inbound::Closed {
