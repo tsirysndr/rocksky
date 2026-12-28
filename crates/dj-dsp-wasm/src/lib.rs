@@ -8,7 +8,8 @@
 //! follow [`FX_KINDS`] with -1 for bypass.
 
 use rocksky_dj_dsp::mixer::{glide_coeff as glide, MasterBus, Strip};
-use rocksky_dj_dsp::FxKind;
+use rocksky_dj_dsp::{Deck, FxKind, Loop, Pcm};
+use std::sync::Arc;
 
 pub const FX_KINDS: [FxKind; 6] = [
     FxKind::Echo,
@@ -240,6 +241,179 @@ pub unsafe extern "C" fn master_peak(master: *const MasterBus) -> f32 {
     (*master).peak
 }
 
+/// A zeroed interleaved stereo track of `frames` at `sample_rate`; the host
+/// fills it through [`pcm_samples`] and hands it to [`deck_load`], which
+/// takes ownership. A track never loaded is released with [`pcm_free`].
+#[no_mangle]
+pub extern "C" fn pcm_new(frames: u32, sample_rate: u32) -> *mut Pcm {
+    Box::into_raw(Box::new(Pcm {
+        samples: vec![0f32; frames as usize * 2],
+        sample_rate: sample_rate.max(1),
+        replay_gain: None,
+    }))
+}
+
+/// # Safety
+/// `pcm` must be a live pointer from [`pcm_new`] not yet loaded.
+#[no_mangle]
+pub unsafe extern "C" fn pcm_samples(pcm: *mut Pcm) -> *mut f32 {
+    (*pcm).samples.as_mut_ptr()
+}
+
+/// # Safety
+/// `pcm` must come from [`pcm_new`], never loaded, and not be used afterwards.
+#[no_mangle]
+pub unsafe extern "C" fn pcm_free(pcm: *mut Pcm) {
+    if !pcm.is_null() {
+        drop(Box::from_raw(pcm));
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn deck_new() -> *mut Deck {
+    Box::into_raw(Box::new(Deck::new()))
+}
+
+/// # Safety
+/// `deck` must come from [`deck_new`] and not be used afterwards.
+#[no_mangle]
+pub unsafe extern "C" fn deck_free(deck: *mut Deck) {
+    if !deck.is_null() {
+        drop(Box::from_raw(deck));
+    }
+}
+
+/// Loads `pcm` (ownership passes to the deck) for playback at `output_rate`.
+///
+/// # Safety
+/// `deck` must be live; `pcm` must be a live pointer from [`pcm_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_load(deck: *mut Deck, pcm: *mut Pcm, output_rate: u32) {
+    (*deck).load(Arc::from(Box::from_raw(pcm)), output_rate.max(1));
+}
+
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_unload(deck: *mut Deck) {
+    (*deck).unload();
+}
+
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_set_playing(deck: *mut Deck, on: u32) {
+    (*deck).set_playing(on != 0);
+}
+
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_playing(deck: *const Deck) -> u32 {
+    (*deck).playing as u32
+}
+
+/// Position in track frames.
+///
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_pos(deck: *const Deck) -> f64 {
+    (*deck).pos
+}
+
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_frames(deck: *const Deck) -> f64 {
+    (*deck).frames()
+}
+
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_seek(deck: *mut Deck, frames: f64) {
+    (*deck).seek_frames(frames);
+}
+
+/// Signed playback rate, 1 = normal.
+///
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_set_rate(deck: *mut Deck, rate: f64) {
+    (*deck).rate = rate;
+}
+
+/// Jog override while `held`; released otherwise.
+///
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_set_scrub(deck: *mut Deck, held: u32, rate: f64) {
+    (*deck).set_scrub((held != 0).then_some(rate));
+}
+
+/// A loop in track frames while `on`; cleared otherwise.
+///
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_set_loop(deck: *mut Deck, on: u32, start: f64, end: f64) {
+    (*deck).looping = (on != 0).then_some(Loop { start, end });
+}
+
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_set_keylock(deck: *mut Deck, on: u32) {
+    (*deck).set_keylock(on != 0);
+}
+
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_ramp(
+    deck: *mut Deck,
+    from: f64,
+    to: f64,
+    frames: u32,
+    then_pause: u32,
+) {
+    (*deck).ramp(from, to, frames, then_pause != 0);
+}
+
+/// Whether playback ran off the end since the last call.
+///
+/// # Safety
+/// `deck` must be a live pointer from [`deck_new`].
+#[no_mangle]
+pub unsafe extern "C" fn deck_take_ended(deck: *mut Deck) -> u32 {
+    (*deck).take_ended() as u32
+}
+
+/// Renders `frames` output frames into `left`/`right`.
+///
+/// # Safety
+/// `deck` must be live and both buffers must hold `frames` f32s.
+#[no_mangle]
+pub unsafe extern "C" fn deck_render(
+    deck: *mut Deck,
+    left: *mut f32,
+    right: *mut f32,
+    frames: u32,
+) {
+    let deck = &mut *deck;
+    let n = frames as usize;
+    let left = std::slice::from_raw_parts_mut(left, n);
+    let right = std::slice::from_raw_parts_mut(right, n);
+    for i in 0..n {
+        let frame = deck.render();
+        left[i] = frame[0];
+        right[i] = frame[1];
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -345,6 +519,51 @@ mod tests {
             *ptr.add(255) = 1.0;
             assert_eq!(*ptr.add(255), 1.0);
             free_f32(ptr, 256);
+        }
+    }
+
+    #[test]
+    fn a_deck_plays_a_loaded_track_loops_and_ends() {
+        let frames = 1000u32;
+        let pcm = pcm_new(frames, 48000);
+        let deck = deck_new();
+        let mut left = vec![0f32; 128];
+        let mut right = vec![0f32; 128];
+        unsafe {
+            let samples = pcm_samples(pcm);
+            for i in 0..frames as usize {
+                *samples.add(i * 2) = i as f32 / frames as f32;
+                *samples.add(i * 2 + 1) = -(i as f32) / frames as f32;
+            }
+            deck_load(deck, pcm, 48000);
+            assert_eq!(deck_frames(deck), 1000.0);
+            deck_set_loop(deck, 1, 100.0, 200.0);
+            deck_seek(deck, 150.0);
+            deck_set_playing(deck, 1);
+            deck_render(deck, left.as_mut_ptr(), right.as_mut_ptr(), 75);
+            assert!((deck_pos(deck) - 125.0).abs() < 1e-9);
+            assert!(left[0] > 0.14 && right[0] < -0.14);
+            deck_set_loop(deck, 0, 0.0, 0.0);
+            deck_set_rate(deck, 8.0);
+            for _ in 0..2 {
+                deck_render(deck, left.as_mut_ptr(), right.as_mut_ptr(), 128);
+            }
+            assert_eq!(deck_playing(deck), 0);
+            assert_eq!(deck_take_ended(deck), 1);
+            assert_eq!(deck_take_ended(deck), 0);
+            deck_set_scrub(deck, 1, -1.0);
+            deck_render(deck, left.as_mut_ptr(), right.as_mut_ptr(), 100);
+            assert!((deck_pos(deck) - 900.0).abs() < 1e-9);
+            deck_set_scrub(deck, 0, 0.0);
+            deck_set_keylock(deck, 1);
+            deck_ramp(deck, -3.0, 0.0, 100, 1);
+            deck_set_playing(deck, 1);
+            deck_unload(deck);
+            assert_eq!(deck_frames(deck), 0.0);
+            deck_render(deck, left.as_mut_ptr(), right.as_mut_ptr(), 128);
+            assert!(left.iter().all(|v| *v == 0.0));
+            deck_free(deck);
+            pcm_free(pcm_new(10, 44100));
         }
     }
 

@@ -643,7 +643,7 @@ impl Mixer {
     }
 
     fn set_playing(&mut self, i: usize, playing: bool) {
-        self.channels[i].deck.playing = playing;
+        self.channels[i].deck.set_playing(playing);
         let mut s = self.state.lock().unwrap();
         Self::deck_state(&mut s, i).playing = playing;
         drop(s);
@@ -757,7 +757,9 @@ impl Mixer {
             }
             Scrub { deck, rate } => {
                 if let Some(i) = deck_index(&deck).filter(|&i| self.ready(i)) {
-                    self.channels[i].deck.scrub = rate.map(|r| r.clamp(-8.0, 8.0) as f64);
+                    self.channels[i]
+                        .deck
+                        .set_scrub(rate.map(|r| r.clamp(-8.0, 8.0) as f64));
                 }
             }
             Backspin { deck } => {
@@ -924,7 +926,7 @@ impl Mixer {
             }
             Keylock { deck, on } => {
                 if let Some(i) = deck_index(&deck) {
-                    self.channels[i].deck.keylock = on;
+                    self.channels[i].deck.set_keylock(on);
                     let mut s = self.state.lock().unwrap();
                     Self::deck_state(&mut s, i).keylock = on;
                     drop(s);

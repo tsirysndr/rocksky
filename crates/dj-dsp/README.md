@@ -12,7 +12,7 @@ Rust sources). One definition of how the console sounds.
 | Module  | What it holds                                                                                          |
 | ------- | ------------------------------------------------------------------------------------------------------ |
 | `pcm`   | `Pcm` (interleaved stereo f32 at the file's rate) and `ReplayGainTag`                                  |
-| `deck`  | `Deck`: fractional-rate playback, loops, cues, scrub, backspin, granular keylock                       |
+| `deck`  | `Deck`: fractional-rate playback, loops, cues, scrub, rate ramps, granular keylock                     |
 | `eq`    | RBJ biquads, the two-stage full-kill isolator EQ, the sweep filter, the knob laws                      |
 | `fx`    | One-at-a-time deck effects: echo, reverb, flanger, phaser, resonant filter, bitcrusher                 |
 | `mixer` | `Strip` (trim, EQ, filter, fx, cue send, fader, crossfader share), `MasterBus` (gain and limiter), laws |

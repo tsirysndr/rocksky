@@ -2,7 +2,7 @@
 // crates/dj-dsp-wasm. The binary is committed under wasm/ and rebuilt with
 // `bun run wasm`; CI fails when the two drift apart. This module is the typed
 // edge over its exports, used on the main thread for tests and tooling; the
-// AudioWorklet in stripWorklet.ts drives the same exports from its own scope.
+// AudioWorklet in channelWorklet.ts drives the same exports from its own scope.
 
 import { FX_KINDS, type FxKind } from "./fx";
 
@@ -39,6 +39,31 @@ export interface DspExports {
     frames: number,
   ): void;
   strip_peak(strip: number, ch: number): number;
+  pcm_new(frames: number, sampleRate: number): number;
+  pcm_samples(pcm: number): number;
+  pcm_free(pcm: number): void;
+  deck_new(): number;
+  deck_free(deck: number): void;
+  deck_load(deck: number, pcm: number, outputRate: number): void;
+  deck_unload(deck: number): void;
+  deck_set_playing(deck: number, on: number): void;
+  deck_playing(deck: number): number;
+  deck_pos(deck: number): number;
+  deck_frames(deck: number): number;
+  deck_seek(deck: number, frames: number): void;
+  deck_set_rate(deck: number, rate: number): void;
+  deck_set_scrub(deck: number, held: number, rate: number): void;
+  deck_set_loop(deck: number, on: number, start: number, end: number): void;
+  deck_set_keylock(deck: number, on: number): void;
+  deck_ramp(
+    deck: number,
+    from: number,
+    to: number,
+    frames: number,
+    thenPause: number,
+  ): void;
+  deck_take_ended(deck: number): number;
+  deck_render(deck: number, left: number, right: number, frames: number): void;
   master_new(rate: number): number;
   master_free(master: number): void;
   master_set_gain(master: number, value: number): void;

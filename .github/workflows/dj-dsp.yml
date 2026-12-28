@@ -52,4 +52,4 @@ jobs:
       run: node packages/dj-engine/wasm/stamp.mjs check
     - name: The committed wasm must pass the engine's tests
       working-directory: packages/dj-engine
-      run: bunx vitest@3 run src/dsp.test.ts src/stripWorklet.test.ts
+      run: bunx vitest@3 run src/dsp.test.ts src/channelWorklet.test.ts

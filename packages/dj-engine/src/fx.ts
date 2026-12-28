@@ -1,5 +1,5 @@
 // The deck effects as the console names them. The circuits themselves are
-// the Rust strip in crates/dj-dsp, run in wasm by stripWorklet.ts; the index
+// the Rust strip in crates/dj-dsp, run in wasm by channelWorklet.ts; the index
 // in FX_KINDS is the effect code the wasm side takes.
 
 export type FxKind =

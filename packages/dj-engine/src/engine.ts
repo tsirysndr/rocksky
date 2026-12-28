@@ -7,6 +7,11 @@ import {
   nearestBeat,
   type Peaks,
 } from "./analysis";
+import {
+  CHANNEL_PROCESSOR_NAME,
+  CHANNEL_WORKLET_SOURCE,
+  MASTER_PROCESSOR_NAME,
+} from "./channelWorklet";
 import { fxCode, loadDspWasm } from "./dsp";
 import { fetchAudio } from "./fetchAudio";
 import type { FxKind } from "./fx";
@@ -25,13 +30,7 @@ import {
   rockboxDecoderAvailable,
 } from "./rockboxDecode";
 import type { Signaller } from "./signal";
-import {
-  MASTER_PROCESSOR_NAME,
-  STRIP_PROCESSOR_NAME,
-  STRIP_WORKLET_SOURCE,
-} from "./stripWorklet";
 import { atPhraseBoundary, planTransition, syncPitch } from "./transition";
-import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
 // The DJ engine: two worklet decks through a mixer into the speakers, with a
 // separate cue bus for headphones. It lives outside React as a singleton so a
@@ -226,10 +225,9 @@ const dB = (v: number) => 10 ** (v / 20);
 class Deck {
   readonly id: DeckId;
   private engine: DjEngine;
+  /** The deck and its strip (trim, EQ, filter, effect, cue send, fader,
+   * crossfader share): the Rust channel in wasm, see channelWorklet.ts. */
   node!: AudioWorkletNode;
-  /** Trim, EQ, filter, effect, cue send, fader and crossfader share: the
-   * Rust strip in wasm, see stripWorklet.ts. */
-  strip!: AudioWorkletNode;
   peaks: Peaks | null = null;
   sampleRate = 44100;
   private lastPos = 0;
@@ -253,15 +251,9 @@ class Deck {
     wasm: ArrayBuffer,
   ) {
     this.sampleRate = ctx.sampleRate;
-    this.node = new AudioWorkletNode(ctx, DECK_PROCESSOR_NAME, {
-      numberOfInputs: 0,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-    });
-    this.node.port.onmessage = (e) => this.onMessage(e.data);
     const fx = this.state.fx;
-    this.strip = new AudioWorkletNode(ctx, STRIP_PROCESSOR_NAME, {
-      numberOfInputs: 1,
+    this.node = new AudioWorkletNode(ctx, CHANNEL_PROCESSOR_NAME, {
+      numberOfInputs: 0,
       numberOfOutputs: 2,
       outputChannelCount: [2, 2],
       processorOptions: {
@@ -281,12 +273,9 @@ class Deck {
         },
       },
     });
-    this.strip.port.onmessage = (e) => {
-      if (e.data?.type === "levels") this.levelPeaks = e.data.levels;
-    };
-    this.node.connect(this.strip);
-    this.strip.connect(master, 0);
-    this.strip.connect(cueBus, 1);
+    this.node.port.onmessage = (e) => this.onMessage(e.data);
+    this.node.connect(master, 0);
+    this.node.connect(cueBus, 1);
   }
 
   get state(): DeckState {
@@ -315,19 +304,23 @@ class Deck {
     this.engine.patchDeck(this.id, patch);
   }
 
-  /** Controls for the strip; dropped until the graph exists, which `build`
-   * then seeds from the state. */
-  private postStrip(message: unknown) {
-    this.strip?.port.postMessage(message);
-  }
-
+  /** A message for the channel; dropped until the graph exists, which
+   * `build` then seeds from the state. */
   private post(message: unknown, transfer?: Transferable[]) {
+    if (!this.node) return;
     if (transfer) this.node.port.postMessage(message, transfer);
     else this.node.port.postMessage(message);
   }
 
-  private onMessage(m: { type: string; pos?: number; playing?: boolean }) {
-    if (m.type === "pos") {
+  private onMessage(m: {
+    type: string;
+    pos?: number;
+    playing?: boolean;
+    levels?: [number, number];
+  }) {
+    if (m.type === "levels") {
+      if (m.levels) this.levelPeaks = m.levels;
+    } else if (m.type === "pos") {
       this.lastPos = m.pos ?? 0;
       this.lastTime = this.engine.ctx.currentTime;
       this.rateNow = m.playing ? this.effectiveRate() : 0;
@@ -845,7 +838,7 @@ class Deck {
       });
       return;
     }
-    this.postStrip({
+    this.post({
       type: "effect",
       kind: fx.on ? fxCode(fx.kind) : -1,
       amount: fx.amount,
@@ -864,7 +857,7 @@ class Deck {
   }
 
   private applyTrim() {
-    this.postStrip({
+    this.post({
       type: "trim",
       gain: dB(this.state.gain * 12),
     });
@@ -872,12 +865,12 @@ class Deck {
 
   /** The loaded track's ReplayGain, which the strip folds into the trim. */
   private applyReplay() {
-    this.postStrip({ type: "replay", factor: this.replay });
+    this.post({ type: "replay", factor: this.replay });
   }
 
   /** This deck's constant-power share for a crossfader position. */
   setCross(x: number) {
-    this.postStrip({
+    this.post({
       type: "cross",
       gain: crossfaderGain(this.id, x),
     });
@@ -885,7 +878,7 @@ class Deck {
 
   private applyEq() {
     const { eq, kills } = this.state;
-    this.postStrip({ type: "eq", eq, kills });
+    this.post({ type: "eq", eq, kills });
   }
 
   setEq(band: 0 | 1 | 2, v: number) {
@@ -921,7 +914,7 @@ class Deck {
       this.cmdRt("filter", { value: v });
       return;
     }
-    this.postStrip({ type: "filter", value: v });
+    this.post({ type: "filter", value: v });
   }
 
   setFader(v: number) {
@@ -930,7 +923,7 @@ class Deck {
       this.cmdRt("fader", { value: v });
       return;
     }
-    this.postStrip({ type: "fader", value: v });
+    this.post({ type: "fader", value: v });
   }
 
   setHeadphones(on: boolean) {
@@ -939,7 +932,7 @@ class Deck {
       this.cmd("headphones", { on });
       return;
     }
-    this.postStrip({ type: "cueSend", on });
+    this.post({ type: "cueSend", on });
   }
 }
 
@@ -993,7 +986,7 @@ export class DjEngine {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
   private rttTimer: number | null = null;
-  /** Gain and limiter: the Rust master bus in wasm, see stripWorklet.ts. */
+  /** Gain and limiter: the Rust master bus in wasm, see channelWorklet.ts. */
   private master!: AudioWorkletNode;
   private cueBus!: GainNode;
   private cueAudio: HTMLAudioElement | null = null;
@@ -1320,7 +1313,7 @@ export class DjEngine {
       const ctx = new AudioContext({ latencyHint: "interactive" });
       this.ctx = ctx;
       const url = URL.createObjectURL(
-        new Blob([DECK_WORKLET_SOURCE, STRIP_WORKLET_SOURCE], {
+        new Blob([CHANNEL_WORKLET_SOURCE], {
           type: "application/javascript",
         }),
       );

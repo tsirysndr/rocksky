@@ -109,7 +109,32 @@ impl Deck {
 
     pub fn backspin(&mut self, output_rate: u32) {
         let frames = (output_rate as f64 * 0.9) as u32;
-        self.ramp = Some((-3.0, 0.0, frames, frames, true));
+        self.ramp(-3.0, 0.0, frames, true);
+    }
+
+    /// Glides the rate from `from` to `to` over `frames`, then pauses if asked.
+    pub fn ramp(&mut self, from: f64, to: f64, frames: u32, then_pause: bool) {
+        let frames = frames.max(1);
+        self.ramp = Some((from, to, frames, frames, then_pause));
+    }
+
+    /// Transport: starting or stopping cancels any rate glide in progress.
+    pub fn set_playing(&mut self, on: bool) {
+        self.playing = on;
+        self.ramp = None;
+    }
+
+    /// Jog override; letting go re-anchors the keylock grains on the playhead.
+    pub fn set_scrub(&mut self, rate: Option<f64>) {
+        self.scrub = rate;
+        if rate.is_none() {
+            self.reset_grains();
+        }
+    }
+
+    pub fn set_keylock(&mut self, on: bool) {
+        self.keylock = on;
+        self.reset_grains();
     }
 
     /// Takes the "track ended" flag set by the audio thread.
@@ -316,6 +341,29 @@ mod tests {
         let locked = zero_crossings(true);
         assert!((plain as i32 - 62).abs() <= 2, "{plain}");
         assert!((locked as i32 - 50).abs() <= 3, "{locked}");
+    }
+
+    #[test]
+    fn transport_cancels_a_ramp_and_release_reanchors_the_grains() {
+        let mut d = Deck::new();
+        d.load(pcm(10_000), 48000);
+        d.set_playing(true);
+        d.ramp(2.0, 0.0, 1000, true);
+        d.set_playing(false);
+        for _ in 0..10 {
+            d.render();
+        }
+        assert_eq!(d.pos, 0.0);
+        d.set_playing(true);
+        d.set_scrub(Some(2.0));
+        for _ in 0..10 {
+            d.render();
+        }
+        assert!((d.pos - 20.0).abs() < 1e-9);
+        d.set_keylock(true);
+        d.set_scrub(None);
+        assert_eq!(d.grain_a, d.pos);
+        assert_eq!(d.grain_phase, 0);
     }
 
     #[test]
