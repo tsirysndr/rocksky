@@ -2,7 +2,7 @@
   "name": "@rocksky/dj-engine",
   "version": "0.1.0",
   "private": true,
-  "description": "The Rocksky DJ console engine shared by web and desktop: the Rust decks, channel strips and master bus (playback, loops, keylock, trim, EQ, filter, effects, fader, crossfader, limiter) in wasm, tempo analysis, waveforms, MIDI learn, and the remote engine protocol over WebRTC",
+  "description": "The Rocksky DJ console engine shared by web and desktop: the Rust decks, channel strips and master bus (playback, loops, keylock, trim, EQ, filter, effects, fader, crossfader, limiter, tempo analysis, waveforms) in wasm, MIDI learn, and the remote engine protocol over WebRTC",
   "type": "module",
   "exports": {
     "./*": "./src/*.ts"

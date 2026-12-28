@@ -1,34 +1,119 @@
 // Everything the console wants to know about a decoded track that the audio
 // graph itself does not: waveform peaks for drawing, a tempo when the library
-// has none, and where the beats fall.
+// has none, and where the beats fall. The analysis is the Rust `tempo` module
+// in crates/dj-dsp, the same one playerd runs, called through the main-thread
+// wasm instance; the track is copied into its memory for the duration of the
+// call. The grid helpers at the end are plain arithmetic shared with the UI.
 
+import type { DspExports } from "./dsp";
+
+/** Frames per waveform bin; matches `tempo::PEAK_SAMPLES`. */
 export const PEAK_SAMPLES = 256;
 
 export interface Peaks {
-  /** Max absolute sample per bin of PEAK_SAMPLES samples. */
+  /** Max absolute sample per bin of PEAK_SAMPLES samples, 0..1. */
   bins: Float32Array;
   sampleRate: number;
 }
 
-export function computePeaks(buffer: AudioBuffer): Peaks {
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) =>
-    buffer.getChannelData(c),
+export interface Tempo {
+  bpm: number;
+  /** Seconds from the start of the track to a beat. */
+  offset: number;
+}
+
+/** Runs `work` with the buffer interleaved into a wasm track, then frees it. */
+function withTrack<T>(
+  dsp: DspExports,
+  buffer: AudioBuffer,
+  work: (pcm: number) => T,
+): T {
+  const frames = buffer.length;
+  const left = buffer.getChannelData(0);
+  const right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+  const pcm = dsp.pcm_new(frames, buffer.sampleRate);
+  const samples = new Float32Array(
+    dsp.memory.buffer,
+    dsp.pcm_samples(pcm),
+    frames * 2,
   );
-  const count = Math.ceil(buffer.length / PEAK_SAMPLES);
-  const bins = new Float32Array(count);
-  for (let b = 0; b < count; b++) {
-    const start = b * PEAK_SAMPLES;
-    const end = Math.min(buffer.length, start + PEAK_SAMPLES);
-    let peak = 0;
-    for (const ch of channels) {
-      for (let i = start; i < end; i++) {
-        const v = Math.abs(ch[i]);
-        if (v > peak) peak = v;
-      }
-    }
-    bins[b] = peak;
+  for (let i = 0, j = 0; i < frames; i++, j += 2) {
+    samples[j] = left[i];
+    samples[j + 1] = right[i];
   }
-  return { bins, sampleRate: buffer.sampleRate };
+  try {
+    return work(pcm);
+  } finally {
+    dsp.pcm_free(pcm);
+  }
+}
+
+// Views are taken after each call: the analysis allocates its curves, which
+// can grow the memory and detach anything created earlier.
+function peaksOf(dsp: DspExports, pcm: number, sampleRate: number): Peaks {
+  const len = dsp.pcm_peaks_len(pcm);
+  const out = dsp.alloc_u8(len);
+  dsp.pcm_peaks(pcm, out, len);
+  const bytes = new Uint8Array(dsp.memory.buffer, out, len);
+  const bins = Float32Array.from(bytes, (b) => b / 255);
+  dsp.free_u8(out, len);
+  return { bins, sampleRate };
+}
+
+function tempoOf(dsp: DspExports, pcm: number): Tempo | null {
+  const out = dsp.alloc_f32(2);
+  const found = dsp.pcm_tempo(pcm, out);
+  const values = new Float32Array(dsp.memory.buffer, out, 2);
+  const tempo = found ? { bpm: values[0], offset: values[1] } : null;
+  dsp.free_f32(out, 2);
+  return tempo;
+}
+
+/** Waveform and tempo in one pass; a known `bpm` only needs its beat phase. */
+export function analyzeTrack(
+  dsp: DspExports,
+  buffer: AudioBuffer,
+  bpm: number | null,
+): { peaks: Peaks; tempo: Tempo | null } {
+  return withTrack(dsp, buffer, (pcm) => ({
+    peaks: peaksOf(dsp, pcm, buffer.sampleRate),
+    tempo:
+      bpm && bpm > 0
+        ? { bpm, offset: dsp.pcm_beat_offset(pcm, bpm) }
+        : tempoOf(dsp, pcm),
+  }));
+}
+
+export function computePeaks(dsp: DspExports, buffer: AudioBuffer): Peaks {
+  return withTrack(dsp, buffer, (pcm) => peaksOf(dsp, pcm, buffer.sampleRate));
+}
+
+/**
+ * Tempo by autocorrelation of an onset curve over 60–200 BPM, refined to a
+ * fraction of a frame by a comb that also yields the phase; null when the
+ * track is too short to tell.
+ */
+export function analyzeTempo(
+  dsp: DspExports,
+  buffer: AudioBuffer,
+): Tempo | null {
+  return withTrack(dsp, buffer, (pcm) => tempoOf(dsp, pcm));
+}
+
+export function estimateBpm(
+  dsp: DspExports,
+  buffer: AudioBuffer,
+): number | null {
+  return analyzeTempo(dsp, buffer)?.bpm ?? null;
+}
+
+/** The beat phase (seconds into the first period) that lines up most onsets. */
+export function estimateBeatOffset(
+  dsp: DspExports,
+  buffer: AudioBuffer,
+  bpm: number,
+): number {
+  return withTrack(dsp, buffer, (pcm) => dsp.pcm_beat_offset(pcm, bpm));
 }
 
 /** Peaks re-binned to `width` columns covering [from, to) seconds. */
@@ -55,121 +140,6 @@ export function peaksForRange(
     columns[x] = peak;
   }
   return columns;
-}
-
-const HOP = 512;
-const ANALYSIS_SECONDS = 90;
-
-interface Onsets {
-  curve: Float32Array;
-  /** Frames per second of the curve. */
-  rate: number;
-}
-
-/** Half-wave rectified energy flux at HOP resolution: a cheap onset curve. */
-function onsetCurve(buffer: AudioBuffer): Onsets {
-  const frames = Math.min(buffer.length, buffer.sampleRate * ANALYSIS_SECONDS);
-  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) =>
-    buffer.getChannelData(c),
-  );
-  const count = Math.floor(frames / HOP);
-  const energy = new Float32Array(count);
-  for (let f = 0; f < count; f++) {
-    let sum = 0;
-    const start = f * HOP;
-    for (const ch of channels) {
-      for (let i = start; i < start + HOP; i++) sum += ch[i] * ch[i];
-    }
-    energy[f] = Math.sqrt(sum / (HOP * channels.length));
-  }
-  const curve = new Float32Array(count);
-  for (let f = 1; f < count; f++) {
-    const d = energy[f] - energy[f - 1];
-    curve[f] = d > 0 ? d : 0;
-  }
-  return { curve, rate: buffer.sampleRate / HOP };
-}
-
-function interpolated(curve: Float32Array, x: number): number {
-  const i = Math.floor(x);
-  if (i < 0 || i + 1 >= curve.length) return 0;
-  return curve[i] + (curve[i + 1] - curve[i]) * (x - i);
-}
-
-/**
- * How well a grid of `period` frames starting at `phase` lands on onsets. A
- * fractional period only tells over many beats, which is exactly what the
- * comb accumulates — unlike a single-lag autocorrelation, which cannot see
- * past the frame grid.
- */
-function combScore(curve: Float32Array, period: number, phase: number): number {
-  let sum = 0;
-  for (let t = phase; t < curve.length; t += period)
-    sum += interpolated(curve, t);
-  return sum;
-}
-
-function bestPhase(
-  curve: Float32Array,
-  period: number,
-): { phase: number; score: number } {
-  let best = { phase: 0, score: -1 };
-  for (let phase = 0; phase < period; phase += 0.5) {
-    const score = combScore(curve, period, phase);
-    if (score > best.score) best = { phase, score };
-  }
-  return best;
-}
-
-export interface Tempo {
-  bpm: number;
-  /** Seconds from the start of the track to a beat. */
-  offset: number;
-}
-
-/**
- * Tempo by autocorrelation of the onset curve over 60–200 BPM (nudged toward
- * 90–150, where a stray half or double period is the likelier mistake),
- * refined to a fraction of a frame by the comb, which also yields the phase.
- */
-export function analyzeTempo(buffer: AudioBuffer): Tempo | null {
-  const { curve, rate } = onsetCurve(buffer);
-  if (curve.length < rate * 10) return null;
-  const minLag = Math.floor((rate * 60) / 200);
-  const maxLag = Math.ceil((rate * 60) / 60);
-  let best = 0;
-  let bestLag = 0;
-  for (let lag = minLag; lag <= maxLag; lag++) {
-    let sum = 0;
-    for (let i = lag; i < curve.length; i++) sum += curve[i] * curve[i - lag];
-    const bpm = (rate * 60) / lag;
-    const weight = bpm >= 90 && bpm <= 150 ? 1 : 0.85;
-    const score = (sum / (curve.length - lag)) * weight;
-    if (score > best) {
-      best = score;
-      bestLag = lag;
-    }
-  }
-  if (!bestLag) return null;
-  let fine = { period: bestLag, phase: 0, score: -1 };
-  for (let period = bestLag - 1; period <= bestLag + 1; period += 0.01) {
-    const { phase, score } = bestPhase(curve, period);
-    if (score > fine.score) fine = { period, phase, score };
-  }
-  return {
-    bpm: Math.round(((rate * 60) / fine.period) * 100) / 100,
-    offset: fine.phase / rate,
-  };
-}
-
-export function estimateBpm(buffer: AudioBuffer): number | null {
-  return analyzeTempo(buffer)?.bpm ?? null;
-}
-
-/** The beat phase (seconds into the first period) that lines up most onsets. */
-export function estimateBeatOffset(buffer: AudioBuffer, bpm: number): number {
-  const { curve, rate } = onsetCurve(buffer);
-  return bestPhase(curve, (rate * 60) / bpm).phase / rate;
 }
 
 export function beatLength(bpm: number): number {

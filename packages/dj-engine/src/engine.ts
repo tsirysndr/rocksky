@@ -1,9 +1,7 @@
 import {
-  analyzeTempo,
+  analyzeTrack,
   beatLength,
   beatPhase,
-  computePeaks,
-  estimateBeatOffset,
   nearestBeat,
   type Peaks,
 } from "./analysis";
@@ -12,7 +10,7 @@ import {
   CHANNEL_WORKLET_SOURCE,
   MASTER_PROCESSOR_NAME,
 } from "./channelWorklet";
-import { fxCode, loadDspWasm } from "./dsp";
+import { type DspExports, fxCode, instantiateDsp, loadDspWasm } from "./dsp";
 import { fetchAudio } from "./fetchAudio";
 import type { FxKind } from "./fx";
 import {
@@ -423,11 +421,11 @@ class Deck {
       const rg = readReplayGain(bytes);
       const buffer = await this.engine.decode(bytes, contentType, track.url);
       if (abort.signal.aborted) return;
-      const peaks = computePeaks(buffer);
-      const tempo =
-        track.bpm && track.bpm > 0
-          ? { bpm: track.bpm, offset: estimateBeatOffset(buffer, track.bpm) }
-          : analyzeTempo(buffer);
+      const { peaks, tempo } = analyzeTrack(
+        this.engine.dsp,
+        buffer,
+        track.bpm ?? null,
+      );
       const bpm = tempo?.bpm ?? null;
       const beatOffset = tempo?.offset ?? 0;
       const channels = Array.from(
@@ -988,6 +986,8 @@ export class DjEngine {
   private rttTimer: number | null = null;
   /** Gain and limiter: the Rust master bus in wasm, see channelWorklet.ts. */
   private master!: AudioWorkletNode;
+  /** The main thread's own instance of the DSP, for track analysis. */
+  dsp!: DspExports;
   private cueBus!: GainNode;
   private cueAudio: HTMLAudioElement | null = null;
   private decks: Record<DeckId, Deck>;
@@ -1324,6 +1324,7 @@ export class DjEngine {
         URL.revokeObjectURL(url);
       }
       const dsp = await wasm;
+      this.dsp = instantiateDsp(dsp);
       this.master = new AudioWorkletNode(ctx, MASTER_PROCESSOR_NAME, {
         numberOfInputs: 1,
         numberOfOutputs: 1,

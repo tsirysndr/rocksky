@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  analyzeTrack,
   beatPhase,
   computePeaks,
   estimateBeatOffset,
@@ -7,6 +10,9 @@ import {
   nearestBeat,
   peaksForRange,
 } from "./analysis";
+import { DSP_WASM_URL, instantiateDsp } from "./dsp";
+
+const dsp = instantiateDsp(readFileSync(fileURLToPath(DSP_WASM_URL)));
 
 // A click track stands in for an AudioBuffer: decoded audio is just channels
 // of samples plus a rate, which is all the analysis reads.
@@ -37,19 +43,19 @@ function clickTrack(
 describe("DJ analysis", () => {
   it("finds the tempo of a click track to within a tenth of a BPM", () => {
     for (const bpm of [96, 128, 174]) {
-      const found = estimateBpm(clickTrack(bpm, 30));
+      const found = estimateBpm(dsp, clickTrack(bpm, 30));
       expect(found).not.toBeNull();
       expect(Math.abs((found ?? 0) - bpm)).toBeLessThan(0.1);
     }
   });
 
   it("anchors the beat grid on the first click", () => {
-    const offset = estimateBeatOffset(clickTrack(120, 30, 0.2), 120);
+    const offset = estimateBeatOffset(dsp, clickTrack(120, 30, 0.2), 120);
     expect(Math.abs(offset - 0.2)).toBeLessThan(0.03);
   });
 
   it("gives up on audio too short to hear a tempo", () => {
-    expect(estimateBpm(clickTrack(128, 2))).toBeNull();
+    expect(estimateBpm(dsp, clickTrack(128, 2))).toBeNull();
   });
 
   it("snaps to the nearest grid line and reports the phase within a beat", () => {
@@ -59,8 +65,19 @@ describe("DJ analysis", () => {
     expect(beatPhase(0.1, 120, 0.25)).toBeCloseTo(0.7);
   });
 
+  it("analyses waveform and grid in one pass, trusting a known tempo", () => {
+    const known = analyzeTrack(dsp, clickTrack(128, 30, 0.2), 128);
+    expect(known.tempo).not.toBeNull();
+    expect(known.tempo?.bpm).toBe(128);
+    expect(Math.abs((known.tempo?.offset ?? 0) - 0.2)).toBeLessThan(0.03);
+    expect(known.peaks.bins.length).toBe(Math.ceil((30 * 22050) / 256));
+    const found = analyzeTrack(dsp, clickTrack(96, 30), null);
+    expect(Math.abs((found.tempo?.bpm ?? 0) - 96)).toBeLessThan(0.1);
+    expect(analyzeTrack(dsp, clickTrack(96, 2), null).tempo).toBeNull();
+  });
+
   it("re-bins peaks to any width without reading past the track", () => {
-    const peaks = computePeaks(clickTrack(120, 4));
+    const peaks = computePeaks(dsp, clickTrack(120, 4));
     expect(peaks.bins.length).toBe(Math.ceil((4 * 22050) / 256));
     const columns = peaksForRange(peaks, -1, 5, 60);
     expect(columns.length).toBe(60);

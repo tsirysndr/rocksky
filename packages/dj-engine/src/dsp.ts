@@ -39,9 +39,15 @@ export interface DspExports {
     frames: number,
   ): void;
   strip_peak(strip: number, ch: number): number;
+  alloc_u8(len: number): number;
+  free_u8(ptr: number, len: number): void;
   pcm_new(frames: number, sampleRate: number): number;
   pcm_samples(pcm: number): number;
   pcm_free(pcm: number): void;
+  pcm_peaks_len(pcm: number): number;
+  pcm_peaks(pcm: number, out: number, len: number): void;
+  pcm_tempo(pcm: number, out: number): number;
+  pcm_beat_offset(pcm: number, bpm: number): number;
   deck_new(): number;
   deck_free(deck: number): void;
   deck_load(deck: number, pcm: number, outputRate: number): void;

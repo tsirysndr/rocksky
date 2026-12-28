@@ -8,6 +8,7 @@
 //! follow [`FX_KINDS`] with -1 for bypass.
 
 use rocksky_dj_dsp::mixer::{glide_coeff as glide, MasterBus, Strip};
+use rocksky_dj_dsp::tempo;
 use rocksky_dj_dsp::{Deck, FxKind, Loop, Pcm};
 use std::sync::Arc;
 
@@ -267,6 +268,71 @@ pub unsafe extern "C" fn pcm_free(pcm: *mut Pcm) {
     if !pcm.is_null() {
         drop(Box::from_raw(pcm));
     }
+}
+
+/// A zeroed byte buffer; release it with [`free_u8`].
+#[no_mangle]
+pub extern "C" fn alloc_u8(len: u32) -> *mut u8 {
+    let mut buffer = vec![0u8; len as usize];
+    let ptr = buffer.as_mut_ptr();
+    std::mem::forget(buffer);
+    ptr
+}
+
+/// # Safety
+/// `ptr` and `len` must come from one [`alloc_u8`] call, freed once.
+#[no_mangle]
+pub unsafe extern "C" fn free_u8(ptr: *mut u8, len: u32) {
+    drop(Vec::from_raw_parts(ptr, len as usize, len as usize));
+}
+
+/// How many waveform bins [`pcm_peaks`] writes: one per `tempo::PEAK_SAMPLES` frames.
+///
+/// # Safety
+/// `pcm` must be a live pointer from [`pcm_new`].
+#[no_mangle]
+pub unsafe extern "C" fn pcm_peaks_len(pcm: *const Pcm) -> u32 {
+    (*pcm).frames().div_ceil(tempo::PEAK_SAMPLES) as u32
+}
+
+/// Waveform peaks quantised to bytes, at most `len` of them into `out`.
+///
+/// # Safety
+/// `pcm` must be live and `out` must hold `len` bytes.
+#[no_mangle]
+pub unsafe extern "C" fn pcm_peaks(pcm: *const Pcm, out: *mut u8, len: u32) {
+    let bins = tempo::peaks(&*pcm);
+    let n = bins.len().min(len as usize);
+    std::ptr::copy_nonoverlapping(bins.as_ptr(), out, n);
+}
+
+/// Tempo estimate: writes [bpm, beat offset in seconds] to `out` and returns
+/// 1, or returns 0 when the track is too short to tell.
+///
+/// # Safety
+/// `pcm` must be live and `out` must hold two f32s.
+#[no_mangle]
+pub unsafe extern "C" fn pcm_tempo(pcm: *const Pcm, out: *mut f32) -> u32 {
+    match tempo::analyze_tempo(&*pcm) {
+        Some(t) => {
+            *out = t.bpm;
+            *out.add(1) = t.offset;
+            1
+        }
+        None => 0,
+    }
+}
+
+/// The beat phase in seconds for a tempo the library already knows.
+///
+/// # Safety
+/// `pcm` must be a live pointer from [`pcm_new`].
+#[no_mangle]
+pub unsafe extern "C" fn pcm_beat_offset(pcm: *const Pcm, bpm: f32) -> f32 {
+    if bpm <= 0.0 {
+        return 0.0;
+    }
+    tempo::beat_offset(&*pcm, bpm)
 }
 
 #[no_mangle]
@@ -564,6 +630,54 @@ mod tests {
             assert!(left.iter().all(|v| *v == 0.0));
             deck_free(deck);
             pcm_free(pcm_new(10, 44100));
+        }
+    }
+
+    /// A 128 BPM click track whose first click lands at `first_beat` seconds.
+    unsafe fn click_track(first_beat: f32) -> *mut Pcm {
+        let rate = 22050u32;
+        let seconds = 30.0f32;
+        let frames = (seconds * rate as f32) as u32;
+        let pcm = pcm_new(frames, rate);
+        let samples = pcm_samples(pcm);
+        let mut t = first_beat;
+        while t < seconds {
+            let start = (t * rate as f32) as usize;
+            for i in 0..400 {
+                if start + i < frames as usize {
+                    let v = 0.9 * (-(i as f32) / 80.0).exp() * ((i as f32) * 0.5).sin();
+                    *samples.add((start + i) * 2) = v;
+                    *samples.add((start + i) * 2 + 1) = v;
+                }
+            }
+            t += 60.0 / 128.0;
+        }
+        pcm
+    }
+
+    #[test]
+    fn analysis_finds_the_tempo_grid_and_waveform_of_a_click_track() {
+        let rate = 22050u32;
+        let frames = (30.0 * rate as f32) as u32;
+        unsafe {
+            let pcm = click_track(0.0);
+            let mut out = [0f32; 2];
+            assert_eq!(pcm_tempo(pcm, out.as_mut_ptr()), 1);
+            assert!((out[0] - 128.0).abs() < 0.1, "{}", out[0]);
+            pcm_free(pcm);
+            let pcm = click_track(0.2);
+            assert!((pcm_beat_offset(pcm, 128.0) - 0.2).abs() < 0.03);
+            let len = pcm_peaks_len(pcm);
+            assert_eq!(len, frames.div_ceil(256));
+            let bins = alloc_u8(len);
+            pcm_peaks(pcm, bins, len);
+            let loud = (0..len as usize).filter(|i| *bins.add(*i) > 100).count();
+            assert!(loud > 50, "{loud}");
+            free_u8(bins, len);
+            pcm_free(pcm);
+            let short = pcm_new(1000, rate);
+            assert_eq!(pcm_tempo(short, out.as_mut_ptr()), 0);
+            pcm_free(short);
         }
     }
 
