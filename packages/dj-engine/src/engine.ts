@@ -7,9 +7,9 @@ import {
   nearestBeat,
   type Peaks,
 } from "./analysis";
-import { loadDspWasm } from "./dsp";
+import { fxCode, loadDspWasm } from "./dsp";
 import { fetchAudio } from "./fetchAudio";
-import { createEffect, type Effect, type FxKind } from "./fx";
+import type { FxKind } from "./fx";
 import {
   type ConnectionPhase,
   type RemoteDeckState,
@@ -25,7 +25,11 @@ import {
   rockboxDecoderAvailable,
 } from "./rockboxDecode";
 import type { Signaller } from "./signal";
-import { STRIP_PROCESSOR_NAME, STRIP_WORKLET_SOURCE } from "./stripWorklet";
+import {
+  MASTER_PROCESSOR_NAME,
+  STRIP_PROCESSOR_NAME,
+  STRIP_WORKLET_SOURCE,
+} from "./stripWorklet";
 import { atPhraseBoundary, planTransition, syncPitch } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
@@ -223,17 +227,9 @@ class Deck {
   readonly id: DeckId;
   private engine: DjEngine;
   node!: AudioWorkletNode;
-  trim!: GainNode;
-  /** EQ and filter: the Rust strip in wasm, see stripWorklet.ts. */
+  /** Trim, EQ, filter, effect, cue send, fader and crossfader share: the
+   * Rust strip in wasm, see stripWorklet.ts. */
   strip!: AudioWorkletNode;
-  fxIn!: GainNode;
-  fxOut!: GainNode;
-  effect: Effect | null = null;
-  fader!: GainNode;
-  cross!: GainNode;
-  cueSend!: GainNode;
-  analyserL!: AnalyserNode;
-  analyserR!: AnalyserNode;
   peaks: Peaks | null = null;
   sampleRate = 44100;
   private lastPos = 0;
@@ -243,7 +239,7 @@ class Deck {
   private replay = 1;
   private cuePreview = false;
   private abort: AbortController | null = null;
-  private level = new Float32Array(2048);
+  private levelPeaks: [number, number] = [0, 0];
 
   constructor(id: DeckId, engine: DjEngine) {
     this.id = id;
@@ -252,7 +248,7 @@ class Deck {
 
   build(
     ctx: AudioContext,
-    master: GainNode,
+    master: AudioNode,
     cueBus: GainNode,
     wasm: ArrayBuffer,
   ) {
@@ -263,9 +259,7 @@ class Deck {
       outputChannelCount: [2],
     });
     this.node.port.onmessage = (e) => this.onMessage(e.data);
-    this.trim = ctx.createGain();
-    // Trim, fader, crossfader and fx are still Web Audio nodes here, so the
-    // strip runs those stages at unity and the cue output stays unconnected.
+    const fx = this.state.fx;
     this.strip = new AudioWorkletNode(ctx, STRIP_PROCESSOR_NAME, {
       numberOfInputs: 1,
       numberOfOutputs: 2,
@@ -276,34 +270,23 @@ class Deck {
           eq: this.state.eq,
           kills: this.state.kills,
           filter: this.state.filter,
-          fader: 1,
-          cross: 1,
+          trim: dB(this.state.gain * 12),
+          replay: this.replay,
+          fader: this.state.fader,
+          cross: crossfaderGain(this.id, this.engine.state.mixer.crossfader),
+          cueSend: this.state.headphones,
+          effect: fx.on ? fxCode(fx.kind) : -1,
+          amount: fx.amount,
+          param: fx.param,
         },
       },
     });
-    this.fxIn = ctx.createGain();
-    this.fxOut = ctx.createGain();
-    this.fader = ctx.createGain();
-    this.cross = ctx.createGain();
-    this.cueSend = ctx.createGain();
-    this.cueSend.gain.value = 0;
-    const splitter = ctx.createChannelSplitter(2);
-    this.analyserL = ctx.createAnalyser();
-    this.analyserR = ctx.createAnalyser();
-    this.analyserL.fftSize = 2048;
-    this.analyserR.fftSize = 2048;
-    this.node
-      .connect(this.trim)
-      .connect(this.strip)
-      .connect(this.fxIn)
-      .connect(this.fxOut)
-      .connect(this.fader)
-      .connect(this.cross)
-      .connect(master);
-    this.fader.connect(splitter);
-    splitter.connect(this.analyserL, 0);
-    splitter.connect(this.analyserR, 1);
-    this.fxOut.connect(this.cueSend).connect(cueBus);
+    this.strip.port.onmessage = (e) => {
+      if (e.data?.type === "levels") this.levelPeaks = e.data.levels;
+    };
+    this.node.connect(this.strip);
+    this.strip.connect(master, 0);
+    this.strip.connect(cueBus, 1);
   }
 
   get state(): DeckState {
@@ -330,6 +313,12 @@ class Deck {
 
   private patch(patch: Partial<DeckState>) {
     this.engine.patchDeck(this.id, patch);
+  }
+
+  /** Controls for the strip; dropped until the graph exists, which `build`
+   * then seeds from the state. */
+  private postStrip(message: unknown) {
+    this.strip?.port.postMessage(message);
   }
 
   private post(message: unknown, transfer?: Transferable[]) {
@@ -381,18 +370,10 @@ class Deck {
     return bpm ? bpm * (1 + this.state.pitch / 100) : null;
   }
 
+  /** Post-fader peaks, as the strip last reported them. */
   levels(): [number, number] {
     if (this.remote) return this.remote.frames[this.id].levels;
-    const read = (a: AnalyserNode) => {
-      a.getFloatTimeDomainData(this.level);
-      let peak = 0;
-      for (let i = 0; i < this.level.length; i++) {
-        const v = Math.abs(this.level[i]);
-        if (v > peak) peak = v;
-      }
-      return peak;
-    };
-    return [read(this.analyserL), read(this.analyserR)];
+    return this.levelPeaks;
   }
 
   async load(track: DjTrack) {
@@ -462,7 +443,7 @@ class Deck {
       );
       this.peaks = peaks;
       this.replay = replayGainFactor(rg);
-      this.applyTrim();
+      this.applyReplay();
       this.post(
         { type: "load", channels },
         channels.map((c) => c.buffer),
@@ -491,7 +472,7 @@ class Deck {
     else this.post({ type: "unload" });
     this.peaks = null;
     this.replay = 1;
-    if (!this.remote) this.applyTrim();
+    if (!this.remote) this.applyReplay();
     this.patch({
       ...initialDeck(),
       gain: this.state.gain,
@@ -864,26 +845,12 @@ class Deck {
       });
       return;
     }
-    const ctx = this.engine.ctx;
-    if (fx.kind !== this.state.fx.kind || (fx.on && !this.effect)) {
-      this.effect?.dispose();
-      this.effect = null;
-      this.fxIn.disconnect();
-      if (fx.on) {
-        this.effect = createEffect(ctx, fx.kind);
-        this.fxIn.connect(this.effect.input);
-        this.effect.output.connect(this.fxOut);
-      } else {
-        this.fxIn.connect(this.fxOut);
-      }
-    } else if (!fx.on && this.effect) {
-      this.effect.dispose();
-      this.effect = null;
-      this.fxIn.disconnect();
-      this.fxIn.connect(this.fxOut);
-    }
-    this.effect?.setAmount(fx.amount);
-    this.effect?.setParam(fx.param);
+    this.postStrip({
+      type: "effect",
+      kind: fx.on ? fxCode(fx.kind) : -1,
+      amount: fx.amount,
+      param: fx.param,
+    });
     this.patch({ fx });
   }
 
@@ -896,19 +863,29 @@ class Deck {
     this.applyTrim();
   }
 
-  /** The trim knob and the track's ReplayGain, folded into one gain. */
   private applyTrim() {
-    if (!this.trim) return;
-    this.trim.gain.setTargetAtTime(
-      dB(this.state.gain * 12) * this.replay,
-      this.engine.ctx.currentTime,
-      0.02,
-    );
+    this.postStrip({
+      type: "trim",
+      gain: dB(this.state.gain * 12),
+    });
+  }
+
+  /** The loaded track's ReplayGain, which the strip folds into the trim. */
+  private applyReplay() {
+    this.postStrip({ type: "replay", factor: this.replay });
+  }
+
+  /** This deck's constant-power share for a crossfader position. */
+  setCross(x: number) {
+    this.postStrip({
+      type: "cross",
+      gain: crossfaderGain(this.id, x),
+    });
   }
 
   private applyEq() {
     const { eq, kills } = this.state;
-    this.strip.port.postMessage({ type: "eq", eq, kills });
+    this.postStrip({ type: "eq", eq, kills });
   }
 
   setEq(band: 0 | 1 | 2, v: number) {
@@ -944,7 +921,7 @@ class Deck {
       this.cmdRt("filter", { value: v });
       return;
     }
-    this.strip.port.postMessage({ type: "filter", value: v });
+    this.postStrip({ type: "filter", value: v });
   }
 
   setFader(v: number) {
@@ -953,7 +930,7 @@ class Deck {
       this.cmdRt("fader", { value: v });
       return;
     }
-    this.fader.gain.setTargetAtTime(v * v, this.engine.ctx.currentTime, 0.01);
+    this.postStrip({ type: "fader", value: v });
   }
 
   setHeadphones(on: boolean) {
@@ -962,12 +939,13 @@ class Deck {
       this.cmd("headphones", { on });
       return;
     }
-    this.cueSend.gain.setTargetAtTime(
-      on ? 1 : 0,
-      this.engine.ctx.currentTime,
-      0.02,
-    );
+    this.postStrip({ type: "cueSend", on });
   }
+}
+
+/** Constant-power crossfader: deck A fades out as `x` goes 0 → 1, deck B in. */
+function crossfaderGain(id: DeckId, x: number): number {
+  return id === "a" ? Math.cos((x * Math.PI) / 2) : Math.sin((x * Math.PI) / 2);
 }
 
 /** What a deck sends playerd so it can fetch the same audio the browser would. */
@@ -1015,8 +993,8 @@ export class DjEngine {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
   private rttTimer: number | null = null;
-  private master!: GainNode;
-  private masterAnalyser!: AnalyserNode;
+  /** Gain and limiter: the Rust master bus in wasm, see stripWorklet.ts. */
+  private master!: AudioWorkletNode;
   private cueBus!: GainNode;
   private cueAudio: HTMLAudioElement | null = null;
   private decks: Record<DeckId, Deck>;
@@ -1024,7 +1002,7 @@ export class DjEngine {
   private booting: Promise<void> | null = null;
   private readyHooks: (() => void)[] = [];
   private fadeTimer: number | null = null;
-  private masterLevel = new Float32Array(2048);
+  private masterPeak = 0;
   state: DjState = {
     ready: false,
     decks: { a: initialDeck(), b: initialDeck() },
@@ -1353,21 +1331,19 @@ export class DjEngine {
         URL.revokeObjectURL(url);
       }
       const dsp = await wasm;
-      this.master = ctx.createGain();
-      this.masterAnalyser = ctx.createAnalyser();
-      this.masterAnalyser.fftSize = 2048;
-      // Two decks summed can exceed full scale; a transparent limiter on the
-      // master catches that instead of letting the output clip.
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -3;
-      limiter.knee.value = 6;
-      limiter.ratio.value = 12;
-      limiter.attack.value = 0.003;
-      limiter.release.value = 0.12;
-      this.master
-        .connect(limiter)
-        .connect(this.masterAnalyser)
-        .connect(ctx.destination);
+      this.master = new AudioWorkletNode(ctx, MASTER_PROCESSOR_NAME, {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        processorOptions: {
+          wasm: dsp,
+          initial: { gain: this.state.mixer.master },
+        },
+      });
+      this.master.port.onmessage = (e) => {
+        if (e.data?.type === "levels") this.masterPeak = e.data.level;
+      };
+      this.master.connect(ctx.destination);
       this.cueBus = ctx.createGain();
       const cueDest = ctx.createMediaStreamDestination();
       this.cueBus.connect(cueDest);
@@ -1410,16 +1386,10 @@ export class DjEngine {
     else this.readyHooks.push(hook);
   }
 
+  /** The output peak after the limiter, as the master bus last reported it. */
   masterLevels(): number {
     if (this.remote) return this.remote.masterLevel;
-    if (!this.masterAnalyser) return 0;
-    this.masterAnalyser.getFloatTimeDomainData(this.masterLevel);
-    let peak = 0;
-    for (let i = 0; i < this.masterLevel.length; i++) {
-      const v = Math.abs(this.masterLevel[i]);
-      if (v > peak) peak = v;
-    }
-    return peak;
+    return this.masterPeak;
   }
 
   /** The tempo deck `id` should follow: the manual value, or the other deck. */
@@ -1494,7 +1464,7 @@ export class DjEngine {
       this.remote.sendRt({ t: "master", value: v });
       return;
     }
-    this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02);
+    this.master?.port.postMessage({ type: "gain", value: v });
   }
 
   private applyCrossfader(x: number) {
@@ -1503,17 +1473,8 @@ export class DjEngine {
       return;
     }
     if (!this.ctx) return;
-    const t = this.ctx.currentTime;
-    this.decks.a.cross.gain.setTargetAtTime(
-      Math.cos((x * Math.PI) / 2),
-      t,
-      0.01,
-    );
-    this.decks.b.cross.gain.setTargetAtTime(
-      Math.sin((x * Math.PI) / 2),
-      t,
-      0.01,
-    );
+    this.decks.a.setCross(x);
+    this.decks.b.setCross(x);
   }
 
   setCrossfader(x: number) {

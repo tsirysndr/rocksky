@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DSP_WASM_URL } from "./dsp";
-import { STRIP_PROCESSOR_NAME, STRIP_WORKLET_SOURCE } from "./stripWorklet";
+import {
+  LEVEL_BLOCKS,
+  MASTER_PROCESSOR_NAME,
+  STRIP_PROCESSOR_NAME,
+  STRIP_WORKLET_SOURCE,
+} from "./stripWorklet";
 
 const RATE = 48000;
 const wasm = readFileSync(fileURLToPath(DSP_WASM_URL));
@@ -10,7 +15,10 @@ const wasm = readFileSync(fileURLToPath(DSP_WASM_URL));
 type Message = Record<string, unknown>;
 
 interface Processor {
-  port: { onmessage: ((e: { data: Message }) => void) | null };
+  port: {
+    onmessage: ((e: { data: Message }) => void) | null;
+    posted: Message[];
+  };
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean;
 }
 
@@ -32,8 +40,9 @@ beforeAll(() => {
   scope.AudioWorkletProcessor = class {
     port = {
       onmessage: null,
-      postMessage() {
-        return undefined;
+      posted: [] as Message[],
+      postMessage(m: Message) {
+        this.posted.push(m);
       },
     };
   };
@@ -49,13 +58,13 @@ afterAll(() => {
   scope.sampleRate = saved.sampleRate;
 });
 
-function makeProcessor(initial: Message = {}): Processor {
-  const Strip = registry.get(STRIP_PROCESSOR_NAME);
-  if (!Strip) throw new Error("strip processor not registered");
-  return new Strip({ processorOptions: { wasm, initial } });
+function make(name: string, initial: Message = {}): Processor {
+  const Cls = registry.get(name);
+  if (!Cls) throw new Error(`${name} not registered`);
+  return new Cls({ processorOptions: { wasm, initial } });
 }
 
-function render(proc: Processor, freq: number, seconds = 1) {
+function render(proc: Processor, freq: number, seconds = 1, amplitude = 0.5) {
   const main = [new Float32Array(128), new Float32Array(128)];
   const cue = [new Float32Array(128), new Float32Array(128)];
   const input = [new Float32Array(128), new Float32Array(128)];
@@ -64,7 +73,8 @@ function render(proc: Processor, freq: number, seconds = 1) {
   const blocks = Math.floor((RATE * seconds) / 128);
   for (let b = 0; b < blocks; b++) {
     for (let i = 0; i < 128; i++) {
-      const v = Math.sin((2 * Math.PI * freq * (b * 128 + i)) / RATE) * 0.5;
+      const v =
+        Math.sin((2 * Math.PI * freq * (b * 128 + i)) / RATE) * amplitude;
       input[0][i] = v;
       input[1][i] = -v;
     }
@@ -83,13 +93,13 @@ const send = (proc: Processor, data: Message) =>
   proc.port.onmessage?.({ data });
 
 describe("strip worklet processor", () => {
-  it("registers under its name and starts at unity with the initial controls", () => {
-    const proc = makeProcessor({ cross: 1, fader: 1 });
+  it("starts at unity with the initial controls", () => {
+    const proc = make(STRIP_PROCESSOR_NAME, { cross: 1, fader: 1 });
     expect(render(proc, 1000).peak).toBeCloseTo(0.5, 1);
   });
 
   it("applies eq, kill and filter messages", () => {
-    const proc = makeProcessor({ cross: 1 });
+    const proc = make(STRIP_PROCESSOR_NAME, { cross: 1 });
     send(proc, { type: "eq", eq: [0, 0, 0], kills: [false, false, true] });
     expect(render(proc, 60).peak).toBeLessThan(0.005);
     expect(render(proc, 8000).peak).toBeCloseTo(0.5, 1);
@@ -100,8 +110,19 @@ describe("strip worklet processor", () => {
     expect(render(proc, 8000).peak).toBeCloseTo(0.5, 1);
   });
 
+  it("applies trim, replay, fader and crossfader share", () => {
+    const proc = make(STRIP_PROCESSOR_NAME, { cross: 1 });
+    send(proc, { type: "trim", gain: 2 });
+    send(proc, { type: "replay", factor: 0.5 });
+    expect(render(proc, 1000).peak).toBeCloseTo(0.5, 1);
+    send(proc, { type: "fader", value: 0.5 });
+    expect(render(proc, 1000).peak).toBeCloseTo(0.125, 2);
+    send(proc, { type: "cross", gain: 0 });
+    expect(render(proc, 1000).peak).toBeLessThan(1e-6);
+  });
+
   it("feeds the second output from the pre-fader cue send", () => {
-    const proc = makeProcessor({ cross: 1 });
+    const proc = make(STRIP_PROCESSOR_NAME, { cross: 1 });
     send(proc, { type: "fader", value: 0 });
     send(proc, { type: "cueSend", on: true });
     const { peak, cuePeak } = render(proc, 1000);
@@ -109,12 +130,36 @@ describe("strip worklet processor", () => {
     expect(cuePeak).toBeCloseTo(0.5, 1);
   });
 
+  it("reports post-fader peaks every few blocks", () => {
+    const proc = make(STRIP_PROCESSOR_NAME, { cross: 0, fader: 1 });
+    render(proc, 1000, 0.1);
+    const levels = proc.port.posted.filter((m) => m.type === "levels");
+    expect(levels.length).toBe(Math.floor((RATE * 0.1) / 128 / LEVEL_BLOCKS));
+    const last = levels[levels.length - 1].levels as [number, number];
+    expect(last[0]).toBeCloseTo(0.5, 1);
+    expect(last[1]).toBeCloseTo(0.5, 1);
+  });
+
   it("renders silence without an input and survives an effect switch", () => {
-    const proc = makeProcessor({ cross: 1 });
+    const proc = make(STRIP_PROCESSOR_NAME, { cross: 1 });
     const main = [new Float32Array(128).fill(1), new Float32Array(128).fill(1)];
     proc.process([[]], [main]);
     expect(main[0].every((v) => v === 0)).toBe(true);
     send(proc, { type: "effect", kind: 1, amount: 0, param: 0.5 });
     expect(render(proc, 1000).peak).toBeCloseTo(0.5, 1);
+    send(proc, { type: "effect", kind: 5, amount: 1, param: 1 });
+    expect(render(proc, 1000).peak).toBeGreaterThan(0.3);
+  });
+});
+
+describe("master worklet processor", () => {
+  it("applies the gain and limits a hot mix", () => {
+    const proc = make(MASTER_PROCESSOR_NAME, { gain: 1 });
+    expect(render(proc, 1000, 1, 2).peak).toBeLessThanOrEqual(0.9501);
+    send(proc, { type: "gain", value: 0.25 });
+    expect(render(proc, 1000, 1, 2).peak).toBeCloseTo(0.5, 1);
+    const levels = proc.port.posted.filter((m) => m.type === "levels");
+    expect(levels.length).toBeGreaterThan(0);
+    expect(levels[levels.length - 1].level as number).toBeCloseTo(0.5, 1);
   });
 });
