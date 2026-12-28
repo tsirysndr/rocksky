@@ -16,7 +16,7 @@ safeName value = value /= "" && all (\c -> c >= 'a' && c <= 'z' || c >= 'A' && c
 
 prefix :: String -> Either String String
 prefix project = case project of
-  "playerd" -> Right "playerd-"
+  "playerd" -> Right "playerd-v"
   "rocksky-mcp" -> Right "rocksky-mcp-v"
   "bindings" -> Right "bindings-v"
   "desktop" -> Right "desktop-v"

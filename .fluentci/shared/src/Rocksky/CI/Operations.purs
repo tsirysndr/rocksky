@@ -33,7 +33,7 @@ singleFile folder suffix container = do
 
 releaseDetails :: String -> String -> Aff { title :: String, notes :: String, extra :: Array String }
 releaseDetails project tag = case project of
-  "playerd" -> pure { title: "playerd " <> drop "playerd-", notes: "Rocksky remote player daemon. Managed by playerd-release.yml.", extra: [] }
+  "playerd" -> pure { title: "playerd " <> drop "playerd-v", notes: "Rocksky remote player daemon. Managed by playerd-release.yml.", extra: [] }
   "rocksky-mcp" -> pure { title: "rocksky-mcp " <> drop "rocksky-mcp-", notes: "Model Context Protocol server for Rocksky. Managed by rocksky-mcp-release.yml.", extra: [] }
   "bindings" -> pure { title: "Rocksky binding libraries (" <> tag <> ")", notes: "Native binding libraries (librocksky_uniffi + rocksky_nif) for the Rocksky SDKs. Managed by bindings-release.yml.", extra: [ "--prerelease" ] }
   "desktop" -> pure { title: "Rocksky Desktop " <> drop "desktop-v", notes: desktopNotes, extra: [] }

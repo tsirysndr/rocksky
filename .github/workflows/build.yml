@@ -6,7 +6,6 @@ name: build
     - erlang-v*
     - gleam-v*
     - playerd-v*
-    - playerd-[0-9]*
     - desktop-v*
 jobs:
   fluentci-modules:

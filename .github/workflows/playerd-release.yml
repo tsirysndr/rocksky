@@ -3,13 +3,12 @@ name: playerd-release
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag (default playerd-<version> from playerd/Cargo.toml)
+        description: Release tag (default playerd-v<version> from playerd/Cargo.toml)
         type: string
         required: false
   push:
     tags:
     - playerd-v*
-    - playerd-[0-9]*
 permissions:
   contents: write
 jobs:

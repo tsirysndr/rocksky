@@ -46,7 +46,7 @@ main = do
     S.write (temp <> "/playerd/Cargo.toml") "[package]\nname = \"playerd\"\nversion = \"1.2.3\"\n"
     Release.resolveTag "playerd"
     resolved <- S.read (temp <> "/output")
-    assert "manifest tag resolution" (trim resolved == "tag=playerd-1.2.3")
+    assert "manifest tag resolution" (trim resolved == "tag=playerd-v1.2.3")
     S.setEnv "GITHUB_REF_TYPE" "tag"
     S.setEnv "GITHUB_REF_NAME" "playerd-v2.0.0"
     S.setEnv "RELEASE_INPUT_TAG" "playerd-v3.0.0"
@@ -60,9 +60,9 @@ main = do
     let executable = if os == "win32" then "playerd.exe" else "playerd"
     S.write (temp <> "/playerd/target/release/" <> executable) "test executable fixture"
     S.setEnv "RELEASE_TARGET" "aarch64-apple-darwin"
-    S.setEnv "RELEASE_TAG" "playerd-1.2.3"
+    S.setEnv "RELEASE_TAG" "playerd-v1.2.3"
     Release.packageNative "playerd"
-    let artifact = "playerd-1.2.3-aarch64-apple-darwin.tar.gz"
+    let artifact = "playerd-v1.2.3-aarch64-apple-darwin.tar.gz"
     let path = temp <> "/playerd/" <> artifact
     digest <- S.sha256 path
     checksum <- S.read (path <> ".sha256")
