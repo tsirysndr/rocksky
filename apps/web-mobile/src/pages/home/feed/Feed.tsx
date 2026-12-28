@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import ContentLoader from "react-content-loader";
 import { Link } from "react-router-dom";
 import { feedGeneratorUriAtom, followingFeedAtom } from "../../../atoms/feed";
-import { IconMusic, IconUser } from "@tabler/icons-react";
+import { IconCloudOff, IconMusic, IconUser } from "@tabler/icons-react";
 import {
   useFeedInfiniteQuery,
   useScrobbleInfiniteQuery,
@@ -189,16 +189,25 @@ export default function Feed() {
   const followingFeed = useAtomValue(followingFeedAtom);
   const did = localStorage.getItem("did") || "";
 
-  const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
-    useFeedInfiniteQuery(feedUri, 20);
+  const {
+    data,
+    isLoading,
+    isError,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useFeedInfiniteQuery(feedUri, 20);
 
   const {
     data: scrobbleData,
     isLoading: scrobbleLoading,
+    isError: scrobbleError,
+    refetch: scrobbleRefetch,
     fetchNextPage: scrobbleFetchNextPage,
     hasNextPage: scrobbleHasNextPage,
     isFetchingNextPage: scrobbleIsFetchingNextPage,
-  } = useScrobbleInfiniteQuery(did, true, 20);
+  } = useScrobbleInfiniteQuery(did, true, 20, followingFeed);
 
   const sentinelRef = useInfiniteScrollSentinel(
     followingFeed ? scrobbleHasNextPage : hasNextPage,
@@ -228,7 +237,10 @@ export default function Feed() {
   }, [queryClient, feedUri]);
 
 
-  const loading = isLoading || scrobbleLoading;
+  const loading = followingFeed ? scrobbleLoading : isLoading;
+  const failed =
+    (followingFeed ? scrobbleError : isError) && allSongs.length === 0;
+  const retry = followingFeed ? scrobbleRefetch : refetch;
 
   return (
     <div>
@@ -237,7 +249,28 @@ export default function Feed() {
 
       {loading && <FeedSkeleton />}
 
-      {!loading && allSongs.length === 0 && (
+      {!loading && failed && (
+        <div className="flex flex-col items-center justify-center py-24 px-8 text-center">
+          <IconCloudOff size={60} stroke={1.5} color="var(--color-text-muted)" className="mb-4" />
+          <p className="text-sm m-0" style={{ color: "var(--color-text-muted)" }}>
+            Couldn't load the feed. Check your connection and try again.
+          </p>
+          <button
+            onClick={() => retry()}
+            className="mt-4 px-5 py-2 rounded-full text-sm font-semibold"
+            style={{
+              backgroundColor: "var(--color-primary)",
+              color: "var(--color-on-primary)",
+              border: "none",
+              cursor: "pointer",
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {!loading && !failed && allSongs.length === 0 && (
         <div className="flex flex-col items-center justify-center py-24 px-8 text-center">
           <IconMusic size={60} stroke={1.5} color="var(--color-text-muted)" className="mb-4" />
           <p className="text-sm m-0" style={{ color: "var(--color-text-muted)" }}>

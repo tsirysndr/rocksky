@@ -102,3 +102,20 @@ describe("album listening intervals", () => {
     expect(request.headers.get("authorization")).toBeNull();
   });
 });
+
+describe("request cancellation", () => {
+  test("get forwards the caller's abort signal to fetch", async () => {
+    const cap = captureFetch();
+    restore = cap.restore;
+    const client = new RockskyClient("https://appview.test");
+    const controller = new AbortController();
+    const pending = client.get(
+      "app.rocksky.feed.getFeed",
+      { feed: "at://feed" },
+      { signal: controller.signal },
+    );
+    controller.abort();
+    await pending.catch(() => undefined);
+    expect(cap.only().signal.aborted).toBe(true);
+  });
+});

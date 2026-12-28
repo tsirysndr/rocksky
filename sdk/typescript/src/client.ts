@@ -165,12 +165,16 @@ export class RockskyClient {
 	private async query<T>(
 		nsid: string,
 		params: Record<string, unknown>,
+		signal?: AbortSignal,
 	): Promise<T> {
 		const clean: Record<string, unknown> = {};
 		for (const [k, v] of Object.entries(params)) {
 			if (v !== undefined && v !== "") clean[k] = v;
 		}
-		const res = await this.rpc.get(nsid as never, { params: clean } as never);
+		const res = await this.rpc.get(
+			nsid as never,
+			{ params: clean, signal } as never,
+		);
 		if (!res.ok) throw new RockskyError(res.data, res.status);
 		return res.data as T;
 	}
@@ -198,9 +202,14 @@ export class RockskyClient {
 	}
 
 	/** Call any AppView read query by nsid; returns the raw JSON response. Every
-	 * method here is sugar over this — use it for queries without a wrapper. */
-	get(nsid: string, params: Record<string, unknown> = {}): Promise<unknown> {
-		return this.query(nsid, params);
+	 * method here is sugar over this — use it for queries without a wrapper.
+	 * `opts.signal` aborts the underlying request. */
+	get(
+		nsid: string,
+		params: Record<string, unknown> = {},
+		opts: { signal?: AbortSignal } = {},
+	): Promise<unknown> {
+		return this.query(nsid, params, opts.signal);
 	}
 
 	/** Call any AppView procedure by nsid. `params` ride the query string (some

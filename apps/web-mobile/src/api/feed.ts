@@ -20,23 +20,26 @@ export const getFeedGenerators = async (): Promise<any> => {
   }
 };
 
-export const getFeed = async (uri: string, limit?: number, cursor?: string) => {
-  try {
-    const data = (await rocksky().get("app.rocksky.feed.getFeed", {
-      feed: uri,
-      limit,
-      cursor,
-    })) as {
-      feed: { scrobble: Record<string, unknown> }[];
-      cursor?: string;
-    };
-    return {
-      songs: data.feed.map(({ scrobble }) => scrobble),
-      cursor: data.cursor,
-    };
-  } catch {
-    return { songs: [], cursor: undefined };
-  }
+// Feed loaders throw on failure so react-query retries and reports the error;
+// an empty array here used to be cached as a successful, empty feed.
+export const getFeed = async (
+  uri: string,
+  limit?: number,
+  cursor?: string,
+  signal?: AbortSignal,
+) => {
+  const data = (await rocksky().get(
+    "app.rocksky.feed.getFeed",
+    { feed: uri, limit, cursor },
+    { signal },
+  )) as {
+    feed: { scrobble: Record<string, unknown> }[];
+    cursor?: string;
+  };
+  return {
+    songs: data.feed.map(({ scrobble }) => scrobble),
+    cursor: data.cursor,
+  };
 };
 
 export const getScrobbles = async (
@@ -44,16 +47,12 @@ export const getScrobbles = async (
   following = false,
   offset = 0,
   limit = 30,
+  signal?: AbortSignal,
 ): Promise<{ scrobbles: any[] }> => {
-  try {
-    const scrobbles = await rocksky().scrobbleFeed(
-      did,
-      following,
-      limit,
-      offset,
-    );
-    return { scrobbles };
-  } catch {
-    return { scrobbles: [] };
-  }
+  const data = (await rocksky().get(
+    "app.rocksky.scrobble.getScrobbles",
+    { did, following, limit, offset },
+    { signal },
+  )) as { scrobbles?: any[] };
+  return { scrobbles: data.scrobbles ?? [] };
 };
