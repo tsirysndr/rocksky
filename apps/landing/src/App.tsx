@@ -1071,13 +1071,63 @@ function LandingPage() {
         <SdkIntegrations />
 
         <section
+          id="rocksky-dj"
+          className="container player-section section-space"
+          aria-labelledby="dj-title"
+        >
+          <Reveal className="section-heading player-heading">
+            <div>
+              <div className="eyebrow">08 / ROCKSKY DJ</div>
+              <h2 id="dj-title">
+                Mix your tracks.
+                <br />
+                <span className="muted-heading">Right in your browser.</span>
+              </h2>
+            </div>
+            <div className="player-intro">
+              <p>
+                Open My Library in the Rocksky web app and select DJ. Load a
+                track on each deck, sync the beats, and blend them with the
+                crossfader. Rocksky automatically scrobbles the tracks you play.
+              </p>
+              <div className="player-actions">
+                <a
+                  href={`${appUrl}/library`}
+                  className={buttonVariants({ size: "lg" }) + " cta-link"}
+                >
+                  Open My Library <ArrowRight size={18} />
+                </a>
+              </div>
+            </div>
+          </Reveal>
+          <Reveal className="player-showcase">
+            <figure className="player-figure">
+              <img
+                src={`${import.meta.env.BASE_URL}rocksky-dj.webp`}
+                width={3164}
+                height={1974}
+                loading="lazy"
+                decoding="async"
+                alt="Rocksky DJ showing two decks, stacked waveforms, and a crossfader above the tracks in My Library"
+              />
+              <figcaption>
+                <span>Rocksky DJ / web</span>
+                <span>
+                  <Check size={14} aria-hidden="true" /> Built-in scrobbling
+                </span>
+              </figcaption>
+            </figure>
+          </Reveal>
+        </section>
+
+        <section
           id="music-player"
           className="container player-section section-space"
           aria-labelledby="player-title"
         >
           <Reveal className="section-heading player-heading">
             <div>
-              <div className="eyebrow">08 / MUSIC-PLAYER</div>
+              <div className="eyebrow">09 / MUSIC-PLAYER</div>
               <h2 id="player-title">
                 A desktop player.
                 <br />
@@ -1142,7 +1192,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading player-heading">
             <div>
-              <div className="eyebrow">09 / ROCKSKY CLI</div>
+              <div className="eyebrow">10 / ROCKSKY CLI</div>
               <h2 id="cli-title">
                 Your music.
                 <br />
@@ -1196,7 +1246,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading player-heading">
             <div>
-              <div className="eyebrow">10 / @ROCKSKY/PLAYERD</div>
+              <div className="eyebrow">11 / @ROCKSKY/PLAYERD</div>
               <h2 id="playerd-title">
                 Music on your Raspberry Pi.
                 <br />
