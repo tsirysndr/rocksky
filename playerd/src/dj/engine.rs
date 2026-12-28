@@ -15,31 +15,13 @@ use anyhow::{anyhow, Result};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
 use super::broadcast::Broadcast;
-use super::deck::{Deck, Loop};
-use super::decode::Pcm;
-use super::eq::{ChannelEq, Smooth, SweepFilter};
-use super::fx::{Effect, FxKind};
 use super::prefs::MixerPrefs;
 use super::protocol::{Command, DeckState, FxState, LoopState, State, TrackRef};
 use rockbox_playback::tap::PcmTap;
+use rocksky_dj_dsp::mixer::{crossfader_gains, glide_coeff, trim_gain, MasterBus, Strip};
+pub use rocksky_dj_dsp::mixer::{sync_pitch, PITCH_RANGE};
+use rocksky_dj_dsp::{Deck, FxKind, Loop, Pcm};
 
-pub const PITCH_RANGE: f32 = 16.0;
-
-/// The pitch, in percent, that puts a `mine` BPM track on `target` BPM or on
-/// its half or double, whichever needs the smaller stretch. Mirrors
-/// `syncPitch` in the shared DJ library (purescript/dj).
-pub fn sync_pitch(target: f32, mine: f32) -> f32 {
-    if target <= 0.0 || mine <= 0.0 {
-        return 0.0;
-    }
-    [0.5f32, 1.0, 2.0]
-        .iter()
-        .map(|m| (target * m / mine - 1.0) * 100.0)
-        .fold(
-            f32::INFINITY,
-            |best, p| if p.abs() < best.abs() { p } else { best },
-        )
-}
 const LOOP_SIZES: [f32; 9] = [0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0];
 const JUMP_SIZES: [u8; 6] = [1, 2, 4, 8, 16, 32];
 const HOT_CUES: usize = 8;
@@ -364,37 +346,22 @@ fn run_audio_thread(
 
 struct Channel {
     deck: Deck,
-    eq: ChannelEq,
-    filter: SweepFilter,
-    effect: Option<Effect>,
-    cue_send: Smooth,
-    /// ReplayGain factor for the loaded track, folded into the trim.
-    replay: f32,
-    trim: Smooth,
-    fader: Smooth,
-    cross: Smooth,
+    strip: Strip,
     bend: f64,
     cue_preview: bool,
-    peak: [f32; 2],
 }
 
 struct Mixer {
     rate: u32,
     channels: [Channel; 2],
-    master: Smooth,
-    limiter_env: f32,
+    master: MasterBus,
     state: Arc<Mutex<State>>,
     telemetry: Arc<Telemetry>,
     rx: Receiver<EngineMsg>,
     clock: u64,
     stopped: bool,
-    master_peak: f32,
     cue: Option<Arc<CueRing>>,
     broadcast: Option<Broadcast>,
-}
-
-fn db(v: f32) -> f32 {
-    10f32.powf(v / 20.0)
 }
 
 fn deck_index(id: &str) -> Option<usize> {
@@ -414,29 +381,19 @@ impl Mixer {
     ) -> Self {
         let channel = || Channel {
             deck: Deck::new(),
-            eq: ChannelEq::new(rate as f32),
-            filter: SweepFilter::new(rate as f32),
-            effect: None,
-            cue_send: Smooth::new(0.0),
-            replay: 1.0,
-            trim: Smooth::new(1.0),
-            fader: Smooth::new(1.0),
-            cross: Smooth::new(std::f32::consts::FRAC_1_SQRT_2),
+            strip: Strip::new(rate as f32),
             bend: 1.0,
             cue_preview: false,
-            peak: [0.0; 2],
         };
         Mixer {
             rate,
             channels: [channel(), channel()],
-            master: Smooth::new(1.0),
-            limiter_env: 0.0,
+            master: MasterBus::new(rate as f32),
             state,
             telemetry,
             rx,
             clock: 0,
             stopped: false,
-            master_peak: 0.0,
             cue: None,
             broadcast: None,
         }
@@ -466,23 +423,11 @@ impl Mixer {
             }
         }
         let frames = out.len() / out_channels.max(1);
-        // ~15 ms glide for every smoothed control, whatever the block size.
-        let coeff = 1.0 - (-(frames as f32) / (0.015 * self.rate as f32)).exp();
+        let coeff = glide_coeff(frames, self.rate as f32);
         for ch in &mut self.channels {
-            ch.eq.settle(coeff);
-            ch.filter.settle(coeff);
-            if let Some(fx) = ch.effect.as_mut() {
-                fx.settle(coeff);
-            }
-            ch.cue_send.step(coeff);
-            ch.trim.step(coeff);
-            ch.fader.step(coeff);
-            ch.cross.step(coeff);
-            ch.peak = [0.0; 2];
+            ch.strip.settle(coeff);
         }
-        self.master.step(coeff);
-        self.master_peak = 0.0;
-        let release = (-(1.0) / (0.1 * self.rate as f32)).exp();
+        self.master.settle(coeff);
         let mut ended = [false; 2];
         let active = self
             .channels
@@ -496,40 +441,13 @@ impl Mixer {
                 if ch.deck.take_ended() {
                     ended[i] = true;
                 }
-                let t = ch.trim.value * ch.replay;
-                frame[0] *= t;
-                frame[1] *= t;
-                ch.eq.process(&mut frame);
-                ch.filter.process(&mut frame);
-                if let Some(fx) = ch.effect.as_mut() {
-                    fx.process(&mut frame);
-                }
-                let send = ch.cue_send.value;
-                cue[0] += frame[0] * send;
-                cue[1] += frame[1] * send;
-                let g = ch.fader.value * ch.fader.value;
-                frame[0] *= g;
-                frame[1] *= g;
-                ch.peak[0] = ch.peak[0].max(frame[0].abs());
-                ch.peak[1] = ch.peak[1].max(frame[1].abs());
-                let c = ch.cross.value;
-                mix[0] += frame[0] * c;
-                mix[1] += frame[1] * c;
+                let send = ch.strip.process(&mut frame);
+                cue[0] += send[0];
+                cue[1] += send[1];
+                mix[0] += frame[0];
+                mix[1] += frame[1];
             }
-            let m = self.master.value;
-            mix[0] *= m;
-            mix[1] *= m;
-            // Peak limiter: instant attack, 100 ms release, ceiling just under 0 dBFS.
-            let peak = mix[0].abs().max(mix[1].abs());
-            self.limiter_env = peak.max(self.limiter_env * release);
-            let gain = if self.limiter_env > 0.95 {
-                0.95 / self.limiter_env
-            } else {
-                1.0
-            };
-            mix[0] *= gain;
-            mix[1] *= gain;
-            self.master_peak = self.master_peak.max(mix[0].abs().max(mix[1].abs()));
+            self.master.process(&mut mix);
             if let Some(ring) = &self.cue {
                 ring.push(cue);
             }
@@ -565,10 +483,10 @@ impl Mixer {
             };
             t.rate[i].store(rate.to_bits(), Ordering::Relaxed);
             t.playing[i].store(ch.deck.playing, Ordering::Relaxed);
-            t.levels[i * 2].store(ch.peak[0].to_bits(), Ordering::Relaxed);
-            t.levels[i * 2 + 1].store(ch.peak[1].to_bits(), Ordering::Relaxed);
+            t.levels[i * 2].store(ch.strip.peak[0].to_bits(), Ordering::Relaxed);
+            t.levels[i * 2 + 1].store(ch.strip.peak[1].to_bits(), Ordering::Relaxed);
         }
-        t.levels[4].store(self.master_peak.to_bits(), Ordering::Relaxed);
+        t.levels[4].store(self.master.peak.to_bits(), Ordering::Relaxed);
     }
 
     // ── Commands ──────────────────────────────────────────────────────────
@@ -604,7 +522,7 @@ impl Mixer {
                 let ch = &mut self.channels[deck];
                 ch.deck.unload();
                 ch.cue_preview = false;
-                ch.replay = 1.0;
+                ch.strip.replay = 1.0;
                 self.bump();
             }
             EngineMsg::Loaded {
@@ -615,7 +533,7 @@ impl Mixer {
             } => {
                 let duration = pcm.duration_secs();
                 let replay_gain = pcm.replay_gain;
-                self.channels[deck].replay = replay_gain.map(|rg| rg.factor()).unwrap_or(1.0);
+                self.channels[deck].strip.replay = replay_gain.map(|rg| rg.factor()).unwrap_or(1.0);
                 self.channels[deck].deck.load(pcm, self.rate);
                 let mut s = self.state.lock().unwrap();
                 let d = Self::deck_state(&mut s, deck);
@@ -1024,15 +942,9 @@ impl Mixer {
                 let Some(parsed) = FxKind::parse(&kind) else {
                     return;
                 };
-                let ch = &mut self.channels[i];
-                if !on {
-                    ch.effect = None;
-                } else if ch.effect.as_ref().map(|e| e.kind) != Some(parsed) {
-                    ch.effect = Some(Effect::new(parsed, self.rate as f32));
-                }
-                if let Some(fx) = ch.effect.as_mut() {
-                    fx.set(amount, param);
-                }
+                self.channels[i]
+                    .strip
+                    .set_effect(on.then_some(parsed), amount, param);
                 let mut s = self.state.lock().unwrap();
                 Self::deck_state(&mut s, i).fx = FxState {
                     kind: parsed.name().into(),
@@ -1045,7 +957,7 @@ impl Mixer {
             }
             Headphones { deck, on } => {
                 if let Some(i) = deck_index(&deck) {
-                    self.channels[i].cue_send.target = if on { 1.0 } else { 0.0 };
+                    self.channels[i].strip.cue_send.target = if on { 1.0 } else { 0.0 };
                     let mut s = self.state.lock().unwrap();
                     Self::deck_state(&mut s, i).headphones = on;
                     drop(s);
@@ -1088,7 +1000,7 @@ impl Mixer {
                         let kills = Self::deck_state(&mut s, i).kills;
                         let eq = Self::deck_state(&mut s, i).eq;
                         drop(s);
-                        let ch = &mut self.channels[i];
+                        let ch = &mut self.channels[i].strip;
                         ch.eq.knobs = eq;
                         ch.eq.kills = kills;
                         ch.eq.apply();
@@ -1104,7 +1016,7 @@ impl Mixer {
                         let kills = Self::deck_state(&mut s, i).kills;
                         let eq = Self::deck_state(&mut s, i).eq;
                         drop(s);
-                        let ch = &mut self.channels[i];
+                        let ch = &mut self.channels[i].strip;
                         ch.eq.knobs = eq;
                         ch.eq.kills = kills;
                         ch.eq.apply();
@@ -1115,7 +1027,7 @@ impl Mixer {
             Gain { deck, value } => {
                 if let Some(i) = deck_index(&deck) {
                     let v = value.clamp(-1.0, 1.0);
-                    self.channels[i].trim.target = db(v * 12.0);
+                    self.channels[i].strip.trim.target = trim_gain(v);
                     let mut s = self.state.lock().unwrap();
                     Self::deck_state(&mut s, i).gain = v;
                     drop(s);
@@ -1125,7 +1037,7 @@ impl Mixer {
             Filter { deck, value } => {
                 if let Some(i) = deck_index(&deck) {
                     let v = value.clamp(-1.0, 1.0);
-                    self.channels[i].filter.set(v);
+                    self.channels[i].strip.filter.set(v);
                     let mut s = self.state.lock().unwrap();
                     Self::deck_state(&mut s, i).filter = v;
                     drop(s);
@@ -1135,7 +1047,7 @@ impl Mixer {
             Fader { deck, value } => {
                 if let Some(i) = deck_index(&deck) {
                     let v = value.clamp(0.0, 1.0);
-                    self.channels[i].fader.target = v;
+                    self.channels[i].strip.fader.target = v;
                     let mut s = self.state.lock().unwrap();
                     Self::deck_state(&mut s, i).fader = v;
                     drop(s);
@@ -1145,8 +1057,9 @@ impl Mixer {
             }
             Crossfader { value } => {
                 let x = value.clamp(0.0, 1.0);
-                self.channels[0].cross.target = (x * std::f32::consts::FRAC_PI_2).cos();
-                self.channels[1].cross.target = (x * std::f32::consts::FRAC_PI_2).sin();
+                let gains = crossfader_gains(x);
+                self.channels[0].strip.cross.target = gains[0];
+                self.channels[1].strip.cross.target = gains[1];
                 let mut s = self.state.lock().unwrap();
                 s.mixer.crossfader = x;
                 drop(s);
@@ -1155,7 +1068,7 @@ impl Mixer {
             }
             Master { value } => {
                 let v = value.clamp(0.0, 1.0);
-                self.master.target = v;
+                self.master.gain.target = v;
                 let mut s = self.state.lock().unwrap();
                 s.mixer.master = v;
                 drop(s);
@@ -1273,26 +1186,12 @@ mod prefs_tests {
             mixer.command(cmd);
         }
         assert_eq!(MixerPrefs::from_state(&state.lock().unwrap()), prefs);
-        let ch = &mixer.channels[0];
+        let ch = &mixer.channels[0].strip;
         assert_eq!(ch.eq.knobs, [0.0, -0.5, 1.0]);
         assert_eq!(ch.eq.kills, [false, true, false]);
-        assert!((ch.trim.target - db(6.0)).abs() < 1e-6);
+        assert!((ch.trim.target - trim_gain(0.5)).abs() < 1e-6);
         assert!((ch.fader.target - 0.7).abs() < 1e-6);
-        assert!((mixer.master.target - 0.8).abs() < 1e-6);
-        assert!(mixer.channels[0].cross.target > mixer.channels[1].cross.target);
-    }
-}
-
-#[cfg(test)]
-mod sync_tests {
-    use super::sync_pitch;
-
-    #[test]
-    fn sync_lands_on_the_nearest_tempo_multiple() {
-        assert!(sync_pitch(128.0, 128.0).abs() < 1e-4);
-        assert!(sync_pitch(140.0, 70.0).abs() < 1e-4);
-        assert!(sync_pitch(64.0, 128.0).abs() < 1e-4);
-        assert!((sync_pitch(128.0, 60.0) - 6.6667).abs() < 1e-3);
-        assert!((sync_pitch(126.0, 128.0) + 1.5625).abs() < 1e-3);
+        assert!((mixer.master.gain.target - 0.8).abs() < 1e-6);
+        assert!(mixer.channels[0].strip.cross.target > mixer.channels[1].strip.cross.target);
     }
 }

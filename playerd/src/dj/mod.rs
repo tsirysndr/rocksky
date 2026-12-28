@@ -4,16 +4,14 @@
 //! relay is the `dj.*` signalling carried on the open `action` namespace.
 
 pub mod broadcast;
-pub mod deck;
 pub mod decode;
 pub mod download;
 pub mod engine;
-pub mod eq;
-pub mod fx;
 pub mod prefs;
 pub mod protocol;
 pub mod rtc;
-pub mod tempo;
+
+pub use rocksky_dj_dsp::tempo;
 
 use std::collections::HashMap;
 use std::path::PathBuf;

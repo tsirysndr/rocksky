@@ -4322,6 +4322,7 @@ dependencies = [
  "rockbox-codecs",
  "rockbox-metadata",
  "rockbox-playback",
+ "rocksky-dj-dsp",
  "rocksky-metadata",
  "rocksky-sdk",
  "serde",
@@ -5045,6 +5046,10 @@ dependencies = [
  "rockbox-metadata",
  "tempfile",
 ]
+
+[[package]]
+name = "rocksky-dj-dsp"
+version = "0.1.0"
 
 [[package]]
 name = "rocksky-metadata"

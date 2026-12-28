@@ -6083,6 +6083,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rocksky-dj-dsp"
+version = "0.1.0"
+
+[[package]]
 name = "rocksky-feeds"
 version = "0.1.0"
 dependencies = [

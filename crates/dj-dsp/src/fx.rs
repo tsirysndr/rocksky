@@ -5,7 +5,7 @@
 
 use std::f32::consts::PI;
 
-use super::eq::{Biquad, Kind, Smooth};
+use crate::eq::{Biquad, Kind, Smooth};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FxKind {

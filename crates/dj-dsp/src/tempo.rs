@@ -3,7 +3,7 @@
 //! curve, autocorrelation over 60–200 BPM, then a comb over fractional periods
 //! that pins the period down and yields the phase.
 
-use super::decode::Pcm;
+use crate::pcm::Pcm;
 
 pub const PEAK_SAMPLES: usize = 256;
 const HOP: usize = 512;

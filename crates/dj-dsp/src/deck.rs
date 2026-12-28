@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use super::decode::Pcm;
+use crate::pcm::Pcm;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Loop {

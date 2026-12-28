@@ -16,30 +16,7 @@ use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::{MediaSourceStream, MediaSourceStreamOptions};
 use symphonia::core::meta::MetadataOptions;
 
-pub struct Pcm {
-    /// Interleaved stereo samples.
-    pub samples: Vec<f32>,
-    pub sample_rate: u32,
-    /// The track's ReplayGain tags, when the file carries them.
-    pub replay_gain: Option<ReplayGainTag>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct ReplayGainTag {
-    pub gain_db: f32,
-    pub peak: Option<f32>,
-}
-
-impl ReplayGainTag {
-    /// The linear factor to apply, held back so the track's peak cannot clip.
-    pub fn factor(self) -> f32 {
-        let mut factor = 10f32.powf(self.gain_db / 20.0);
-        if let Some(peak) = self.peak.filter(|p| *p > 0.0) {
-            factor = factor.min(1.0 / peak);
-        }
-        factor
-    }
-}
+pub use rocksky_dj_dsp::pcm::{Pcm, ReplayGainTag};
 
 fn parse_db(text: &str) -> Option<f32> {
     let trimmed = text.trim();
@@ -77,16 +54,6 @@ fn replay_gain_from_tags(tags: &[symphonia::core::meta::Tag]) -> Option<ReplayGa
         }
     }
     gain.map(|gain_db| ReplayGainTag { gain_db, peak })
-}
-
-impl Pcm {
-    pub fn frames(&self) -> usize {
-        self.samples.len() / 2
-    }
-
-    pub fn duration_secs(&self) -> f64 {
-        self.frames() as f64 / self.sample_rate as f64
-    }
 }
 
 /// Decode `bytes` completely. `hint` is a file extension or MIME type when
