@@ -26,6 +26,7 @@ export const Console = styled.section`
   --dj-panel: var(--color-input-background);
   --dj-deep: color-mix(in srgb, var(--color-text) 8%, var(--color-background));
   --dj-muted: var(--color-text-muted);
+  --font-mono: "SpaceMono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 `;
 
 export const Top = styled.div`
@@ -204,6 +205,12 @@ export const PopoverTitle = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
+`;
+
+/** Numbers read at a glance: the console's mono face with tabular digits. */
+export const Numeric = styled.span`
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 `;
 
 export const Canvas = styled.canvas`

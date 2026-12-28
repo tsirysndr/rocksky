@@ -78,6 +78,24 @@
     url(./assets/fonts/JetBrainsMono-Bold.woff2) format("woff2");
 }
 
+@font-face {
+  font-family: "SpaceMono";
+  font-weight: 400;
+  font-display: swap;
+  src:
+    local("Space Mono"),
+    url(./assets/fonts/SpaceMono-Regular.woff2) format("woff2");
+}
+
+@font-face {
+  font-family: "SpaceMono";
+  font-weight: 700;
+  font-display: swap;
+  src:
+    local("Space Mono Bold"),
+    url(./assets/fonts/SpaceMono-Bold.woff2) format("woff2");
+}
+
 body {
   margin: 0;
   font-family:

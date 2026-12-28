@@ -74,6 +74,7 @@ const Times = styled.button`
 `;
 
 const Time = styled.div`
+  font-family: var(--font-mono);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 `;

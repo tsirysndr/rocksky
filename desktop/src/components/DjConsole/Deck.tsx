@@ -22,6 +22,7 @@ import {
   Button,
   formatBeats,
   Mini,
+  Numeric,
   Popover,
   PopoverTitle,
   Scope,
@@ -50,11 +51,13 @@ const PitchColumn = styled.div`
 `;
 
 const Bpm = styled.div`
+  font-family: var(--font-mono);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 `;
 
 const Rate = styled.div`
+  font-family: var(--font-mono);
   font-size: 11px;
   color: var(--dj-muted);
   font-variant-numeric: tabular-nums;
@@ -473,7 +476,7 @@ export function Deck({ side }: { side: DeckId }) {
                 }}
                 title={`Hot cue ${n + 1} (shift-click or right-click to clear)`}
               >
-                {n + 1}
+                <Numeric>{n + 1}</Numeric>
               </Mini>
             ))}
           </PadGrid>
@@ -492,7 +495,7 @@ export function Deck({ side }: { side: DeckId }) {
               title="Beat jump length"
               onClick={() => deck().cycleJump()}
             >
-              {state.jumpBeats}
+              <Numeric>{state.jumpBeats}</Numeric>
             </Mini>
             <Mini
               type="button"
@@ -597,7 +600,7 @@ export function Deck({ side }: { side: DeckId }) {
                 />
                 <path d="M10.5,0.5 L10.5,6 L14,3 Z" fill="currentColor" />
               </svg>
-              {formatBeats(state.loopBeats)}
+              <Numeric>{formatBeats(state.loopBeats)}</Numeric>
             </LoopMain>
             <LoopStep
               type="button"

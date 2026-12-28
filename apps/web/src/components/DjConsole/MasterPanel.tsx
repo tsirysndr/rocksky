@@ -94,6 +94,7 @@ const BpmButton = styled.button`
   gap: 3px;
   font-variant-numeric: tabular-nums;
   &:hover { background: var(--dj-button); }
+  span { font-family: var(--font-mono); }
   small {
     font-size: 8px;
     letter-spacing: 0.5px;
