@@ -17,6 +17,9 @@ matching = Jobs.matchingJob
 uploads :: Effect Unit
 uploads = Jobs.uploadsJob
 
+djDsp :: Effect Unit
+djDsp = Jobs.djDspJob
+
 submissions :: Effect Unit
 submissions = Jobs.submissionsJob
 

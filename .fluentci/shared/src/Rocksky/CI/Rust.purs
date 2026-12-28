@@ -80,6 +80,34 @@ uploads client source = do
     # Container.withExec [ "cargo", "test", "--release", "--locked", "-p", "rocksky-uploads", "--jobs", "2" ]
   pure "Upload service tests passed"
 
+-- The browser DJ engine ships the DSP crate compiled to wasm, committed with a
+-- stamp of the sources it came from. This proves the crates still test and
+-- build for wasm, that the stamp matches, and that the committed binary passes
+-- the engine's tests. The wasm bytes themselves differ between hosts, so they
+-- are never compared.
+djDsp :: Client -> Directory -> Aff String
+djDsp client source = do
+  let
+    bun = Query.container client # Container.from "oven/bun:1.4.3"
+    node = Query.container client # Container.from "node:24-bookworm-slim"
+    environment = rust client "dj-dsp"
+      # Container.withFile "/usr/local/bin/bun" (Container.file "/usr/local/bin/bun" bun)
+      # Container.withFile "/usr/local/bin/node" (Container.file "/usr/local/bin/node" node)
+      # Container.withMountedCache "/root/.bun/install/cache" (Query.cacheVolume "rocksky-dj-dsp-bun" client)
+      # Container.withExec [ "rustup", "target", "add", "wasm32-unknown-unknown" ]
+      # Container.withDirectoryWith "/src" source
+          (Container.defaultWithDirectoryOpts
+            { include = Just [ "Cargo.toml", "Cargo.lock", "crates/**", "packages/dj-engine/**" ]
+            , exclude = Just [ "**/target", "**/node_modules", "**/.git", "**/.env", "**/.env.*" ]
+            })
+      # Container.withExec [ "cargo", "test", "--locked", "-p", "rocksky-dj-dsp", "-p", "rocksky-dj-dsp-wasm" ]
+      # Container.withExec [ "cargo", "build", "--locked", "--profile", "wasm", "--target", "wasm32-unknown-unknown", "-p", "rocksky-dj-dsp-wasm" ]
+      # Container.withExec [ "node", "packages/dj-engine/wasm/stamp.mjs", "check" ]
+      # Container.withWorkdir "/src/packages/dj-engine"
+      # Container.withExec [ "bun", "x", "vitest@3", "run", "src/dsp.test.ts", "src/channelWorklet.test.ts", "src/analysis.test.ts" ]
+  void $ Container.sync environment
+  pure "DJ DSP crates, wasm stamp and engine tests passed"
+
 submissions :: Client -> Directory -> Aff String
 submissions client source = do
   let
@@ -289,6 +317,8 @@ definitions =
           (Module.argument "source") matching
       , Module.function "uploads" "Lint and test the upload service against in-memory stand-ins and audio fixtures."
           (Module.argument "source") uploads
+      , Module.function "djDsp" "Test the DJ DSP crates, build them for wasm, and check the committed browser binary."
+          (Module.argument "source") djDsp
       , Module.function "submissions" "Check the dashboard and worker backends, ingestion, and crash recovery with PostgreSQL."
           (Module.argument "source") submissions
       , Module.function "riff" "Check Riff formatting, Clippy, tests, and its real HTTP binary with static DuckDB."
@@ -320,6 +350,9 @@ matchingJob = run "matching"
 
 uploadsJob :: Effect Unit
 uploadsJob = run "uploads"
+
+djDspJob :: Effect Unit
+djDspJob = run "djDsp"
 
 submissionsJob :: Effect Unit
 submissionsJob = run "submissions"

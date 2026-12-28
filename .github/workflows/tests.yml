@@ -27,6 +27,7 @@ jobs:
       submissions: ${{ steps.filter.outputs.submissions }}
       matching: ${{ steps.filter.outputs.matching }}
       uploads: ${{ steps.filter.outputs.uploads }}
+      dj_dsp: ${{ steps.filter.outputs.dj_dsp }}
       musicbrainz: ${{ steps.filter.outputs.musicbrainz }}
     steps:
     - uses: actions/checkout@v4
@@ -130,6 +131,17 @@ jobs:
             - 'Cargo.toml'
             - 'Cargo.lock'
             - '.github/workflows/tests.yml'
+          dj_dsp:
+            - '.fluentci/**'
+            - '.github/actions/**'
+            - 'fluentci.toml'
+            - '.github/workflows/fluentci-modules.yml'
+            - 'crates/dj-dsp/**'
+            - 'crates/dj-dsp-wasm/**'
+            - 'packages/dj-engine/**'
+            - 'Cargo.toml'
+            - 'Cargo.lock'
+            - '.github/workflows/tests.yml'
     needs:
     - fluentci-modules
   api-contracts:
@@ -199,6 +211,23 @@ jobs:
       with:
         module: rust
         function: uploads
+        arguments: '{"source":"."}'
+  dj-dsp:
+    needs:
+    - fluentci-modules
+    - changes
+    if: needs.changes.outputs.dj_dsp == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+    - name: Set up FluentCI
+      uses: ./.github/actions/setup-fluentci
+    - name: DJ DSP crates, wasm stamp and engine tests (PureScript FluentCI)
+      uses: ./.github/actions/fluentci
+      with:
+        module: rust
+        function: djDsp
         arguments: '{"source":"."}'
   cli:
     needs:
