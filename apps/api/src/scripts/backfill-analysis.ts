@@ -22,6 +22,8 @@
  *   BACKFILL_BATCH_SIZE    tracks analyzed per parallel batch (default 8)
  *   BACKFILL_LIMIT         stop after this many analyzed tracks (default: all)
  *   BACKFILL_USER_ID       only tracks uploaded by this user
+ *   BACKFILL_SINCE         only uploads created at or after this date
+ *                          (ISO 8601), e.g. the day a detector changed
  *   BACKFILL_DRY_RUN       "1" — analyze and report, write nothing
  *   BACKFILL_ONLY          "fingerprint" — select only tracks missing a
  *                          fingerprint, rather than any missing field
@@ -33,7 +35,7 @@
 import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { consola } from "consola";
 import { ctx } from "context";
-import { and, asc, eq, gt, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, isNull, or, sql } from "drizzle-orm";
 import tables from "schema";
 import { resolveStorageClient } from "storage/app";
 import { loadAnalysisModule, storeTrackAnalysis } from "uploads/analysis";
@@ -43,6 +45,12 @@ const LIMIT = process.env.BACKFILL_LIMIT
   ? Number(process.env.BACKFILL_LIMIT)
   : Number.POSITIVE_INFINITY;
 const USER_ID = process.env.BACKFILL_USER_ID || null;
+const SINCE = process.env.BACKFILL_SINCE
+  ? new Date(process.env.BACKFILL_SINCE)
+  : null;
+if (SINCE && Number.isNaN(SINCE.getTime())) {
+  throw new Error(`BACKFILL_SINCE is not a date: ${process.env.BACKFILL_SINCE}`);
+}
 const DRY_RUN = process.env.BACKFILL_DRY_RUN === "1";
 const DOWNLOAD_TIMEOUT_MS = Number(
   process.env.BACKFILL_DOWNLOAD_TIMEOUT_MS ?? 90_000,
@@ -119,6 +127,7 @@ async function main() {
   const filters = and(
     needsAnalysis,
     ...(USER_ID ? [eq(tables.userUploads.userId, USER_ID)] : []),
+    ...(SINCE ? [gte(tables.userUploads.createdAt, SINCE)] : []),
   );
 
   const [{ total }] = await ctx.db
