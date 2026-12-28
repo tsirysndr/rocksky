@@ -116,9 +116,11 @@ function runMaster(proc: Processor, level: number, blocks: number) {
 }
 
 describe("channel worklet processor", () => {
-  it("is silent until a track is loaded and played", () => {
+  it("is silent and posts nothing until a track is loaded", () => {
     const proc = make(CHANNEL_PROCESSOR_NAME, { cross: 1 });
     expect(run(proc, 20).peak).toBe(0);
+    send(proc, { type: "pause" });
+    expect(proc.port.posted).toHaveLength(0);
     send(proc, { type: "load", channels: tone(1000, 1) });
     expect(run(proc, 20).peak).toBe(0);
     const pos = posted(proc, "pos");

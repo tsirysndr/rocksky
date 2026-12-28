@@ -14,9 +14,10 @@
 // keylock {on}, ramp {from, to, frames, thenPause}. Strip messages: eq {eq,
 // kills}, filter {value}, trim {gain}, replay {factor}, fader {value}, cross
 // {gain}, cueSend {on}, effect {kind (FX_KINDS index or -1), amount, param}.
-// It posts pos {pos, playing} every REPORT_BLOCKS blocks and on every
-// transport change, ended when playback runs off the end, and levels {levels:
-// [l, r]}, the post-fader peaks, every REPORT_BLOCKS blocks.
+// While a track is loaded it posts pos {pos, playing} every REPORT_BLOCKS
+// blocks and on every transport change, ended when playback runs off the end,
+// and levels {levels: [l, r]}, the post-fader peaks, every REPORT_BLOCKS
+// blocks. An empty channel posts nothing.
 //
 // Master: input 0 is the summed channels; output 0 goes to the speakers
 // through the Rust gain and limiter. Messages: gain {value}. It posts levels
@@ -114,6 +115,7 @@ class ChannelProcessor extends AudioWorkletProcessor {
       case "unload":
         d.deck_unload(k);
         this.loaded = false;
+        this.blocks = 0;
         break;
       case "play":
         d.deck_set_playing(k, 1);
@@ -171,7 +173,7 @@ class ChannelProcessor extends AudioWorkletProcessor {
   }
 
   report(force) {
-    if (!force && this.blocks < REPORT_BLOCKS) return;
+    if (!this.loaded || (!force && this.blocks < REPORT_BLOCKS)) return;
     this.blocks = 0;
     this.port.postMessage({
       type: "pos",

@@ -316,6 +316,9 @@ class Deck {
     playing?: boolean;
     levels?: [number, number];
   }) {
+    // With playerd rendering, the local channel sits idle and empty; its
+    // reports say nothing about the deck the console is actually driving.
+    if (this.remote) return;
     if (m.type === "levels") {
       if (m.levels) this.levelPeaks = m.levels;
     } else if (m.type === "pos") {
