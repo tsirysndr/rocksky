@@ -26,8 +26,11 @@ concurrency:
 jobs:
   # The browser engine ships the compiled wasm committed under
   # packages/dj-engine/wasm so the frontend builds never need a Rust
-  # toolchain. This rebuilds it with the pinned compiler and fails when the
-  # committed binary no longer matches the Rust sources.
+  # toolchain. The same sources compile to slightly different bytes on
+  # different hosts, so instead of diffing the binary this checks the
+  # committed stamp of the sources it was built from, proves the sources
+  # still build for wasm, and runs the engine's tests against the committed
+  # binary.
   wasm:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -40,17 +43,13 @@ jobs:
     - uses: Swatinem/rust-cache@v2
       with:
         workspaces: .
+    - uses: oven-sh/setup-bun@v2
     - name: Test the DSP crates
       run: cargo test -p rocksky-dj-dsp -p rocksky-dj-dsp-wasm
-    - name: Check the wasm target
-      run: cargo check --target wasm32-unknown-unknown -p rocksky-dj-dsp-wasm
-    - name: Rebuild the committed wasm
-      run: |
-        cargo build --profile wasm --target wasm32-unknown-unknown -p rocksky-dj-dsp-wasm
-        cp target/wasm32-unknown-unknown/wasm/rocksky_dj_dsp_wasm.wasm packages/dj-engine/wasm/dj_dsp.wasm
-    - name: The committed wasm must match the sources
-      run: |
-        if ! git diff --exit-code --stat packages/dj-engine/wasm; then
-          echo "::error::packages/dj-engine/wasm/dj_dsp.wasm is stale; run 'bun run wasm' in packages/dj-engine and commit the result"
-          exit 1
-        fi
+    - name: Build the wasm
+      run: cargo build --profile wasm --target wasm32-unknown-unknown -p rocksky-dj-dsp-wasm
+    - name: The committed wasm must come from these sources
+      run: node packages/dj-engine/wasm/stamp.mjs check
+    - name: The committed wasm must pass the engine's tests
+      working-directory: packages/dj-engine
+      run: bunx vitest@3 run src/dsp.test.ts src/stripWorklet.test.ts

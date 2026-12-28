@@ -11,7 +11,7 @@
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome check src",
-    "wasm": "cargo build --profile wasm --target wasm32-unknown-unknown -p rocksky-dj-dsp-wasm --manifest-path ../../Cargo.toml && cp ../../target/wasm32-unknown-unknown/wasm/rocksky_dj_dsp_wasm.wasm wasm/dj_dsp.wasm"
+    "wasm": "cargo build --profile wasm --target wasm32-unknown-unknown -p rocksky-dj-dsp-wasm --manifest-path ../../Cargo.toml && cp ../../target/wasm32-unknown-unknown/wasm/rocksky_dj_dsp_wasm.wasm wasm/dj_dsp.wasm && node wasm/stamp.mjs write"
   },
   "dependencies": {
     "@rocksky/dj-protocol": "workspace:*"
