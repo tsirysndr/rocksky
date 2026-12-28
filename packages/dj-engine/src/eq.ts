@@ -1,7 +1,7 @@
 // The channel EQ's knob laws, shared with the console UI. The circuit itself
-// (a gentle biquad stage into a Linkwitz-Riley isolator, flat when centred and
-// a true kill at the stop) is the Rust strip in crates/dj-dsp, run in wasm by
-// channelWorklet.ts.
+// (a gentle biquad stage into a Linkwitz-Riley isolator, flat when centred, a
+// shelf for the low boost and a true kill at the stop) is the Rust strip in
+// crates/dj-dsp, run in wasm by channelWorklet.ts.
 
 export const EQ_LOW_CORNER = 250;
 export const EQ_HIGH_CORNER = 2500;

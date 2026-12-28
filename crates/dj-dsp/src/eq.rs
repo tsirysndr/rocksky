@@ -1,7 +1,8 @@
 //! Per-channel DSP for the DJ mixer: RBJ biquads, the two-stage full-kill
-//! EQ (gentle bells and shelves into a Linkwitz-Riley isolator) and the
-//! sweepable filter. Same design and numbers as the browser engine, so a set
-//! sounds the same whichever engine renders it.
+//! EQ (a gentle biquad stage into a Linkwitz-Riley isolator) and the
+//! sweepable filter. The boost stage is a wide bell for the mid and high
+//! bands and a shelf for the low band, so turning the low knob up lifts the
+//! whole bass range evenly instead of peaking around 50 Hz.
 
 use std::f32::consts::PI;
 
@@ -146,6 +147,7 @@ pub const EQ_HIGH_CORNER: f32 = 2500.0;
 const EQ_MIN_FREQUENCY: f32 = 10.0;
 const EQ_MAX_FREQUENCY: f32 = 22050.0;
 const EQ_BOOST_Q: f32 = 0.3;
+const EQ_LOW_BOOST_Q: f32 = std::f32::consts::FRAC_1_SQRT_2;
 const EQ_MID_CUT_Q: f32 = 0.9;
 const EQ_KILL_DB: f32 = -23.0;
 const EQ_ISOLATOR_START: f32 = 0.25;
@@ -232,7 +234,7 @@ impl ChannelEq {
             boost: [
                 Biquad::new(Kind::Peaking, rate, centres[0], EQ_BOOST_Q, 0.0),
                 Biquad::new(Kind::Peaking, rate, centres[1], EQ_BOOST_Q, 0.0),
-                Biquad::new(Kind::Peaking, rate, centres[2], EQ_BOOST_Q, 0.0),
+                Biquad::new(Kind::Lowshelf, rate, EQ_LOW_CORNER, EQ_LOW_BOOST_Q, 0.0),
             ],
             cut: [
                 Biquad::new(Kind::Highshelf, rate, centres[0] / 2.0, 1.0, 0.0),
@@ -270,6 +272,9 @@ impl ChannelEq {
     /// Call once per block: glides the gains and redesigns the biquads whose
     /// gain moved. The kinds and Q values never change.
     pub fn settle(&mut self, coeff: f32) {
+        let kinds_boost = [Kind::Peaking, Kind::Peaking, Kind::Lowshelf];
+        let q_boost = [EQ_BOOST_Q, EQ_BOOST_Q, EQ_LOW_BOOST_Q];
+        let freq_boost = [self.centres[0], self.centres[1], EQ_LOW_CORNER];
         let kinds_cut = [Kind::Highshelf, Kind::Peaking, Kind::Lowshelf];
         let q_cut = [1.0, EQ_MID_CUT_Q, 1.0];
         let freq_cut = [
@@ -281,7 +286,7 @@ impl ChannelEq {
             let before = self.boost_db[i].value;
             let now = self.boost_db[i].step(coeff);
             if (before - now).abs() > 0.01 {
-                self.boost[i].design(Kind::Peaking, self.rate, self.centres[i], EQ_BOOST_Q, now);
+                self.boost[i].design(kinds_boost[i], self.rate, freq_boost[i], q_boost[i], now);
             }
             let before = self.cut_db[i].value;
             let now = self.cut_db[i].step(coeff);
@@ -412,7 +417,11 @@ mod tests {
     #[test]
     fn low_knob_boosts_and_kills_the_bass() {
         let mut up = settled([0.0, 0.0, 1.0], [false; 3]);
-        assert!(response_db(&mut up, 50.0) > 11.0);
+        assert!(response_db(&mut up, 50.0) > 11.5);
+        assert!(response_db(&mut up, 100.0) > 11.0);
+        assert!(response_db(&mut up, 160.0) > 9.5);
+        assert!(response_db(&mut up, 250.0) > 5.0);
+        assert!(response_db(&mut up, 800.0) < 1.0);
         assert!(response_db(&mut up, 2500.0).abs() < 0.5);
         let mut off = settled([0.0, 0.0, -1.0], [false; 3]);
         assert!(response_db(&mut off, 50.0) < -40.0);
