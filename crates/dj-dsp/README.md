@@ -2,8 +2,11 @@
 
 The DJ console's signal chain as a plain Rust library with no I/O: decoded
 PCM in, stereo frames out. playerd renders it from a cpal callback; the
-browser console is meant to run the same code in an AudioWorklet through
-wasm, so there is one definition of how the console sounds.
+browser console runs the same code in an AudioWorklet through
+[`crates/dj-dsp-wasm`](../dj-dsp-wasm), a flat C-ABI cdylib with no bindgen
+whose build is committed as `packages/dj-engine/wasm/dj_dsp.wasm` (rebuild
+with `bun run wasm` in that package; the `dj-dsp` workflow fails when the
+binary is stale). One definition of how the console sounds.
 
 | Module  | What it holds                                                                                          |
 | ------- | ------------------------------------------------------------------------------------------------------ |

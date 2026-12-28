@@ -1,0 +1,56 @@
+name: dj-dsp
+'on':
+  push:
+    branches:
+    - main
+    paths:
+    - 'crates/dj-dsp/**'
+    - 'crates/dj-dsp-wasm/**'
+    - 'packages/dj-engine/wasm/**'
+    - 'Cargo.toml'
+    - 'Cargo.lock'
+    - '.github/workflows/dj-dsp.yml'
+  pull_request:
+    branches:
+    - main
+    paths:
+    - 'crates/dj-dsp/**'
+    - 'crates/dj-dsp-wasm/**'
+    - 'packages/dj-engine/wasm/**'
+    - 'Cargo.toml'
+    - 'Cargo.lock'
+    - '.github/workflows/dj-dsp.yml'
+concurrency:
+  group: dj-dsp-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # The browser engine ships the compiled wasm committed under
+  # packages/dj-engine/wasm so the frontend builds never need a Rust
+  # toolchain. This rebuilds it with the pinned compiler and fails when the
+  # committed binary no longer matches the Rust sources.
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dtolnay/rust-toolchain@master
+      with:
+        toolchain: 1.100.0
+        targets: wasm32-unknown-unknown
+    - uses: Swatinem/rust-cache@v2
+      with:
+        workspaces: .
+    - name: Test the DSP crates
+      run: cargo test -p rocksky-dj-dsp -p rocksky-dj-dsp-wasm
+    - name: Check the wasm target
+      run: cargo check --target wasm32-unknown-unknown -p rocksky-dj-dsp-wasm
+    - name: Rebuild the committed wasm
+      run: |
+        cargo build --profile wasm --target wasm32-unknown-unknown -p rocksky-dj-dsp-wasm
+        cp target/wasm32-unknown-unknown/wasm/rocksky_dj_dsp_wasm.wasm packages/dj-engine/wasm/dj_dsp.wasm
+    - name: The committed wasm must match the sources
+      run: |
+        if ! git diff --exit-code --stat packages/dj-engine/wasm; then
+          echo "::error::packages/dj-engine/wasm/dj_dsp.wasm is stale; run 'bun run wasm' in packages/dj-engine and commit the result"
+          exit 1
+        fi

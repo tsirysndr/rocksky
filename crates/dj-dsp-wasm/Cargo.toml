@@ -1,0 +1,14 @@
+[package]
+name = "rocksky-dj-dsp-wasm"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "C-ABI exports of rocksky-dj-dsp for the browser console's AudioWorklet, built to wasm32-unknown-unknown with no bindgen"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rocksky-dj-dsp = { path = "../dj-dsp" }

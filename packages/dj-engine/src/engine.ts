@@ -7,7 +7,7 @@ import {
   nearestBeat,
   type Peaks,
 } from "./analysis";
-import { createEq, type DjEq } from "./eq";
+import { loadDspWasm } from "./dsp";
 import { fetchAudio } from "./fetchAudio";
 import { createEffect, type Effect, type FxKind } from "./fx";
 import {
@@ -25,6 +25,7 @@ import {
   rockboxDecoderAvailable,
 } from "./rockboxDecode";
 import type { Signaller } from "./signal";
+import { STRIP_PROCESSOR_NAME, STRIP_WORKLET_SOURCE } from "./stripWorklet";
 import { atPhraseBoundary, planTransition, syncPitch } from "./transition";
 import { DECK_PROCESSOR_NAME, DECK_WORKLET_SOURCE } from "./worklet";
 
@@ -223,9 +224,8 @@ class Deck {
   private engine: DjEngine;
   node!: AudioWorkletNode;
   trim!: GainNode;
-  eq!: DjEq;
-  lowpass!: BiquadFilterNode;
-  highpass!: BiquadFilterNode;
+  /** EQ and filter: the Rust strip in wasm, see stripWorklet.ts. */
+  strip!: AudioWorkletNode;
   fxIn!: GainNode;
   fxOut!: GainNode;
   effect: Effect | null = null;
@@ -250,7 +250,12 @@ class Deck {
     this.engine = engine;
   }
 
-  build(ctx: AudioContext, master: GainNode, cueBus: GainNode) {
+  build(
+    ctx: AudioContext,
+    master: GainNode,
+    cueBus: GainNode,
+    wasm: ArrayBuffer,
+  ) {
     this.sampleRate = ctx.sampleRate;
     this.node = new AudioWorkletNode(ctx, DECK_PROCESSOR_NAME, {
       numberOfInputs: 0,
@@ -259,13 +264,23 @@ class Deck {
     });
     this.node.port.onmessage = (e) => this.onMessage(e.data);
     this.trim = ctx.createGain();
-    this.eq = createEq(ctx);
-    this.lowpass = ctx.createBiquadFilter();
-    this.lowpass.type = "lowpass";
-    this.lowpass.frequency.value = 22000;
-    this.highpass = ctx.createBiquadFilter();
-    this.highpass.type = "highpass";
-    this.highpass.frequency.value = 10;
+    // Trim, fader, crossfader and fx are still Web Audio nodes here, so the
+    // strip runs those stages at unity and the cue output stays unconnected.
+    this.strip = new AudioWorkletNode(ctx, STRIP_PROCESSOR_NAME, {
+      numberOfInputs: 1,
+      numberOfOutputs: 2,
+      outputChannelCount: [2, 2],
+      processorOptions: {
+        wasm,
+        initial: {
+          eq: this.state.eq,
+          kills: this.state.kills,
+          filter: this.state.filter,
+          fader: 1,
+          cross: 1,
+        },
+      },
+    });
     this.fxIn = ctx.createGain();
     this.fxOut = ctx.createGain();
     this.fader = ctx.createGain();
@@ -277,10 +292,9 @@ class Deck {
     this.analyserR = ctx.createAnalyser();
     this.analyserL.fftSize = 2048;
     this.analyserR.fftSize = 2048;
-    this.node.connect(this.trim).connect(this.eq.input);
-    this.eq.output
-      .connect(this.lowpass)
-      .connect(this.highpass)
+    this.node
+      .connect(this.trim)
+      .connect(this.strip)
       .connect(this.fxIn)
       .connect(this.fxOut)
       .connect(this.fader)
@@ -894,7 +908,7 @@ class Deck {
 
   private applyEq() {
     const { eq, kills } = this.state;
-    this.eq.apply(eq, kills, this.engine.ctx.currentTime);
+    this.strip.port.postMessage({ type: "eq", eq, kills });
   }
 
   setEq(band: 0 | 1 | 2, v: number) {
@@ -930,22 +944,7 @@ class Deck {
       this.cmdRt("filter", { value: v });
       return;
     }
-    const t = this.engine.ctx.currentTime;
-    const q = 0.7 + Math.abs(v) * 4;
-    if (Math.abs(v) < 0.02) {
-      this.lowpass.frequency.setTargetAtTime(22000, t, 0.02);
-      this.highpass.frequency.setTargetAtTime(10, t, 0.02);
-      return;
-    }
-    if (v < 0) {
-      this.lowpass.frequency.setTargetAtTime(22000 * 2 ** (v * 7.2), t, 0.02);
-      this.lowpass.Q.setTargetAtTime(q, t, 0.02);
-      this.highpass.frequency.setTargetAtTime(10, t, 0.02);
-    } else {
-      this.highpass.frequency.setTargetAtTime(10 * 2 ** (v * 9.3), t, 0.02);
-      this.highpass.Q.setTargetAtTime(q, t, 0.02);
-      this.lowpass.frequency.setTargetAtTime(22000, t, 0.02);
-    }
+    this.strip.port.postMessage({ type: "filter", value: v });
   }
 
   setFader(v: number) {
@@ -1343,13 +1342,17 @@ export class DjEngine {
       const ctx = new AudioContext({ latencyHint: "interactive" });
       this.ctx = ctx;
       const url = URL.createObjectURL(
-        new Blob([DECK_WORKLET_SOURCE], { type: "application/javascript" }),
+        new Blob([DECK_WORKLET_SOURCE, STRIP_WORKLET_SOURCE], {
+          type: "application/javascript",
+        }),
       );
+      const wasm = loadDspWasm();
       try {
         await ctx.audioWorklet.addModule(url);
       } finally {
         URL.revokeObjectURL(url);
       }
+      const dsp = await wasm;
       this.master = ctx.createGain();
       this.masterAnalyser = ctx.createAnalyser();
       this.masterAnalyser.fftSize = 2048;
@@ -1372,7 +1375,7 @@ export class DjEngine {
       audio.srcObject = cueDest.stream;
       this.cueAudio = audio;
       for (const deck of Object.values(this.decks))
-        deck.build(ctx, this.master, this.cueBus);
+        deck.build(ctx, this.master, this.cueBus, dsp);
       this.applyCrossfader(this.state.mixer.crossfader);
       window.setInterval(() => this.autoDjTick(), 500);
       this.state = { ...this.state, ready: true };

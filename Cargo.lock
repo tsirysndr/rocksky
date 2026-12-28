@@ -6087,6 +6087,13 @@ name = "rocksky-dj-dsp"
 version = "0.1.0"
 
 [[package]]
+name = "rocksky-dj-dsp-wasm"
+version = "0.1.0"
+dependencies = [
+ "rocksky-dj-dsp",
+]
+
+[[package]]
 name = "rocksky-feeds"
 version = "0.1.0"
 dependencies = [
