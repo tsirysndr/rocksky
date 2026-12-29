@@ -36,7 +36,10 @@ case $guest in
     ;;
   netbsd)
     mem=${BSD_MEM:-8192}
-    prepare='newfs -O2 /dev/rld1d >/dev/null && mkdir -p /build && mount /dev/ld1d /build &&
+    # newfs wants a labelled partition; a GPT partition shows up as a wedge.
+    prepare='gpt create ld1 >/dev/null && gpt add -t ffs -l build ld1 >/dev/null &&
+      dk=$(dkctl ld1 listwedges | awk "/^dk[0-9]+:/ { sub(\":\", \"\", \$1); print \$1; exit }") &&
+      newfs -O2 /dev/r$dk >/dev/null && mkdir -p /build && mount /dev/$dk /build &&
       mkdir -p /build/usr-pkg && { [ -d /usr/pkg ] && cp -a /usr/pkg/. /build/usr-pkg/ || true; } &&
       rm -rf /usr/pkg && ln -s /build/usr-pkg /usr/pkg'
     toolchain='export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U pkgin >/dev/null 2>&1 || true; pkgin -y install rust alsa-lib alsa-plugins-oss pkgconf'
