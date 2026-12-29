@@ -42,9 +42,9 @@ case $guest in
       newfs -O2 /dev/r$dk >/dev/null && mkdir -p /build && mount /dev/$dk /build &&
       mkdir -p /build/usr-pkg && { [ -d /usr/pkg ] && cp -a /usr/pkg/. /build/usr-pkg/ || true; } &&
       rm -rf /usr/pkg && ln -s /build/usr-pkg /usr/pkg'
-    # pkgin itself comes from pkg_add; plain http since the base image has
-    # no CA bundle for libfetch.
-    toolchain='export PKG_PATH="http://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U pkgin && pkgin -y install rust alsa-lib alsa-plugins-oss pkgconf'
+    # pkg_add straight from the binary repository, over plain http: the base
+    # image has no CA bundle, so https fetches fail certificate verification.
+    toolchain='export PKG_PATH="http://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U rust alsa-lib alsa-plugins-oss pkgconf'
     ;;
   openbsd)
     mem=${BSD_MEM:-16384}
