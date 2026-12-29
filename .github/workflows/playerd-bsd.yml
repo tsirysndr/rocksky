@@ -17,6 +17,7 @@ jobs:
   build:
     needs:
     - fluentci-modules
+    if: contains(format(' {0} ', inputs.guests || 'freebsd netbsd openbsd'), format(' {0} ', matrix.guest))
     name: build (x86_64-unknown-${{ matrix.guest }})
     runs-on: ubuntu-latest
     continue-on-error: ${{ matrix.guest == 'openbsd' }}
@@ -30,17 +31,7 @@ jobs:
         - openbsd
     steps:
     - uses: actions/checkout@v4
-    - name: Skip guests not asked for
-      id: wanted
-      env:
-        GUESTS: ${{ inputs.guests }}
-      run: |
-        case " ${GUESTS:-freebsd netbsd openbsd} " in
-          *" ${{ matrix.guest }} "*) echo "build=true" >> "$GITHUB_OUTPUT" ;;
-          *) echo "build=false" >> "$GITHUB_OUTPUT" ;;
-        esac
     - name: Enable KVM for the runner user
-      if: steps.wanted.outputs.build == 'true'
       run: |
         set -eu
         test -e /dev/kvm
@@ -49,18 +40,15 @@ jobs:
         sudo udevadm trigger --name-match=kvm
         sudo chmod 0666 /dev/kvm
     - name: Install bsdkrun
-      if: steps.wanted.outputs.build == 'true'
       run: |
         curl -fsSL https://raw.githubusercontent.com/tsirysndr/bsdkrun/main/install.sh | sh
         echo "$HOME/.bsdkrun/bin" >> "$GITHUB_PATH"
     - name: Build playerd in a ${{ matrix.guest }} microVM
-      if: steps.wanted.outputs.build == 'true'
       env:
         BSD_CPUS: 4
         BSD_MEM: ${{ matrix.guest == 'openbsd' && '11264' || '8192' }}
       run: playerd/scripts/bsd-build.sh ${{ matrix.guest }} "$RUNNER_TEMP/playerd"
     - uses: actions/upload-artifact@v4
-      if: steps.wanted.outputs.build == 'true'
       with:
         name: playerd-x86_64-unknown-${{ matrix.guest }}
         path: ${{ runner.temp }}/playerd
