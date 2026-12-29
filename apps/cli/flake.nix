@@ -4,9 +4,14 @@
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/release-25.05";
     flake-utils.url = "github:numtide/flake-utils";
+    # Code shared with the web apps (upload receipts), outside this directory.
+    shared = {
+      url = "path:../shared";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, flake-utils }:
+  outputs = { self, nixpkgs, flake-utils, shared }:
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = nixpkgs.legacyPackages.${system};
@@ -26,7 +31,14 @@
           pname = "rocksky-cli";
           version = "0.10.3";
 
-          src = ./.;
+          # The sources import `../../../shared/upload-job`, so the build sees
+          # the repository layout: this directory as apps/cli beside apps/shared.
+          src = pkgs.runCommand "rocksky-cli-src" { } ''
+            mkdir -p $out/apps/shared
+            cp -R ${./.} $out/apps/cli
+            cp ${shared}/upload-job.js ${shared}/upload-job.d.ts $out/apps/shared/
+          '';
+          sourceRoot = "rocksky-cli-src/apps/cli";
 
           npmDeps = pkgs.importNpmLock { npmRoot = ./.; };
           npmConfigHook = pkgs.importNpmLock.npmConfigHook;

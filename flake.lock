@@ -78,7 +78,8 @@
         ],
         "nixpkgs": [
           "nixpkgs"
-        ]
+        ],
+        "shared": "shared"
       },
       "locked": {
         "path": "./apps/cli",
@@ -118,6 +119,20 @@
         "repo": "rust-overlay",
         "type": "github"
       }
+    },
+    "shared": {
+      "flake": false,
+      "locked": {
+        "path": "../shared",
+        "type": "path"
+      },
+      "original": {
+        "path": "../shared",
+        "type": "path"
+      },
+      "parent": [
+        "rocksky-cli"
+      ]
     },
     "systems": {
       "locked": {

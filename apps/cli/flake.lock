@@ -37,8 +37,21 @@
     "root": {
       "inputs": {
         "flake-utils": "flake-utils",
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "shared": "shared"
       }
+    },
+    "shared": {
+      "flake": false,
+      "locked": {
+        "path": "../shared",
+        "type": "path"
+      },
+      "original": {
+        "path": "../shared",
+        "type": "path"
+      },
+      "parent": []
     },
     "systems": {
       "locked": {
