@@ -311,7 +311,7 @@
         # and copy the hash from the mismatch error.
         bunNodeModulesHash =
           {
-            aarch64-darwin = lib.fakeHash;
+            aarch64-darwin = "sha256-SXBBKWw3NJ0XtrYhNvJtOcvqJZF+vTPYalOzTARxEOY=";
             x86_64-linux = "sha256-zo4q8JUcGzHYc+alZcHAuyWzs99AIIoOJXhcouDbo7Y=";
             aarch64-linux = "sha256-t4r8fE3scUf/Y1lzUojpiLIK5zYGgzZ/E6PCbn6uwJE=";
           }
