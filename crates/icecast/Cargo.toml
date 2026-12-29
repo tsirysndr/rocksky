@@ -1,0 +1,20 @@
+[package]
+name = "rocksky-icecast"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "A small Icecast-compatible streaming server — source connections over SOURCE/PUT, listeners with burst-on-connect and ICY metadata, Ogg header replay, admin metadata and status endpoints — embedded in playerd"
+
+[dependencies]
+base64 = "0.22"
+bytes = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
+tracing = "0.1"
+
+[dev-dependencies]
+rocksky-dj-broadcast = { path = "../dj-broadcast" }
+tokio = { version = "1", features = ["rt-multi-thread"] }

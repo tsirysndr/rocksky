@@ -113,12 +113,18 @@ pub type BroadcastConnection {
 
 /// Live broadcasting as the engine reports it; `status` is the overall
 /// state (unconnected, connecting, connected, failure, warning).
+/// The engine's built-in Icecast server, when it runs one.
+pub type BroadcastServer {
+  BroadcastServer(url: String, listeners: Int)
+}
+
 pub type BroadcastState {
   BroadcastState(
     enabled: Bool,
     status: String,
     connections: List(BroadcastConnection),
     profiles: List(BroadcastProfile),
+    server: Option(BroadcastServer),
   )
 }
 
@@ -128,6 +134,7 @@ pub const no_broadcast =
     status: "unconnected",
     connections: [],
     profiles: [],
+    server: None,
   )
 
 pub type LoopState {
@@ -379,12 +386,17 @@ fn connection_to_value(c: BroadcastConnection) -> Value {
   ])
 }
 
+fn server_to_value(s: BroadcastServer) -> Value {
+  Map([#("url", Str(s.url)), #("listeners", Int(s.listeners))])
+}
+
 fn broadcast_to_value(b: BroadcastState) -> Value {
   Map([
     #("enabled", Bool(b.enabled)),
     #("status", Str(b.status)),
     #("connections", Array(list.map(b.connections, connection_to_value))),
     #("profiles", Array(list.map(b.profiles, profile_to_value))),
+    #("server", opt(b.server, server_to_value)),
   ])
 }
 
@@ -981,7 +993,17 @@ fn broadcast_from_value(value: Value) -> Result(BroadcastState, String) {
     |> result.try(as_list(_, "profiles"))
     |> result.try(list.try_map(_, profile_from_value)),
   )
-  Ok(BroadcastState(enabled:, status:, connections:, profiles:))
+  use server <- result.try(
+    optional(f, "server", fn(v, _) { server_from_value(v) }),
+  )
+  Ok(BroadcastState(enabled:, status:, connections:, profiles:, server:))
+}
+
+fn server_from_value(value: Value) -> Result(BroadcastServer, String) {
+  use f <- result.try(fields(value))
+  use url <- result.try(string(f, "url"))
+  use listeners <- result.try(int_field(f, "listeners"))
+  Ok(BroadcastServer(url:, listeners:))
 }
 
 fn mixer_from_value(value: Value) -> Result(MixerState, String) {

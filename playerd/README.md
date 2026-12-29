@@ -39,6 +39,7 @@ opt-in; MPRIS is enabled by default on Linux.
 - [AI control: the MCP server](#ai-control-the-mcp-server)
 - [The AI DJ guide](AI-DJ.md)
 - [Rocksky DJ engine](#rocksky-dj-engine)
+- [Built-in Icecast server](#built-in-icecast-server)
   - [The DJ remote-engine protocol](DJ-PROTOCOL.md)
 - [Running as a service](#running-as-a-service)
 - [Troubleshooting](#troubleshooting)
@@ -669,7 +670,9 @@ ice_servers = ["stun:stun.l.google.com:19302"]
 ```
 
 The engine opens its output only when a console connects and is independent
-of the regular queue. Tracks play at ReplayGain level when their tags carry
+of the regular queue. Its ON AIR light streams the mix to Icecast or
+Shoutcast servers, the [built-in one](#built-in-icecast-server) or any
+other. Tracks play at ReplayGain level when their tags carry
 one, like the regular player. With the [live HLS broadcast](#live-hls-broadcast)
 enabled, the DJ mix takes the stream over whenever a deck plays and hands it
 back to the regular player a moment after the last deck stops. The mixer
@@ -682,6 +685,48 @@ effects, crossfader, limiter and tempo analysis are the
 browser console is meant to share through wasm; playerd adds the sound
 card, decoding and the network around it. The wire protocol, signalling and
 engine are described in [DJ-PROTOCOL.md](DJ-PROTOCOL.md).
+
+## Built-in Icecast server
+
+playerd can be its own streaming host. With the `[icecast]` section enabled
+it runs a small Icecast-compatible server: the DJ console's ON AIR light
+streams into it, and listeners tune in with any player or browser at
+`http://<host>:8000/live`. Any libshout-based client (BUTT, Mixxx, ices,
+ffmpeg) can be a source too, and a DJ who would rather stream to an external
+Icecast or Shoutcast server simply adds that server as another source
+connection in the console: the built-in one is an option, not a requirement.
+
+```toml
+[icecast]
+enabled = true
+bind = "0.0.0.0"
+port = 8000
+source_password = "change-me"   # required; what sources log in with
+admin_password = ""             # unlocks /admin/stats and /admin/killsource
+max_listeners = 100
+burst_size = 65536              # bytes a new listener gets at once
+metaint = 16000                 # bytes between ICY title blocks
+server_name = "Rocksky playerd"
+hostname = ""                   # used in listen URLs; empty picks the bind address
+```
+
+What it speaks:
+
+- Sources: `SOURCE /mount HTTP/1.0` and `PUT /mount HTTP/1.1` (with
+  `Expect: 100-continue` and chunked transfer), Basic auth with the source
+  password, the `ice-*` stream headers. One source per mount; a second one
+  gets `403 Mountpoint in use`.
+- Listeners: `GET /mount`, with burst-on-connect and, for players that send
+  `Icy-MetaData: 1`, the current title spliced in every `metaint` bytes.
+  Ogg streams (Vorbis, Opus) replay their header pages to late listeners.
+- Admin: `GET /admin/metadata?mode=updinfo&mount=/live&song=…` (source or
+  admin password), `/admin/stats` and `/admin/killsource?mount=` (admin
+  password), the public `/status-json.xsl`, and a status page at `/`.
+
+On the first start with the server enabled, the DJ console gets a source
+connection named "This playerd" pointing at it, already enabled, so the ON
+AIR light works with one click. The console's Live broadcasting panel shows
+the listen URL and the listener count.
 
 ## Running as a service
 

@@ -278,6 +278,25 @@ async fn main() -> Result<()> {
         shared.clone(),
         Resolver::new(&config, token.clone()),
     ));
+    let icecast = if config.icecast.enabled {
+        match rocksky_icecast::Server::start(config.icecast.clone()).await {
+            Ok(server) => {
+                tracing::info!(
+                    "icecast server on {}:{} (sources: SOURCE/PUT with the source password; listen at {})",
+                    config.icecast.bind,
+                    server.port(),
+                    server.listen_url("/live")
+                );
+                Some(std::sync::Arc::new(server))
+            }
+            Err(error) => {
+                tracing::warn!(%error, "icecast server unavailable");
+                None
+            }
+        }
+    } else {
+        None
+    };
     if config.dj.enabled {
         if let Err(error) = dj::DjService::start(
             &config.dj,
@@ -287,6 +306,9 @@ async fn main() -> Result<()> {
             hls.as_ref().map(|h| h.tap()),
             config.dj_state_path(),
             config.dj_broadcast_path(),
+            icecast
+                .clone()
+                .map(|server| (server, config.icecast.clone())),
         ) {
             tracing::warn!(%error, "dj engine unavailable");
         }

@@ -104,6 +104,8 @@ export type BroadcastState = {
   status: BroadcastOverall;
   connections: BroadcastConnection[];
   profiles: BroadcastProfile[];
+  /** The engine's built-in Icecast server, when it runs one. */
+  server?: { url: string; listeners: number } | null;
 };
 
 export const BROADCAST_BITRATES = [

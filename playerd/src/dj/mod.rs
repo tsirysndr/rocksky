@@ -16,7 +16,7 @@ pub use rocksky_dj_dsp::tempo;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -29,9 +29,12 @@ use tokio::sync::mpsc;
 use crate::resolver::Resolver;
 use engine::{Engine, EngineMsg};
 use prefs::MixerPrefs;
-use protocol::{BroadcastState, Command, DeckFrame, Event, TrackRef, PROTOCOL_VERSION};
+use protocol::{
+    BroadcastServer, BroadcastState, Command, DeckFrame, Event, TrackRef, PROTOCOL_VERSION,
+};
 use rockbox_playback::tap::PcmTap;
-use rocksky_dj_broadcast::{Manager, OnAir};
+use rocksky_dj_broadcast::{Manager, OnAir, Profile as BroadcastProfile};
+use rocksky_icecast::Server as IcecastServer;
 use rtc::{Inbound, Peer, Rtc, CTL};
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
@@ -86,6 +89,10 @@ pub struct DjService {
     broadcast_path: PathBuf,
     /// Set by the connection threads when a status changes.
     broadcast_dirty: Arc<AtomicBool>,
+    /// The built-in Icecast server and its config, when it runs.
+    icecast: Option<(Arc<IcecastServer>, rocksky_icecast::Config)>,
+    /// Listeners last published, so the state only changes when they do.
+    listeners: AtomicU32,
 }
 
 impl DjService {
@@ -97,6 +104,7 @@ impl DjService {
         hls: Option<(Arc<PcmTap>, u32)>,
         prefs_path: PathBuf,
         broadcast_path: PathBuf,
+        icecast: Option<(Arc<IcecastServer>, rocksky_icecast::Config)>,
     ) -> Result<Arc<Self>> {
         let (inbox_tx, inbox_rx) = mpsc::unbounded_channel();
         let (ice_tx, ice_rx) = mpsc::unbounded_channel();
@@ -117,6 +125,8 @@ impl DjService {
             broadcast: Mutex::new(None),
             broadcast_path,
             broadcast_dirty: Arc::new(AtomicBool::new(false)),
+            icecast,
+            listeners: AtomicU32::new(0),
         });
         tokio::spawn(service.clone().inbox_loop(inbox_rx));
         tokio::spawn(service.clone().persist_loop());
@@ -150,8 +160,14 @@ impl DjService {
         );
         let dirty = self.broadcast_dirty.clone();
         let telemetry = engine.telemetry.clone();
+        let mut profiles = onair::load_profiles(&self.broadcast_path);
+        if profiles.is_empty() {
+            if let Some((_, config)) = &self.icecast {
+                profiles.push(builtin_profile(config));
+            }
+        }
         let manager = Manager::with_tap(
-            onair::load_profiles(&self.broadcast_path),
+            profiles,
             engine.sample_rate,
             Arc::new(move || {
                 dirty.store(true, Ordering::Relaxed);
@@ -501,6 +517,23 @@ impl DjService {
         let Some((overview, profiles)) = snapshot else {
             return;
         };
+        let server = self.icecast.as_ref().map(|(server, _)| {
+            let stats = server.stats();
+            let listeners: usize = stats.iter().map(|m| m.listeners).sum();
+            let mount = profiles
+                .iter()
+                .find(|p| p.enabled && is_local(&p.host_name()))
+                .map(|p| p.mount_path())
+                .filter(|m| !m.is_empty())
+                .unwrap_or_else(|| "/live".into());
+            BroadcastServer {
+                url: server.listen_url(&mount),
+                listeners: listeners as u32,
+            }
+        });
+        if let Some(s) = &server {
+            self.listeners.store(s.listeners, Ordering::Relaxed);
+        }
         {
             let mut s = engine.state.lock().unwrap();
             s.mixer.broadcast = BroadcastState {
@@ -508,9 +541,19 @@ impl DjService {
                 status: overview.status,
                 connections: overview.connections,
                 profiles,
+                server,
             };
         }
         engine.telemetry.version.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Whether the built-in server's listener count moved since it was published.
+    fn listeners_changed(&self) -> bool {
+        let Some((server, _)) = &self.icecast else {
+            return false;
+        };
+        let now: usize = server.stats().iter().map(|m| m.listeners).sum();
+        now as u32 != self.listeners.load(Ordering::Relaxed)
     }
 
     /// Writes the mixer settings a second after the last change, so a knob
@@ -606,7 +649,7 @@ impl DjService {
             if peers.is_empty() {
                 continue;
             }
-            if self.broadcast_dirty.swap(false, Ordering::Relaxed) {
+            if self.broadcast_dirty.swap(false, Ordering::Relaxed) || self.listeners_changed() {
                 self.refresh_broadcast(&engine);
             }
             let t = &engine.telemetry;
@@ -666,6 +709,27 @@ async fn send_peaks(peer: &Peer, deck: usize, rate: u32, bins: &[u8]) {
         }
         offset = end;
     }
+}
+
+/// The source connection a fresh install starts with when the built-in
+/// server runs: the console is on air with one click.
+fn builtin_profile(config: &rocksky_icecast::Config) -> BroadcastProfile {
+    BroadcastProfile {
+        name: "This playerd".into(),
+        enabled: true,
+        host: "127.0.0.1".into(),
+        port: config.port,
+        mount: "/live".into(),
+        login: "source".into(),
+        password: config.source_password.clone(),
+        stream_name: config.server_name.clone(),
+        ..BroadcastProfile::default()
+    }
+}
+
+fn is_local(host: &str) -> bool {
+    let h = host.split(':').next().unwrap_or(host);
+    matches!(h, "127.0.0.1" | "localhost" | "::1" | "[::1]")
 }
 
 fn deck_index(id: &str) -> Option<usize> {

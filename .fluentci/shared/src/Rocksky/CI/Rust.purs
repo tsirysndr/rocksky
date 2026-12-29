@@ -100,7 +100,7 @@ djDsp client source = do
             { include = Just [ "Cargo.toml", "Cargo.lock", "crates/**", "packages/dj-engine/**" ]
             , exclude = Just [ "**/target", "**/node_modules", "**/.git", "**/.env", "**/.env.*" ]
             })
-      # Container.withExec [ "cargo", "test", "--locked", "-p", "rocksky-dj-dsp", "-p", "rocksky-dj-dsp-wasm", "-p", "rocksky-dj-broadcast" ]
+      # Container.withExec [ "cargo", "test", "--locked", "-p", "rocksky-dj-dsp", "-p", "rocksky-dj-dsp-wasm", "-p", "rocksky-dj-broadcast", "-p", "rocksky-icecast" ]
       # Container.withExec [ "cargo", "build", "--locked", "--profile", "wasm", "--target", "wasm32-unknown-unknown", "-p", "rocksky-dj-dsp-wasm" ]
       # Container.withExec [ "node", "packages/dj-engine/wasm/stamp.mjs", "check" ]
       # Container.withWorkdir "/src/packages/dj-engine"

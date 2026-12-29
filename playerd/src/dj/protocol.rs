@@ -273,6 +273,15 @@ impl Default for DeckState {
     }
 }
 
+/// The built-in Icecast server, when playerd runs one.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BroadcastServer {
+    /// Where listeners tune in.
+    pub url: String,
+    pub listeners: u32,
+}
+
 /// Live broadcasting as the console shows it: the ON AIR state and the
 /// source connections with their status.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -282,6 +291,8 @@ pub struct BroadcastState {
     pub status: Overall,
     pub connections: Vec<ConnectionReport>,
     pub profiles: Vec<BroadcastProfile>,
+    #[serde(default)]
+    pub server: Option<BroadcastServer>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

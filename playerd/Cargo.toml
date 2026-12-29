@@ -35,6 +35,7 @@ rockbox-metadata = "0.1"
 rockbox-playback = { version = "0.9", path = "vendor/rockbox-playback" }
 rockbox-codecs = "0.2.2"
 rocksky-dj-broadcast = { path = "../crates/dj-broadcast" }
+rocksky-icecast = { path = "../crates/icecast" }
 rocksky-dj-dsp = { path = "../crates/dj-dsp" }
 rocksky-sdk = {version = "0.15.0", path = "../crates/rocksky-sdk", features = ["remote-player", "jetstream-core"] }
 serde = { version = "1", features = ["derive"] }

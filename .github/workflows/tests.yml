@@ -139,6 +139,7 @@ jobs:
             - 'crates/dj-dsp/**'
             - 'crates/dj-dsp-wasm/**'
             - 'crates/dj-broadcast/**'
+            - 'crates/icecast/**'
             - 'packages/dj-engine/**'
             - 'Cargo.toml'
             - 'Cargo.lock'

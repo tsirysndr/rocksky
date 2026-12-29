@@ -4342,6 +4342,7 @@ dependencies = [
  "rockbox-playback",
  "rocksky-dj-broadcast",
  "rocksky-dj-dsp",
+ "rocksky-icecast",
  "rocksky-metadata",
  "rocksky-sdk",
  "serde",
@@ -5080,6 +5081,18 @@ dependencies = [
 [[package]]
 name = "rocksky-dj-dsp"
 version = "0.1.0"
+
+[[package]]
+name = "rocksky-icecast"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "bytes",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "rocksky-metadata"

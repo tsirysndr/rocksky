@@ -500,6 +500,21 @@ function BroadcastSettings({
                 </Problem>
               ))}
           </div>
+          {broadcast.server && (
+            <Note>
+              Built-in server:{" "}
+              <a
+                href={broadcast.server.url}
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: "var(--color-text)" }}
+              >
+                {broadcast.server.url}
+              </a>{" "}
+              · {broadcast.server.listeners} listener
+              {broadcast.server.listeners === 1 ? "" : "s"}
+            </Note>
+          )}
           <Actions>
             <Mini type="button" onClick={create}>
               New
@@ -579,8 +594,13 @@ export function OnAir() {
       : status === "failure" || status === "warning"
         ? "ERROR"
         : "ON AIR";
+  const listeners = broadcast?.server
+    ? ` ${broadcast.server.listeners} listener${
+        broadcast.server.listeners === 1 ? "" : "s"
+      } on the built-in server.`
+    : "";
   const title = broadcast
-    ? `Live broadcasting: ${STATUS_TEXT[status].toLowerCase()}. Click to turn it ${
+    ? `Live broadcasting: ${STATUS_TEXT[status].toLowerCase()}.${listeners} Click to turn it ${
         broadcast.enabled ? "off" : "on"
       }.`
     : remote

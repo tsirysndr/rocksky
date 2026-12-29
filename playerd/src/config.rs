@@ -91,6 +91,9 @@ pub struct Config {
     pub mpris: MprisConfig,
     pub hls: crate::hls::HlsConfig,
     pub dj: crate::dj::DjConfig,
+    /// The built-in Icecast server the DJ console can stream to, and any
+    /// other source client; listeners connect with an ordinary player.
+    pub icecast: rocksky_icecast::Config,
 }
 
 #[derive(Deserialize, Clone)]
@@ -250,6 +253,7 @@ impl Default for Config {
             mpris: MprisConfig::default(),
             hls: crate::hls::HlsConfig::default(),
             dj: crate::dj::DjConfig::default(),
+            icecast: rocksky_icecast::Config::default(),
         }
     }
 }
@@ -423,7 +427,8 @@ impl Config {
 
     /// Absolute path of the DJ live broadcasting connections beside it.
     pub fn dj_broadcast_path(&self) -> PathBuf {
-        self.resume_file_path().with_file_name("playerd-dj-broadcast.json")
+        self.resume_file_path()
+            .with_file_name("playerd-dj-broadcast.json")
     }
 }
 
