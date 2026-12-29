@@ -1284,7 +1284,7 @@ export default function Profile() {
 
         {isNewUser ? (
           /* New user: guided onboarding instead of empty tabs */
-          <div className="px-4 pt-4" style={{ paddingBottom: "calc(24px + var(--nav-height) + env(safe-area-inset-bottom))" }}>
+          <div className="px-4 pt-4" style={{ paddingBottom: 24 }}>
             <NewUserGuide
               displayName={profile?.displayName}
               onShowSteps={() => setOnboardingOpen(true)}
@@ -1310,7 +1310,7 @@ export default function Profile() {
             </TabBar>
 
             {/* Tab content */}
-            <div className="px-4 pt-4" style={{ paddingBottom: "calc(24px + var(--nav-height) + env(safe-area-inset-bottom))" }}>
+            <div className="px-4 pt-4" style={{ paddingBottom: 24 }}>
               {(() => {
                 const resolvedDid = profile?.did || did!;
                 return (

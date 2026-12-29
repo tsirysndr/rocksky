@@ -37,7 +37,7 @@ export default function Artist() {
 
   return (
     <Main>
-      <div style={{ paddingBottom: "calc(24px + var(--nav-height) + env(safe-area-inset-bottom))" }}>
+      <div style={{ paddingBottom: 24 }}>
         {isLoading && (
           <ContentLoader
             width="100%"

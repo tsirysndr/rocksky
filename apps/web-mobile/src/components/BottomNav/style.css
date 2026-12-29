@@ -1,8 +1,6 @@
 .mobile-bottom-nav {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  position: relative;
+  flex: none;
   z-index: 30;
   background: var(--color-surface);
   padding-bottom: env(safe-area-inset-bottom);
