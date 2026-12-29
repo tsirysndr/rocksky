@@ -51,6 +51,95 @@ export interface RemoteDeckState {
   replayGain?: number | null;
 }
 
+export type BroadcastServerType = "icecast2" | "shoutcast" | "icecast1";
+export type BroadcastFormat = "mp3" | "ogg" | "opus";
+export type BroadcastChannels = "auto" | "mono" | "stereo";
+export type BroadcastStatus =
+  | "unconnected"
+  | "connecting"
+  | "connected"
+  | "failure";
+export type BroadcastOverall = BroadcastStatus | "warning";
+
+/** A live broadcasting source connection, as the engine stores it. */
+export type BroadcastProfile = {
+  name: string;
+  enabled: boolean;
+  serverType: BroadcastServerType;
+  host: string;
+  port: number;
+  mount: string;
+  login: string;
+  password: string;
+  streamName: string;
+  streamDescription: string;
+  streamGenre: string;
+  streamWebsite: string;
+  streamPublic: boolean;
+  format: BroadcastFormat;
+  bitrate: number;
+  channels: BroadcastChannels;
+  reconnect: boolean;
+  reconnectFirstDelay: number;
+  reconnectPeriod: number;
+  limitReconnects: boolean;
+  maximumRetries: number;
+  metadataFormat: string;
+  staticMetadata: boolean;
+  customArtist: string;
+  customTitle: string;
+  oggDynamicUpdate: boolean;
+};
+
+export type BroadcastConnection = {
+  name: string;
+  status: BroadcastStatus;
+  error: string | null;
+  retries: number;
+};
+
+/** Live broadcasting as the engine reports it. */
+export type BroadcastState = {
+  enabled: boolean;
+  status: BroadcastOverall;
+  connections: BroadcastConnection[];
+  profiles: BroadcastProfile[];
+};
+
+export const BROADCAST_BITRATES = [
+  320, 256, 224, 192, 160, 128, 112, 96, 80, 64, 48, 32,
+] as const;
+
+/** The engine's defaults for a new source connection. */
+export const defaultBroadcastProfile = (name: string): BroadcastProfile => ({
+  name,
+  enabled: false,
+  serverType: "icecast2",
+  host: "",
+  port: 8000,
+  mount: "",
+  login: "source",
+  password: "",
+  streamName: "Rocksky",
+  streamDescription: "This stream is online for testing purposes!",
+  streamGenre: "Live Mix",
+  streamWebsite: "https://rocksky.app",
+  streamPublic: false,
+  format: "mp3",
+  bitrate: 128,
+  channels: "stereo",
+  reconnect: true,
+  reconnectFirstDelay: 0,
+  reconnectPeriod: 5,
+  limitReconnects: true,
+  maximumRetries: 10,
+  metadataFormat: "$artist - $title",
+  staticMetadata: false,
+  customArtist: "",
+  customTitle: "",
+  oggDynamicUpdate: false,
+});
+
 export interface RemoteState {
   a: RemoteDeckState;
   b: RemoteDeckState;
@@ -62,6 +151,8 @@ export interface RemoteState {
     masterManualBpm: number;
     headphoneDevice: string | null;
     headphoneDevices: string[];
+    /** Absent from engines that predate live broadcasting. */
+    broadcast?: BroadcastState;
   };
 }
 

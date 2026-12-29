@@ -20,6 +20,7 @@ import { devicesAtom } from "../../atoms/devices";
 import { type DjEngineChoice, djEngineAtom } from "../../atoms/djConsole";
 import { reconnectDjEngine } from "../../lib/dj/engineLink";
 import Knob from "../Knob/Knob";
+import { OnAir } from "./OnAir";
 import {
   Bar,
   Bars,
@@ -487,6 +488,7 @@ export function MasterPanel() {
           <i ref={beatB} />
         </Bar>
       </Bars>
+      <OnAir />
     </MasterBox>
   );
 }

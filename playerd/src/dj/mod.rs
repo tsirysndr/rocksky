@@ -7,6 +7,7 @@ pub mod broadcast;
 pub mod decode;
 pub mod download;
 pub mod engine;
+pub mod onair;
 pub mod prefs;
 pub mod protocol;
 pub mod rtc;
@@ -15,6 +16,7 @@ pub use rocksky_dj_dsp::tempo;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -27,8 +29,9 @@ use tokio::sync::mpsc;
 use crate::resolver::Resolver;
 use engine::{Engine, EngineMsg};
 use prefs::MixerPrefs;
-use protocol::{Command, DeckFrame, Event, TrackRef, PROTOCOL_VERSION};
+use protocol::{BroadcastState, Command, DeckFrame, Event, TrackRef, PROTOCOL_VERSION};
 use rockbox_playback::tap::PcmTap;
+use rocksky_dj_broadcast::{Manager, OnAir};
 use rtc::{Inbound, Peer, Rtc, CTL};
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
@@ -78,6 +81,11 @@ pub struct DjService {
     prefs_path: PathBuf,
     /// Raised on every mixer change; the persist loop coalesces them.
     dirty: tokio::sync::Notify,
+    /// Live broadcasting, created with the engine (it needs the sample rate).
+    broadcast: Mutex<Option<Manager>>,
+    broadcast_path: PathBuf,
+    /// Set by the connection threads when a status changes.
+    broadcast_dirty: Arc<AtomicBool>,
 }
 
 impl DjService {
@@ -88,6 +96,7 @@ impl DjService {
         remote: Arc<RemotePlayer>,
         hls: Option<(Arc<PcmTap>, u32)>,
         prefs_path: PathBuf,
+        broadcast_path: PathBuf,
     ) -> Result<Arc<Self>> {
         let (inbox_tx, inbox_rx) = mpsc::unbounded_channel();
         let (ice_tx, ice_rx) = mpsc::unbounded_channel();
@@ -105,6 +114,9 @@ impl DjService {
             loads: Mutex::new([0, 0]),
             prefs_path,
             dirty: tokio::sync::Notify::new(),
+            broadcast: Mutex::new(None),
+            broadcast_path,
+            broadcast_dirty: Arc::new(AtomicBool::new(false)),
         });
         tokio::spawn(service.clone().inbox_loop(inbox_rx));
         tokio::spawn(service.clone().persist_loop());
@@ -128,14 +140,29 @@ impl DjService {
         }
         let prefs = MixerPrefs::load(&self.prefs_path);
         let restored = prefs.is_some();
-        let engine = Arc::new(Engine::start(self.hls.clone(), prefs)?);
+        let tap = OnAir::default();
+        let engine = Arc::new(Engine::start(self.hls.clone(), prefs, tap.clone())?);
         tracing::info!(
             rate = engine.sample_rate,
             broadcast = self.hls.is_some(),
             restored,
             "dj engine started"
         );
+        let dirty = self.broadcast_dirty.clone();
+        let telemetry = engine.telemetry.clone();
+        let manager = Manager::with_tap(
+            onair::load_profiles(&self.broadcast_path),
+            engine.sample_rate,
+            Arc::new(move || {
+                dirty.store(true, Ordering::Relaxed);
+                telemetry.version.fetch_add(1, Ordering::Relaxed);
+            }),
+            tap,
+        );
+        *self.broadcast.lock().unwrap() = Some(manager);
         *slot = Some(engine.clone());
+        drop(slot);
+        self.refresh_broadcast(&engine);
         Ok(engine)
     }
 
@@ -417,6 +444,31 @@ impl DjService {
                     engine.send(EngineMsg::Command(Command::Unload { deck }));
                 }
             }
+            Command::Broadcast { on } => {
+                let result = self
+                    .broadcast
+                    .lock()
+                    .unwrap()
+                    .as_mut()
+                    .map(|m| m.set_enabled(on))
+                    .unwrap_or(Ok(()));
+                if let Err(message) = result {
+                    let _ = peer
+                        .send(CTL, protocol::encode(&Event::Error { message }))
+                        .await;
+                }
+                self.refresh_broadcast(&engine);
+            }
+            Command::BroadcastProfiles { profiles } => {
+                {
+                    let mut guard = self.broadcast.lock().unwrap();
+                    if let Some(m) = guard.as_mut() {
+                        m.set_profiles(profiles);
+                        onair::save_profiles(&self.broadcast_path, m.profiles());
+                    }
+                }
+                self.refresh_broadcast(&engine);
+            }
             Command::HeadphoneDevice { name } => {
                 let engine = engine.clone();
                 let peer = peer.clone();
@@ -436,6 +488,29 @@ impl DjService {
         if mixer_change {
             self.dirty.notify_one();
         }
+    }
+
+    /// Copies the broadcast overview into the published state.
+    fn refresh_broadcast(&self, engine: &Engine) {
+        let snapshot = {
+            let guard = self.broadcast.lock().unwrap();
+            guard
+                .as_ref()
+                .map(|m| (m.overview(), m.profiles().to_vec()))
+        };
+        let Some((overview, profiles)) = snapshot else {
+            return;
+        };
+        {
+            let mut s = engine.state.lock().unwrap();
+            s.mixer.broadcast = BroadcastState {
+                enabled: overview.enabled,
+                status: overview.status,
+                connections: overview.connections,
+                profiles,
+            };
+        }
+        engine.telemetry.version.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Writes the mixer settings a second after the last change, so a knob
@@ -531,13 +606,18 @@ impl DjService {
             if peers.is_empty() {
                 continue;
             }
+            if self.broadcast_dirty.swap(false, Ordering::Relaxed) {
+                self.refresh_broadcast(&engine);
+            }
             let t = &engine.telemetry;
             let version = t.version.load(std::sync::atomic::Ordering::Relaxed);
             let state = (version != last_version).then(|| {
                 last_version = version;
-                protocol::encode(&Event::State {
-                    state: engine.snapshot(),
-                })
+                let snapshot = engine.snapshot();
+                if let Some(m) = self.broadcast.lock().unwrap().as_mut() {
+                    m.set_now_playing(onair::now_playing(&snapshot));
+                }
+                protocol::encode(&Event::State { state: snapshot })
             });
             let deck = |i: usize| DeckFrame {
                 pos: t.position(i),

@@ -115,6 +115,66 @@ pub fn commands_round_trip_test() {
   )
 }
 
+pub fn broadcast_commands_round_trip_test() {
+  let profile =
+    protocol.BroadcastProfile(
+      name: "Radio",
+      enabled: True,
+      server_type: "icecast2",
+      host: "radio.example.org",
+      port: 8000,
+      mount: "/live",
+      login: "source",
+      password: "hackme",
+      stream_name: "Rocksky",
+      stream_description: "",
+      stream_genre: "Live Mix",
+      stream_website: "https://rocksky.app",
+      stream_public: False,
+      format: "mp3",
+      bitrate: 128,
+      channels: "stereo",
+      reconnect: True,
+      reconnect_first_delay: 0.0,
+      reconnect_period: 5.0,
+      limit_reconnects: True,
+      maximum_retries: 10,
+      metadata_format: "$artist - $title",
+      static_metadata: False,
+      custom_artist: "",
+      custom_title: "",
+      ogg_dynamic_update: False,
+    )
+  let profiles = protocol.BroadcastProfiles([profile])
+  protocol.encode_command(profiles)
+  |> protocol.decode_command
+  |> should.equal(Ok(profiles))
+  protocol.encode_command(protocol.Broadcast(True))
+  |> protocol.decode_command
+  |> should.equal(Ok(protocol.Broadcast(True)))
+  let value = protocol.profile_to_value(profile)
+  protocol.profile_from_value(value) |> should.equal(Ok(profile))
+}
+
+pub fn a_mixer_without_broadcast_takes_the_default_test() {
+  let mixer =
+    Map([
+      #("crossfader", Float(0.5)),
+      #("master", Float(1.0)),
+      #("masterBpm", Null),
+      #("masterMode", Str("auto")),
+      #("masterManualBpm", Float(128.0)),
+      #("headphoneDevice", Null),
+      #("headphoneDevices", Array([])),
+    ])
+  let deck = protocol.deck_to_value(protocol.default_deck())
+  let state = Map([#("a", deck), #("b", deck), #("mixer", mixer)])
+  case protocol.state_from_value(state) {
+    Ok(s) -> s.mixer.broadcast |> should.equal(protocol.no_broadcast)
+    Error(e) -> panic as e
+  }
+}
+
 pub fn a_track_missing_optional_fields_takes_defaults_test() {
   Map([
     #("t", Str("load")),

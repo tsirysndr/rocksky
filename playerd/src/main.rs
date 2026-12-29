@@ -286,6 +286,7 @@ async fn main() -> Result<()> {
             remote.clone(),
             hls.as_ref().map(|h| h.tap()),
             config.dj_state_path(),
+            config.dj_broadcast_path(),
         ) {
             tracing::warn!(%error, "dj engine unavailable");
         }

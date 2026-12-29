@@ -76,7 +76,7 @@
         # packages get this minimal stand-in instead.
         rootWorkspace = pkgs.writeText "Cargo.toml" ''
           [workspace]
-          members = ["crates/rocksky-sdk", "crates/dj-dsp"]
+          members = ["crates/rocksky-sdk", "crates/dj-dsp", "crates/dj-broadcast"]
           resolver = "2"
 
           [workspace.package]
@@ -104,6 +104,8 @@
                 ./playerd
                 ./crates/rocksky-sdk
                 ./crates/dj-dsp
+              ./crates/dj-broadcast
+                ./crates/dj-broadcast
                 metadataSource
               ])
               (fs.unions [
@@ -436,6 +438,7 @@
               ]))
               ./crates/rocksky-sdk
               ./crates/dj-dsp
+              ./crates/dj-broadcast
               metadataSource
               librariesSource
             ];

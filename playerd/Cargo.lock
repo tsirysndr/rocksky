@@ -1406,7 +1406,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c54e03a951783e8b327515db3f2a2fd0e3bed362a96b066f341ce66ed49b4ead"
 dependencies = [
  "data-encoding",
- "syn 2.0.119",
+ "syn 3.0.4",
 ]
 
 [[package]]
@@ -2454,7 +2454,7 @@ dependencies = [
  "fdk-aac",
  "flacenc",
  "log",
- "mp3lame-encoder",
+ "mp3lame-encoder 0.2.5",
 ]
 
 [[package]]
@@ -3570,7 +3570,16 @@ version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "60cb9bdd89806317373e36ff745f264b7ed7ffc5bc5aab02dc7d1b837c16a8d4"
 dependencies = [
- "mp3lame-sys",
+ "mp3lame-sys 0.1.11",
+]
+
+[[package]]
+name = "mp3lame-encoder"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a768064bbfe7e0853bda4d0fd9c2ee65e4642f9a4d085265a2a12702a8d30f78"
+dependencies = [
+ "mp3lame-sys 0.2.1",
 ]
 
 [[package]]
@@ -3582,6 +3591,15 @@ dependencies = [
  "autotools",
  "cc",
  "libc",
+]
+
+[[package]]
+name = "mp3lame-sys"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "136782b3290b236e347af0397ae6a90459b53bf648cd25cc982bf4a027621101"
+dependencies = [
+ "cc",
 ]
 
 [[package]]
@@ -4322,6 +4340,7 @@ dependencies = [
  "rockbox-codecs",
  "rockbox-metadata",
  "rockbox-playback",
+ "rocksky-dj-broadcast",
  "rocksky-dj-dsp",
  "rocksky-metadata",
  "rocksky-sdk",
@@ -5045,6 +5064,17 @@ dependencies = [
  "rockbox-dsp",
  "rockbox-metadata",
  "tempfile",
+]
+
+[[package]]
+name = "rocksky-dj-broadcast"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "mp3lame-encoder 0.3.0",
+ "serde",
+ "tracing",
+ "vorbis-enc",
 ]
 
 [[package]]
@@ -6897,6 +6927,12 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vorbis-enc"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7cdd0bc4af1d1d870947ed0db11833d35d14def0fa662e5b6bb89099d26b9eda"
 
 [[package]]
 name = "waitgroup"

@@ -420,6 +420,11 @@ impl Config {
     pub fn dj_state_path(&self) -> PathBuf {
         self.resume_file_path().with_file_name("playerd-dj.json")
     }
+
+    /// Absolute path of the DJ live broadcasting connections beside it.
+    pub fn dj_broadcast_path(&self) -> PathBuf {
+        self.resume_file_path().with_file_name("playerd-dj-broadcast.json")
+    }
 }
 
 #[cfg(test)]

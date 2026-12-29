@@ -138,6 +138,7 @@ jobs:
             - '.github/workflows/fluentci-modules.yml'
             - 'crates/dj-dsp/**'
             - 'crates/dj-dsp-wasm/**'
+            - 'crates/dj-broadcast/**'
             - 'packages/dj-engine/**'
             - 'Cargo.toml'
             - 'Cargo.lock'
@@ -223,7 +224,7 @@ jobs:
     - uses: actions/checkout@v4
     - name: Set up FluentCI
       uses: ./.github/actions/setup-fluentci
-    - name: DJ DSP crates, wasm stamp and engine tests (PureScript FluentCI)
+    - name: DJ DSP and broadcast crates, wasm stamp and engine tests (PureScript FluentCI)
       uses: ./.github/actions/fluentci
       with:
         module: rust

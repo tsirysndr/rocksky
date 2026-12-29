@@ -14,6 +14,8 @@ import { type DspExports, fxCode, instantiateDsp, loadDspWasm } from "./dsp";
 import { fetchAudio } from "./fetchAudio";
 import type { FxKind } from "./fx";
 import {
+  type BroadcastProfile,
+  type BroadcastState,
   type ConnectionPhase,
   type RemoteDeckState,
   RemoteDjSession,
@@ -107,7 +109,16 @@ export interface MixerState {
   masterManualBpm: number;
   headphoneDevice: string | null;
   headphoneDevices: { id: string; label: string }[];
+  /** Live broadcasting, only while a playerd engine renders the mix. */
+  broadcast: BroadcastState | null;
 }
+
+export type {
+  BroadcastConnection,
+  BroadcastProfile,
+  BroadcastState,
+} from "./remote";
+export { BROADCAST_BITRATES, defaultBroadcastProfile } from "./remote";
 
 /** A playerd rendering the mix instead of this browser. */
 export interface RemoteEngineState {
@@ -1015,6 +1026,7 @@ export class DjEngine {
       masterManualBpm: 128,
       headphoneDevice: null,
       headphoneDevices: [],
+      broadcast: null,
     },
   };
 
@@ -1232,6 +1244,7 @@ export class DjEngine {
   private leaveRemote() {
     this.stopRtt();
     this.remote = null;
+    this.patchMixer({ broadcast: null });
     for (const deck of Object.values(this.decks)) {
       deck.peaks = null;
       this.patchDeck(deck.id, { ...deck.fresh(), loadedAt: 0 });
@@ -1302,6 +1315,7 @@ export class DjEngine {
           id: name,
           label: name,
         })),
+        broadcast: remote.mixer.broadcast ?? null,
       },
     };
     this.emit();
@@ -1851,6 +1865,16 @@ export class DjEngine {
     );
     if (due || (soon && onPhrase))
       void this.mixInto(otherId, nextIndex, Math.max(2, remaining - 2));
+  }
+
+  /** Live broadcasting on or off; the engine answers with its state. */
+  setBroadcasting(on: boolean) {
+    this.remote?.send({ t: "broadcast", on });
+  }
+
+  /** Replaces the source connections the engine keeps. */
+  setBroadcastProfiles(profiles: BroadcastProfile[]) {
+    this.remote?.send({ t: "broadcast_profiles", profiles });
   }
 
   async refreshHeadphoneDevices() {

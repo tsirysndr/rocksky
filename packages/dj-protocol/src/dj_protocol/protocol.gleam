@@ -65,8 +65,70 @@ pub type Command {
   Fader(deck: String, value: Float)
   Crossfader(value: Float)
   Master(value: Float)
+  BroadcastProfiles(profiles: List(BroadcastProfile))
+  Broadcast(on: Bool)
   Ping(sent: Float)
 }
+
+/// A live broadcasting source connection as the DJ set it up.
+pub type BroadcastProfile {
+  BroadcastProfile(
+    name: String,
+    enabled: Bool,
+    server_type: String,
+    host: String,
+    port: Int,
+    mount: String,
+    login: String,
+    password: String,
+    stream_name: String,
+    stream_description: String,
+    stream_genre: String,
+    stream_website: String,
+    stream_public: Bool,
+    format: String,
+    bitrate: Int,
+    channels: String,
+    reconnect: Bool,
+    reconnect_first_delay: Float,
+    reconnect_period: Float,
+    limit_reconnects: Bool,
+    maximum_retries: Int,
+    metadata_format: String,
+    static_metadata: Bool,
+    custom_artist: String,
+    custom_title: String,
+    ogg_dynamic_update: Bool,
+  )
+}
+
+pub type BroadcastConnection {
+  BroadcastConnection(
+    name: String,
+    status: String,
+    error: Option(String),
+    retries: Int,
+  )
+}
+
+/// Live broadcasting as the engine reports it; `status` is the overall
+/// state (unconnected, connecting, connected, failure, warning).
+pub type BroadcastState {
+  BroadcastState(
+    enabled: Bool,
+    status: String,
+    connections: List(BroadcastConnection),
+    profiles: List(BroadcastProfile),
+  )
+}
+
+pub const no_broadcast =
+  BroadcastState(
+    enabled: False,
+    status: "unconnected",
+    connections: [],
+    profiles: [],
+  )
 
 pub type LoopState {
   LoopState(start: Float, end: Float, beats: Float)
@@ -114,11 +176,42 @@ pub type MixerState {
     master_manual_bpm: Float,
     headphone_device: Option(String),
     headphone_devices: List(String),
+    broadcast: BroadcastState,
   )
 }
 
 pub type State {
   State(a: DeckState, b: DeckState, mixer: MixerState)
+}
+
+/// An empty deck, as a fresh engine reports it.
+pub fn default_deck() -> DeckState {
+  DeckState(
+    track: None,
+    loading: False,
+    error: None,
+    duration: 0.0,
+    playing: False,
+    pitch: 0.0,
+    bpm: None,
+    key: None,
+    beat_offset: 0.0,
+    sync: False,
+    keylock: False,
+    cue: 0.0,
+    hotcues: [None, None, None, None, None, None, None, None],
+    loop: None,
+    loop_beats: 4.0,
+    jump_beats: 4,
+    gain: 0.0,
+    eq: #(0.0, 0.0, 0.0),
+    kills: #(False, False, False),
+    filter: 0.0,
+    fader: 1.0,
+    fx: FxState(kind: "echo", on: False, amount: 0.5, param: 0.4),
+    headphones: False,
+    replay_gain: None,
+  )
 }
 
 pub type DeckFrame {
@@ -237,8 +330,62 @@ pub fn command_to_value(command: Command) -> Value {
       tagged("fader", [#("deck", Str(deck)), #("value", Float(value))])
     Crossfader(value) -> tagged("crossfader", [#("value", Float(value))])
     Master(value) -> tagged("master", [#("value", Float(value))])
+    BroadcastProfiles(profiles) ->
+      tagged("broadcast_profiles", [
+        #("profiles", Array(list.map(profiles, profile_to_value))),
+      ])
+    Broadcast(on) -> tagged("broadcast", [#("on", Bool(on))])
     Ping(sent) -> tagged("ping", [#("sent", Float(sent))])
   }
+}
+
+pub fn profile_to_value(p: BroadcastProfile) -> Value {
+  Map([
+    #("name", Str(p.name)),
+    #("enabled", Bool(p.enabled)),
+    #("serverType", Str(p.server_type)),
+    #("host", Str(p.host)),
+    #("port", Int(p.port)),
+    #("mount", Str(p.mount)),
+    #("login", Str(p.login)),
+    #("password", Str(p.password)),
+    #("streamName", Str(p.stream_name)),
+    #("streamDescription", Str(p.stream_description)),
+    #("streamGenre", Str(p.stream_genre)),
+    #("streamWebsite", Str(p.stream_website)),
+    #("streamPublic", Bool(p.stream_public)),
+    #("format", Str(p.format)),
+    #("bitrate", Int(p.bitrate)),
+    #("channels", Str(p.channels)),
+    #("reconnect", Bool(p.reconnect)),
+    #("reconnectFirstDelay", Float(p.reconnect_first_delay)),
+    #("reconnectPeriod", Float(p.reconnect_period)),
+    #("limitReconnects", Bool(p.limit_reconnects)),
+    #("maximumRetries", Int(p.maximum_retries)),
+    #("metadataFormat", Str(p.metadata_format)),
+    #("staticMetadata", Bool(p.static_metadata)),
+    #("customArtist", Str(p.custom_artist)),
+    #("customTitle", Str(p.custom_title)),
+    #("oggDynamicUpdate", Bool(p.ogg_dynamic_update)),
+  ])
+}
+
+fn connection_to_value(c: BroadcastConnection) -> Value {
+  Map([
+    #("name", Str(c.name)),
+    #("status", Str(c.status)),
+    #("error", opt(c.error, Str)),
+    #("retries", Int(c.retries)),
+  ])
+}
+
+fn broadcast_to_value(b: BroadcastState) -> Value {
+  Map([
+    #("enabled", Bool(b.enabled)),
+    #("status", Str(b.status)),
+    #("connections", Array(list.map(b.connections, connection_to_value))),
+    #("profiles", Array(list.map(b.profiles, profile_to_value))),
+  ])
 }
 
 pub fn track_to_value(track: TrackRef) -> Value {
@@ -314,6 +461,7 @@ fn mixer_to_value(mixer: MixerState) -> Value {
     #("masterManualBpm", Float(mixer.master_manual_bpm)),
     #("headphoneDevice", opt(mixer.headphone_device, Str)),
     #("headphoneDevices", Array(list.map(mixer.headphone_devices, Str))),
+    #("broadcast", broadcast_to_value(mixer.broadcast)),
   ])
 }
 
@@ -588,6 +736,12 @@ pub fn command_from_value(value: Value) -> Result(Command, String) {
     }
     "headphone_device" ->
       optional(f, "name", as_string) |> result.map(HeadphoneDevice)
+    "broadcast_profiles" ->
+      get(f, "profiles")
+      |> result.try(as_list(_, "profiles"))
+      |> result.try(list.try_map(_, profile_from_value))
+      |> result.map(BroadcastProfiles)
+    "broadcast" -> bool_field(f, "on") |> result.map(Broadcast)
     "master_mode" -> {
       use mode <- result.try(string(f, "mode"))
       use bpm <- result.try(float_field(f, "bpm"))
@@ -746,6 +900,90 @@ pub fn deck_from_value(value: Value) -> Result(DeckState, String) {
   ))
 }
 
+pub fn profile_from_value(value: Value) -> Result(BroadcastProfile, String) {
+  use f <- result.try(fields(value))
+  use name <- result.try(string(f, "name"))
+  use enabled <- result.try(bool_field(f, "enabled"))
+  use server_type <- result.try(string(f, "serverType"))
+  use host <- result.try(string(f, "host"))
+  use port <- result.try(int_field(f, "port"))
+  use mount <- result.try(string(f, "mount"))
+  use login <- result.try(string(f, "login"))
+  use password <- result.try(string(f, "password"))
+  use stream_name <- result.try(string(f, "streamName"))
+  use stream_description <- result.try(string(f, "streamDescription"))
+  use stream_genre <- result.try(string(f, "streamGenre"))
+  use stream_website <- result.try(string(f, "streamWebsite"))
+  use stream_public <- result.try(bool_field(f, "streamPublic"))
+  use format <- result.try(string(f, "format"))
+  use bitrate <- result.try(int_field(f, "bitrate"))
+  use channels <- result.try(string(f, "channels"))
+  use reconnect <- result.try(bool_field(f, "reconnect"))
+  use reconnect_first_delay <- result.try(float_field(f, "reconnectFirstDelay"))
+  use reconnect_period <- result.try(float_field(f, "reconnectPeriod"))
+  use limit_reconnects <- result.try(bool_field(f, "limitReconnects"))
+  use maximum_retries <- result.try(int_field(f, "maximumRetries"))
+  use metadata_format <- result.try(string(f, "metadataFormat"))
+  use static_metadata <- result.try(bool_field(f, "staticMetadata"))
+  use custom_artist <- result.try(string(f, "customArtist"))
+  use custom_title <- result.try(string(f, "customTitle"))
+  use ogg_dynamic_update <- result.try(bool_field(f, "oggDynamicUpdate"))
+  Ok(BroadcastProfile(
+    name:,
+    enabled:,
+    server_type:,
+    host:,
+    port:,
+    mount:,
+    login:,
+    password:,
+    stream_name:,
+    stream_description:,
+    stream_genre:,
+    stream_website:,
+    stream_public:,
+    format:,
+    bitrate:,
+    channels:,
+    reconnect:,
+    reconnect_first_delay:,
+    reconnect_period:,
+    limit_reconnects:,
+    maximum_retries:,
+    metadata_format:,
+    static_metadata:,
+    custom_artist:,
+    custom_title:,
+    ogg_dynamic_update:,
+  ))
+}
+
+fn connection_from_value(value: Value) -> Result(BroadcastConnection, String) {
+  use f <- result.try(fields(value))
+  use name <- result.try(string(f, "name"))
+  use status <- result.try(string(f, "status"))
+  use error <- result.try(optional(f, "error", as_string))
+  use retries <- result.try(int_field(f, "retries"))
+  Ok(BroadcastConnection(name:, status:, error:, retries:))
+}
+
+fn broadcast_from_value(value: Value) -> Result(BroadcastState, String) {
+  use f <- result.try(fields(value))
+  use enabled <- result.try(bool_field(f, "enabled"))
+  use status <- result.try(string(f, "status"))
+  use connections <- result.try(
+    get(f, "connections")
+    |> result.try(as_list(_, "connections"))
+    |> result.try(list.try_map(_, connection_from_value)),
+  )
+  use profiles <- result.try(
+    get(f, "profiles")
+    |> result.try(as_list(_, "profiles"))
+    |> result.try(list.try_map(_, profile_from_value)),
+  )
+  Ok(BroadcastState(enabled:, status:, connections:, profiles:))
+}
+
 fn mixer_from_value(value: Value) -> Result(MixerState, String) {
   use f <- result.try(fields(value))
   use crossfader <- result.try(float_field(f, "crossfader"))
@@ -759,6 +997,11 @@ fn mixer_from_value(value: Value) -> Result(MixerState, String) {
     |> result.try(as_list(_, "headphoneDevices"))
     |> result.try(list.try_map(_, as_string(_, "headphoneDevices"))),
   )
+  // Engines from before live broadcasting send no `broadcast`.
+  use broadcast <- result.try(
+    optional(f, "broadcast", fn(v, _) { broadcast_from_value(v) })
+    |> result.map(option.unwrap(_, no_broadcast)),
+  )
   Ok(MixerState(
     crossfader:,
     master:,
@@ -767,6 +1010,7 @@ fn mixer_from_value(value: Value) -> Result(MixerState, String) {
     master_manual_bpm:,
     headphone_device:,
     headphone_devices:,
+    broadcast:,
   ))
 }
 

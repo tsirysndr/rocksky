@@ -6,6 +6,8 @@
 //! Every message is a map with a `t` tag. Positions on the wire are seconds;
 //! deck ids are "a" / "b"; bands are [high, mid, low] as on the console.
 
+use rocksky_dj_broadcast::manager::{ConnectionReport, Overall};
+use rocksky_dj_broadcast::Profile as BroadcastProfile;
 use serde::{Deserialize, Serialize};
 
 pub const PROTOCOL_VERSION: u32 = 1;
@@ -166,6 +168,14 @@ pub enum Command {
     Master {
         value: f32,
     },
+    /// Replaces the live broadcasting source connections.
+    BroadcastProfiles {
+        profiles: Vec<BroadcastProfile>,
+    },
+    /// Live broadcasting on or off.
+    Broadcast {
+        on: bool,
+    },
     /// Clock sync: echoed back with the engine's clock.
     Ping {
         sent: f64,
@@ -263,6 +273,17 @@ impl Default for DeckState {
     }
 }
 
+/// Live broadcasting as the console shows it: the ON AIR state and the
+/// source connections with their status.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BroadcastState {
+    pub enabled: bool,
+    pub status: Overall,
+    pub connections: Vec<ConnectionReport>,
+    pub profiles: Vec<BroadcastProfile>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct MixerState {
     pub crossfader: f32,
@@ -277,6 +298,8 @@ pub struct MixerState {
     pub headphone_device: Option<String>,
     #[serde(rename = "headphoneDevices")]
     pub headphone_devices: Vec<String>,
+    #[serde(default)]
+    pub broadcast: BroadcastState,
 }
 
 impl Default for MixerState {
@@ -289,6 +312,7 @@ impl Default for MixerState {
             master_manual_bpm: 128.0,
             headphone_device: None,
             headphone_devices: Vec::new(),
+            broadcast: BroadcastState::default(),
         }
     }
 }
