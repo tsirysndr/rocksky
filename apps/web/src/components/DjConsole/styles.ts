@@ -85,11 +85,6 @@ export const Mini = styled(Button)`
   border-radius: 1px;
 `;
 
-const GROOVE = `
-  background: var(--dj-deep);
-  border-radius: 1px;
-`;
-
 type Axis = "to bottom" | "to right";
 
 // A fader handle: bevelled body in the panel colour with a three-tone centre
@@ -114,27 +109,34 @@ const handle = (axis: Axis) => `
 
 const TICK = "color-mix(in srgb, var(--color-text) 38%, transparent)";
 const TICK_LENGTH = 7;
+const GROOVE_WIDTH = 4;
 
-// Level lines on both sides of the groove, one per division, spanning the
-// thumb centre's travel (the box is 1px longer so the last line is drawn).
-const ticks = (axis: Axis, thumb: number, divisions: number) => {
+// The groove and the level lines beside it are all painted on the input
+// itself, so they share one centre line whatever the browser does with the
+// native track (which is kept transparent and as wide as the input). The
+// lines span the thumb centre's travel, one per division, the box 1px longer
+// so the last line is drawn; the groove runs 2px past each end.
+const rail = (axis: Axis, thumb: number, divisions: number) => {
   const period = `${100 / divisions}%`;
   const line = `repeating-linear-gradient(${axis}, ${TICK} 0 1px, transparent 1px ${period})`;
+  const groove = "linear-gradient(var(--dj-deep), var(--dj-deep))";
   const span = `calc(100% - ${thumb - 1}px)`;
+  const grooveSpan = `calc(100% - ${thumb - 4}px)`;
   const near = `${TICK_LENGTH}px`;
   const far = `calc(100% - ${TICK_LENGTH}px)`;
   const offset = `${thumb / 2}px`;
+  const grooveOffset = `${thumb / 2 - 2}px`;
   return axis === "to bottom"
     ? `&& {
-    background-image: ${line}, ${line};
-    background-size: ${near} ${span}, ${near} ${span};
-    background-position: 0 ${offset}, ${far} ${offset};
+    background-image: ${groove}, ${line}, ${line};
+    background-size: ${GROOVE_WIDTH}px ${grooveSpan}, ${near} ${span}, ${near} ${span};
+    background-position: center ${grooveOffset}, 0 ${offset}, ${far} ${offset};
     background-repeat: no-repeat;
   }`
     : `&& {
-    background-image: ${line}, ${line};
-    background-size: ${span} ${near}, ${span} ${near};
-    background-position: ${offset} 0, ${offset} ${far};
+    background-image: ${groove}, ${line}, ${line};
+    background-size: ${grooveSpan} ${GROOVE_WIDTH}px, ${span} ${near}, ${span} ${near};
+    background-position: ${grooveOffset} center, ${offset} 0, ${offset} ${far};
     background-repeat: no-repeat;
   }`;
 };
@@ -142,9 +144,10 @@ const ticks = (axis: Axis, thumb: number, divisions: number) => {
 export const Range = styled.input`
   appearance: none;
   margin: 0;
+  padding: 0;
   cursor: pointer;
-  &&::-webkit-slider-runnable-track { ${GROOVE} }
-  &&::-moz-range-track { ${GROOVE} }
+  &&::-webkit-slider-runnable-track { background: transparent; }
+  &&::-moz-range-track { background: transparent; }
   &&::-webkit-slider-thumb { appearance: none; }
   &[data-midi-learning="true"] { outline: 2px dashed var(--color-warning); outline-offset: 1px; }
 `;
@@ -159,16 +162,18 @@ export const Vertical = styled(Range)<{
   width: ${({ trackWidth }) => trackWidth}px;
   flex: 1;
   min-height: 60px;
-  ${({ thumbHeight, divisions = 10 }) => ticks("to bottom", thumbHeight, divisions)}
-  &&::-webkit-slider-runnable-track { width: 4px; height: 100%; }
+  ${({ thumbHeight, divisions = 10 }) => rail("to bottom", thumbHeight, divisions)}
+  &&::-webkit-slider-runnable-track {
+    width: ${({ trackWidth }) => trackWidth}px;
+    height: 100%;
+  }
   &&::-webkit-slider-thumb {
     ${handle("to bottom")}
     width: ${({ trackWidth }) => trackWidth}px;
     height: ${({ thumbHeight }) => thumbHeight}px;
-    margin-left: ${({ trackWidth }) => -(trackWidth - 4) / 2}px;
-    margin-top: 0;
+    margin: 0;
   }
-  &&::-moz-range-track { width: 4px; }
+  &&::-moz-range-track { width: ${({ trackWidth }) => trackWidth}px; }
   &&::-moz-range-thumb {
     ${handle("to bottom")}
     width: ${({ trackWidth }) => trackWidth}px;
@@ -177,23 +182,24 @@ export const Vertical = styled(Range)<{
 `;
 
 const CROSS_THUMB = 16;
+const CROSS_HEIGHT = 27;
 
 export const Horizontal = styled(Range)`
   width: 100%;
-  height: 27px;
-  ${ticks("to right", CROSS_THUMB, 4)}
-  &&::-webkit-slider-runnable-track { height: 4px; }
+  height: ${CROSS_HEIGHT}px;
+  ${rail("to right", CROSS_THUMB, 4)}
+  &&::-webkit-slider-runnable-track { height: ${CROSS_HEIGHT}px; }
   &&::-webkit-slider-thumb {
     ${handle("to right")}
     width: ${CROSS_THUMB}px;
-    height: 27px;
-    margin-top: -11.5px;
+    height: ${CROSS_HEIGHT}px;
+    margin: 0;
   }
-  &&::-moz-range-track { height: 4px; }
+  &&::-moz-range-track { height: ${CROSS_HEIGHT}px; }
   &&::-moz-range-thumb {
     ${handle("to right")}
     width: ${CROSS_THUMB}px;
-    height: 27px;
+    height: ${CROSS_HEIGHT}px;
   }
 `;
 
