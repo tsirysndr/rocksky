@@ -123,20 +123,19 @@ const rail = (axis: Axis, thumb: number, divisions: number) => {
   const span = `calc(100% - ${thumb - 1}px)`;
   const grooveSpan = `calc(100% - ${thumb - 4}px)`;
   const near = `${TICK_LENGTH}px`;
-  const far = `calc(100% - ${TICK_LENGTH}px)`;
   const offset = `${thumb / 2}px`;
   const grooveOffset = `${thumb / 2 - 2}px`;
   return axis === "to bottom"
     ? `&& {
     background-image: ${groove}, ${line}, ${line};
     background-size: ${GROOVE_WIDTH}px ${grooveSpan}, ${near} ${span}, ${near} ${span};
-    background-position: center ${grooveOffset}, 0 ${offset}, ${far} ${offset};
+    background-position: center ${grooveOffset}, 0 ${offset}, 100% ${offset};
     background-repeat: no-repeat;
   }`
     : `&& {
     background-image: ${groove}, ${line}, ${line};
     background-size: ${grooveSpan} ${GROOVE_WIDTH}px, ${span} ${near}, ${span} ${near};
-    background-position: ${grooveOffset} center, ${offset} 0, ${offset} ${far};
+    background-position: ${grooveOffset} center, ${offset} 0, ${offset} 100%;
     background-repeat: no-repeat;
   }`;
 };

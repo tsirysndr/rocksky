@@ -33,17 +33,22 @@ const Art = styled.div<{ side: DeckId }>`
   img { width: 100%; height: 100%; object-fit: cover; }
 `;
 
+// Title and artist span the art's height: the title's cap line sits on the
+// art's top edge and the artist's baseline near its bottom edge.
 const Meta = styled.div`
   min-width: 0;
+  height: 40px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 1px 0 3px;
+  box-sizing: border-box;
 `;
 
 const Song = styled.div`
   font-size: 14px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -51,6 +56,7 @@ const Song = styled.div`
 
 const Tag = styled.div<{ error?: boolean }>`
   font-size: 12px;
+  line-height: 1;
   letter-spacing: 0.4px;
   color: ${({ error }) => (error ? "var(--color-danger)" : "var(--dj-muted)")};
   white-space: nowrap;
@@ -59,16 +65,17 @@ const Tag = styled.div<{ error?: boolean }>`
 `;
 
 const Times = styled.button`
+  height: 40px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 1px 0 3px;
+  box-sizing: border-box;
   white-space: nowrap;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
-  padding: 0;
   cursor: pointer;
   text-align: inherit;
 `;
@@ -76,11 +83,13 @@ const Times = styled.button`
 const Time = styled.div`
   font-family: var(--font-mono);
   font-size: 13px;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 `;
 
 const KeyText = styled.div`
   font-size: 11px;
+  line-height: 1;
   color: var(--dj-muted);
 `;
 
