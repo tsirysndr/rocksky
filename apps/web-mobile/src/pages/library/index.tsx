@@ -51,7 +51,7 @@ import AddToPlaylistSheet from "../../components/AddToPlaylistSheet";
 import Main from "../../layouts/Main";
 import { CoverFlowButton } from "./CoverFlow";
 import { DjConsoleButton } from "../../components/DjConsole/DjConsoleButton";
-import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
+import { AutoDjMenuItem, DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
 import { useInfiniteScrollSentinel } from "../../hooks/useInfiniteScrollSentinel";
 
 // ---------------------------------------------------------------------------
@@ -767,6 +767,7 @@ export default function LibraryPage() {
             </div>
             <SheetItem icon={<IconPlayerPlay size={16} />} label="Play" onClick={() => { playFavorites(); setFavoritesSheetOpen(false); }} />
             <SheetItem icon={<IconArrowsShuffle size={16} />} label="Shuffle" onClick={() => { playFavorites(true); setFavoritesSheetOpen(false); }} />
+            <AutoDjMenuItem tracks={() => favoriteTracks()} onDone={() => setFavoritesSheetOpen(false)} />
             <SheetItem label="Play next" onClick={() => { playNextAll(favoriteTracks()); setFavoritesSheetOpen(false); }} />
             <SheetItem label="Play last" onClick={() => { playLastAll(favoriteTracks()); setFavoritesSheetOpen(false); }} />
             <SheetItem label="Insert shuffled" onClick={() => { playNextAll(shuffled(favoriteTracks())); setFavoritesSheetOpen(false); }} />
@@ -846,6 +847,7 @@ export default function LibraryPage() {
             </div>
             <SheetItem icon={<IconPlayerPlay size={16} />} label="Play" onClick={async () => { const t = await fetchAlbumTracks(sheetAlbum); playNow(t); setSheetAlbum(null); }} />
             <SheetItem icon={<IconArrowsShuffle size={16} />} label="Shuffle" onClick={async () => { const t = await fetchAlbumTracks(sheetAlbum); playNow(shuffled(t)); setSheetAlbum(null); }} />
+            <AutoDjMenuItem tracks={() => fetchAlbumTracks(sheetAlbum)} onDone={() => setSheetAlbum(null)} />
             <SheetItem label="Play next" onClick={async () => { const t = await fetchAlbumTracks(sheetAlbum); playNextAll(t); setSheetAlbum(null); }} />
             <SheetItem label="Add to queue" onClick={async () => { const t = await fetchAlbumTracks(sheetAlbum); playLastAll(t); setSheetAlbum(null); }} />
             <SheetItem label="Insert shuffled" onClick={async () => { const t = await fetchAlbumTracks(sheetAlbum); playNextAll(shuffled(t)); setSheetAlbum(null); }} />
@@ -886,6 +888,7 @@ export default function LibraryPage() {
             </div>
             <SheetItem icon={<IconPlayerPlay size={16} />} label="Play" onClick={async () => { const t = await fetchPlaylistTracks(sheetPlaylist); playNow(t); setSheetPlaylist(null); }} />
             <SheetItem icon={<IconArrowsShuffle size={16} />} label="Shuffle" onClick={async () => { const t = await fetchPlaylistTracks(sheetPlaylist); playNow(shuffled(t)); setSheetPlaylist(null); }} />
+            <AutoDjMenuItem tracks={() => fetchPlaylistTracks(sheetPlaylist)} onDone={() => setSheetPlaylist(null)} />
             <SheetItem label="Play next" onClick={async () => { const t = await fetchPlaylistTracks(sheetPlaylist); playNextAll(t); setSheetPlaylist(null); }} />
             <SheetItem label="Add to queue" onClick={async () => { const t = await fetchPlaylistTracks(sheetPlaylist); playLastAll(t); setSheetPlaylist(null); }} />
             <SheetItem label="Insert shuffled" onClick={async () => { const t = await fetchPlaylistTracks(sheetPlaylist); playNextAll(shuffled(t)); setSheetPlaylist(null); }} />

@@ -28,6 +28,10 @@ import {
   useDeleteUploadByTrackIdMutation,
 } from "../../hooks/useUploads";
 import { useUploadPlayer } from "../../hooks/useUploadPlayer";
+import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
+import { useAutoDj } from "../../components/DjConsole/useAutoDj";
+import { useDjConsole } from "../../components/DjConsole/useDjConsole";
+import { IconSparkles } from "@tabler/icons-react";
 import AddToPlaylistSheet from "../../components/AddToPlaylistSheet";
 import Main from "../../layouts/Main";
 
@@ -110,6 +114,9 @@ export default function LibraryAlbumPage() {
 
   const handlePlay = useCallback(() => playNow(queue()), [queue, playNow]);
   const handleShuffle = useCallback(() => playNow(shuffled(queue())), [queue, playNow]);
+  const autoDj = useAutoDj();
+  const { enabled: djEnabled } = useDjConsole();
+  const handleAutoDj = useCallback(() => void autoDj(queue()), [queue, autoDj]);
   const handleTrackPlay = useCallback((idx: number) => playNow(queue(), idx), [queue, playNow]);
 
   if (isLoading || !creds) {
@@ -196,6 +203,15 @@ export default function LibraryAlbumPage() {
               >
                 <IconArrowsShuffle size={14} /> Shuffle
               </button>
+              {djEnabled && (
+                <button
+                  onClick={handleAutoDj}
+                  className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent"
+                  style={{ color: "var(--color-text-muted)" }}
+                >
+                  <IconSparkles size={14} /> Auto DJ
+                </button>
+              )}
               <button
                 onClick={() => downloadFromNavidrome(creds, album.id)}
                 disabled={songs.length === 0}
@@ -284,6 +300,7 @@ export default function LibraryAlbumPage() {
             <SheetItem label="Play" onClick={() => { const i = songs.findIndex((s) => s.id === sheetSong.id); handleTrackPlay(i >= 0 ? i : 0); setSheetSong(null); }} />
             <SheetItem label="Play next" onClick={() => { playNext(songToQueueTrack(sheetSong, creds, albumArt)); setSheetSong(null); }} />
             <SheetItem label="Add to queue" onClick={() => { playLast(songToQueueTrack(sheetSong, creds, albumArt)); setSheetSong(null); }} />
+            <DjDeckMenuItems track={songToQueueTrack(sheetSong, creds, albumArt)} onDone={() => setSheetSong(null)} />
             <SheetItem icon={<IconPlaylist size={16} />} label="Add to playlist" onClick={() => { setAddToPlaylistSongId(sheetSong.id); setSheetSong(null); }} />
             <SheetItem icon={<IconDownload size={16} />} label="Download" onClick={() => { downloadFromNavidrome(creds, sheetSong.id); setSheetSong(null); }} />
             {sheetSong.artistId && (
