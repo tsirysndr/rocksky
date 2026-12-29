@@ -299,6 +299,28 @@ export class RemoteController {
     this.pushData(data);
   }
 
+  /** Push this client's queue and current index as a player device (§4.2 `queue`). */
+  pushQueue(index: number, queue: RemoteQueueItem[]): void {
+    this.pushData({
+      type: "queue",
+      index,
+      queue: queue.map((t) => ({
+        url: t.url,
+        uploadId: t.uploadId,
+        trackId: t.trackId,
+        title: t.title,
+        artist: t.artist,
+        album: t.album ?? "",
+        album_artist: t.albumArtist ?? t.artist,
+        album_art: t.albumArt,
+        duration: t.durationMs ?? 0,
+        song_uri: t.songUri,
+        album_uri: t.albumUri,
+        track_number: t.trackNumber,
+      })),
+    });
+  }
+
   /** Push this client's transport state as a player device (§4.2 `status`). */
   pushStatus(status: RemoteStatus): void {
     this.pushData({ type: "status", status: status === "playing" ? 1 : status === "stopped" ? 0 : 2 });

@@ -70,4 +70,43 @@ describe("the Auto DJ programme", () => {
     e.state = { ...e.state, queue: [], queueIndex: -1, autoDj: true };
     expect(e.nextIndex()).toBeNull();
   });
+
+  it("never follows the entry on air with itself", () => {
+    const e = new DjEngine();
+    e.state = { ...e.state, queue: [track("1")], queueIndex: 0, autoDj: true };
+    expect(e.nextIndex()).toBeNull();
+    expect(e.hasNext()).toBe(false);
+    e.state = {
+      ...e.state,
+      queue: [track("1"), track("2")],
+      queueIndex: 1,
+      autoDj: true,
+    };
+    expect(e.nextIndex()).toBe(0);
+  });
+
+  it("leaves a track that is already on air where it is", async () => {
+    const e = new DjEngine();
+    const loads: string[] = [];
+    const decks = (e as unknown as { decks: Record<string, Deck> }).decks;
+    for (const id of ["a", "b"]) {
+      decks[id].load = async (t: DjTrack) => {
+        loads.push(`${id}:${t.id}`);
+      };
+    }
+    e.state = {
+      ...e.state,
+      queue: [track("1"), track("2")],
+      queueIndex: -1,
+      decks: {
+        ...e.state.decks,
+        a: { ...e.state.decks.a, track: track("1"), playing: true, fader: 1 },
+      },
+    };
+    expect(await e.goTo(0, 0)).toBe(true);
+    expect(loads).toEqual([]);
+    expect(e.state.queueIndex).toBe(0);
+  });
 });
+
+type Deck = { load(t: DjTrack): Promise<void> };

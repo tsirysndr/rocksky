@@ -1661,14 +1661,15 @@ export class DjEngine {
 
   /**
    * The entry to play after the current one, passing over tracks that would
-   * not load; Auto DJ wraps to the start.
+   * not load; Auto DJ wraps to the start. The entry on air is never its own
+   * successor: a one-track programme has nothing to cue up.
    */
   nextIndex(): number | null {
     const { queue, queueIndex, autoDj } = this.state;
     for (let i = queueIndex + 1; i < queue.length; i++)
       if (!this.skipped.has(queue[i].id)) return i;
     if (!autoDj) return null;
-    for (let i = 0; i < Math.min(queueIndex + 1, queue.length); i++)
+    for (let i = 0; i < Math.min(queueIndex, queue.length); i++)
       if (!this.skipped.has(queue[i].id)) return i;
     return null;
   }
@@ -1734,12 +1735,20 @@ export class DjEngine {
   async goTo(index: number, seconds: number): Promise<boolean> {
     const track = this.state.queue[index];
     if (!track || this.state.mixing) return false;
-    // A deck already holding the track (a failed load, say) is used again.
+    // A deck already holding the track is used again: a failed load is
+    // retried there, and a track already playing is never fetched onto the
+    // other deck as well; on air it only becomes the entry on air.
     const holding = (["a", "b"] as DeckId[]).find(
-      (d) =>
-        this.state.decks[d].track?.id === track.id &&
-        !this.state.decks[d].playing,
+      (d) => this.state.decks[d].track?.id === track.id,
     );
+    if (holding && this.state.decks[holding].playing) {
+      if (leadDeckOf(this.state) === holding) {
+        this.patchQueue({ queueIndex: index });
+        return true;
+      }
+      await this.mixInto(holding, index, seconds);
+      return true;
+    }
     const id = holding ?? freeDeckOf(this.state);
     const deck = this.decks[id];
     if (

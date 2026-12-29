@@ -4,9 +4,10 @@ import {
   dj,
   freeDeckOf,
   leadDeckOf,
+  MANUAL_MIX_SECONDS,
   otherDeck,
 } from "@rocksky/dj-engine/engine";
-import { RemoteController } from "@rocksky/sdk/remote";
+import { RemoteController, type RemoteQueueItem } from "@rocksky/sdk/remote";
 import { type ExtractAtomValue, useAtomValue, useSetAtom } from "jotai";
 import { useEffect } from "react";
 import { djEngineAtom } from "../../atoms/djConsole";
@@ -152,10 +153,65 @@ let relayDeviceId: string | null = null;
 /** The relay id of this browser's "Rocksky DJ" device, so the picker can skip it. */
 export const djRelayDeviceId = () => relayDeviceId;
 
+const toRemoteQueueItem = (t: QueueTrack): RemoteQueueItem => ({
+  url: t.streamUrl,
+  uploadId: t.uploadId,
+  title: t.title,
+  artist: t.artist,
+  album: t.album,
+  albumArtist: t.albumArtist,
+  albumArt: t.albumArt ?? undefined,
+  durationMs: t.duration,
+  songUri: t.songUri || undefined,
+});
+
+/**
+ * A player command relayed from another client's miniplayer. Enqueuing is
+ * left out: a relayed track carries no stream URL the decks could fetch.
+ * Returns whether the command was one the DJ answers.
+ */
+export function applyDjRemoteCommand(action: string, args: unknown): boolean {
+  const a = (args ?? {}) as Record<string, unknown>;
+  const num = (key: string) => Number(a[key] ?? 0);
+  switch (action) {
+    case "play":
+      djTransport.play();
+      return true;
+    case "pause":
+      djTransport.pause();
+      return true;
+    case "next":
+      djTransport.next();
+      return true;
+    case "previous":
+      djTransport.previous();
+      return true;
+    case "seek":
+      djTransport.seek(num("position"));
+      return true;
+    case "volume":
+      djTransport.volume(num("volume"));
+      return true;
+    case "queue_jump":
+      void dj.goTo(num("index"), MANUAL_MIX_SECONDS);
+      return true;
+    case "queue_remove":
+      dj.removeQueued(num("index"));
+      return true;
+    case "queue_move":
+      dj.moveQueued(num("from"), num("to"));
+      return true;
+    default:
+      return false;
+  }
+}
+
 /**
  * While the DJ is the player, this browser also registers on the relay as a
- * player named "Rocksky DJ", pushes the lead deck as its now-playing and makes
- * itself the primary device, so the profile and other clients follow the set.
+ * player named "Rocksky DJ": it pushes the lead deck as its now-playing and
+ * the programme as its queue, makes itself the primary device so the profile
+ * and other clients follow the set, and answers the transport and queue
+ * commands another miniplayer sends it.
  */
 export function useDjRelayDevice() {
   const player = useAtomValue(playerAtom);
@@ -169,6 +225,18 @@ export function useDjRelayDevice() {
     });
     let claimed = false;
     let lastPlaying: boolean | null = null;
+    let lastQueue: DjTrack[] | null = null;
+    let lastIndex = -2;
+    const pushQueue = () => {
+      const { queue, queueIndex } = dj.state;
+      if (queue === lastQueue && queueIndex === lastIndex) return;
+      lastQueue = queue;
+      lastIndex = queueIndex;
+      controller.pushQueue(
+        queueIndex,
+        djQueueAsTracks(queue).map(toRemoteQueueItem),
+      );
+    };
     const push = () => {
       relayDeviceId = controller.deviceId;
       const np = djNowPlaying(null);
@@ -187,17 +255,27 @@ export function useDjRelayDevice() {
         lastPlaying = np.isPlaying;
         controller.pushStatus(np.isPlaying ? "playing" : "paused");
       }
+      pushQueue();
       if (!claimed && controller.deviceId) {
         claimed = true;
         controller.setPrimary(controller.deviceId);
       }
     };
+    controller.on("command", ({ action, args }) => {
+      if (applyDjRemoteCommand(action, args)) push();
+    });
     controller.connect();
     // Two seconds, the cadence playerd uses, so the profile never sees a gap.
     const timer = window.setInterval(push, 2000);
     const off = dj.subscribe(() => {
       const np = djNowPlaying(null);
-      if (np && np.isPlaying !== lastPlaying) push();
+      const { queue, queueIndex } = dj.state;
+      if (
+        (np && np.isPlaying !== lastPlaying) ||
+        queue !== lastQueue ||
+        queueIndex !== lastIndex
+      )
+        push();
     });
     return () => {
       window.clearInterval(timer);
