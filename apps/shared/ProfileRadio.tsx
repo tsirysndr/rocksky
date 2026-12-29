@@ -7,7 +7,7 @@ import {
 import styled from "@emotion/styled";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { stationSchema, type Station } from "@rocksky/actor-profile/schema.mjs";
-import { IconArrowUpRight, IconPencil, IconRadio } from "@tabler/icons-react";
+import { IconArrowUpRight, IconBroadcast, IconPencil } from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -196,7 +196,7 @@ export default function ProfileRadio({ apiUrl, did, owner }: Props) {
           target="_blank"
           rel="noopener noreferrer"
         >
-          <IconRadio size={16} />
+          <IconBroadcast size={16} />
           <span>{station.title}</span>
           <IconArrowUpRight size={14} />
         </a>
@@ -211,7 +211,7 @@ export default function ProfileRadio({ apiUrl, did, owner }: Props) {
             <IconPencil size={15} />
           ) : (
             <>
-              <IconRadio size={16} /> Add live radio
+              <IconBroadcast size={16} /> Add live radio
             </>
           )}
         </button>
