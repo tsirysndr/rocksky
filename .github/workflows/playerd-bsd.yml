@@ -10,7 +10,13 @@ name: playerd-bsd
 permissions:
   contents: read
 jobs:
+  fluentci-modules:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/fluentci-modules.yml
   build:
+    needs:
+    - fluentci-modules
     name: build (x86_64-unknown-${{ matrix.guest }})
     runs-on: ubuntu-latest
     timeout-minutes: 150
