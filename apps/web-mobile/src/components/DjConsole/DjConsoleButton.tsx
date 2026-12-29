@@ -5,10 +5,12 @@ import { useDjConsole } from "./useDjConsole";
 const Launch = styled.button<{ active: boolean }>`
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   border: 0;
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 0;
   background: ${({ active }) =>
     active
       ? "color-mix(in srgb, var(--color-primary) 18%, transparent)"
@@ -30,8 +32,9 @@ export function DjConsoleButton() {
       aria-pressed={open}
       onClick={() => setOpen(!open)}
       title={open ? "Hide the DJ console" : "Open the DJ console"}
+      aria-label={open ? "Hide the DJ console" : "Open the DJ console"}
     >
-      <IconVinyl size={16} /> DJ
+      <IconVinyl size={18} />
     </Launch>
   );
 }

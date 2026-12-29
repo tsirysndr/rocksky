@@ -13,10 +13,12 @@ import { useLandscapeOnPhone } from "../../hooks/useLandscapeOnPhone";
 const Launch = styled.button`
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   border: 0;
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 0;
   background: var(--color-menu-hover);
   color: var(--color-text);
   cursor: pointer;
@@ -584,9 +586,10 @@ export function CoverFlowButton() {
       type="button"
       onClick={() => setOpen(true)}
       title="Cover Flow"
+      aria-label="Cover Flow"
       aria-keyshortcuts="Shift+F"
     >
-      <IconCarouselHorizontal size={16} /> Cover Flow
+      <IconCarouselHorizontal size={18} />
     </Launch>
   );
 }
