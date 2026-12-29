@@ -127,7 +127,14 @@ log "copying the sources"
 "$bsdkrun" exec "$id" sh -c 'mkdir -p /build/rocksky && tar -xzf /build/src.tgz -C /build/rocksky && rm /build/src.tgz'
 
 log "building playerd"
-"$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"
+# ALSA comes from ports/pkgsrc, whose library directory the BSD loaders do
+# not search on their own; the binary carries it as an rpath.
+case $guest in
+  freebsd) rustflags='-C link-arg=-Wl,-rpath,/usr/local/lib' ;;
+  netbsd) rustflags='-C link-arg=-Wl,-rpath,/usr/pkg/lib' ;;
+  *) rustflags='' ;;
+esac
+"$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && RUSTFLAGS='$rustflags' CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"
 "$bsdkrun" exec "$id" sh -c '/build/target/release/playerd --version && file /build/target/release/playerd'
 
 mkdir -p "$(dirname "$out")"
