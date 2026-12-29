@@ -422,7 +422,6 @@ export function Deck({ side }: { side: DeckId }) {
             onDoubleClick={() => deck().setPitch(0)}
             trackWidth={27}
             thumbHeight={15}
-            thumb="var(--color-text-muted)"
             aria-label={`Deck ${side.toUpperCase()} pitch`}
             title="Pitch (double-click to reset)"
             {...learn("pitch")}

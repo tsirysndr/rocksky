@@ -85,32 +85,39 @@ export const Mini = styled(Button)`
   border-radius: 1px;
 `;
 
-export const Range = styled.input<{ thumb: string }>`
+const GROOVE = `
+  background: var(--dj-deep);
+  border-radius: 1px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 22%, transparent);
+`;
+
+// A fader handle: dark bevelled body with a three-tone centre line across the travel.
+const stripe = (direction: "to bottom" | "to right") =>
+  `linear-gradient(${direction}, transparent calc(50% - 1.5px), #690000 calc(50% - 1.5px) calc(50% - 0.5px), #b40000 calc(50% - 0.5px) calc(50% + 0.5px), #ea0000 calc(50% + 0.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px))`;
+
+const handle = (direction: "to bottom" | "to right") => `
+  border: 0;
+  border-radius: 3px;
+  background-color: #262626;
+  background-image: ${stripe(direction)};
+  background-size: calc(100% - 2px) calc(100% - 2px);
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 1px 1px 0 #444444,
+    inset -1px -1px 0 #1a1a1a,
+    0 0 0 1px rgba(0, 0, 0, 0.8),
+    0 1px 3px rgba(0, 0, 0, 0.55);
+`;
+
+export const Range = styled.input`
   appearance: none;
   margin: 0;
   background: transparent;
   cursor: pointer;
-  &&::-webkit-slider-runnable-track {
-    background: var(--color-border);
-    border-radius: 2px;
-  }
-  &&::-webkit-slider-thumb {
-    appearance: none;
-    border: 0;
-    border-radius: 1px;
-    background: ${({ thumb }) => thumb};
-    box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
-  }
-  &&::-moz-range-track {
-    background: var(--color-border);
-    border-radius: 2px;
-  }
-  &&::-moz-range-thumb {
-    border: 0;
-    border-radius: 1px;
-    background: ${({ thumb }) => thumb};
-    box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
-  }
+  &&::-webkit-slider-runnable-track { ${GROOVE} }
+  &&::-moz-range-track { ${GROOVE} }
+  &&::-webkit-slider-thumb { appearance: none; }
   &[data-midi-learning="true"] { outline: 2px dashed var(--color-warning); outline-offset: 1px; }
 `;
 
@@ -125,6 +132,7 @@ export const Vertical = styled(Range)<{
   min-height: 60px;
   &&::-webkit-slider-runnable-track { width: 4px; height: 100%; }
   &&::-webkit-slider-thumb {
+    ${handle("to bottom")}
     width: ${({ trackWidth }) => trackWidth}px;
     height: ${({ thumbHeight }) => thumbHeight}px;
     margin-left: ${({ trackWidth }) => -(trackWidth - 4) / 2}px;
@@ -132,6 +140,7 @@ export const Vertical = styled(Range)<{
   }
   &&::-moz-range-track { width: 4px; }
   &&::-moz-range-thumb {
+    ${handle("to bottom")}
     width: ${({ trackWidth }) => trackWidth}px;
     height: ${({ thumbHeight }) => thumbHeight}px;
   }
@@ -140,16 +149,19 @@ export const Vertical = styled(Range)<{
 export const Horizontal = styled(Range)`
   width: 100%;
   height: 27px;
-  &&::-webkit-slider-runnable-track {
-    height: 6px;
-    background: linear-gradient(90deg, ${DECK_COLOR.a}, var(--color-border) 40%, var(--color-border) 60%, ${DECK_COLOR.b});
+  &&::-webkit-slider-runnable-track { height: 4px; }
+  &&::-webkit-slider-thumb {
+    ${handle("to right")}
+    width: 16px;
+    height: 27px;
+    margin-top: -11.5px;
   }
-  &&::-webkit-slider-thumb { width: 16px; height: 27px; margin-top: -10.5px; }
-  &&::-moz-range-track {
-    height: 6px;
-    background: linear-gradient(90deg, ${DECK_COLOR.a}, var(--color-border) 40%, var(--color-border) 60%, ${DECK_COLOR.b});
+  &&::-moz-range-track { height: 4px; }
+  &&::-moz-range-thumb {
+    ${handle("to right")}
+    width: 16px;
+    height: 27px;
   }
-  &&::-moz-range-thumb { width: 16px; height: 27px; }
 `;
 
 export const Bars = styled.div`

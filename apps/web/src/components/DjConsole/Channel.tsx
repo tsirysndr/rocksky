@@ -231,7 +231,6 @@ export function Channel({ side }: { side: DeckId }) {
             onChange={(e) => deck().setFader(Number(e.target.value) / 100)}
             trackWidth={29}
             thumbHeight={16}
-            thumb="var(--color-text)"
             aria-label={`Channel ${side.toUpperCase()} volume`}
             title="Channel volume"
             {...learn("fader")}

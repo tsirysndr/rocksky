@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState } from "react";
 const START = -135;
 const SWEEP = 270;
 const DRAG_RANGE_PX = 120;
+const RING = 47.5;
 
 const Wrap = styled.div<{ disabled: boolean }>`
   position: relative;
@@ -218,8 +219,8 @@ export default function Knob({
   };
 
   const text = valueText ?? format(value);
-  const from = point(originNorm, 48);
-  const to = point(norm, 48);
+  const from = point(originNorm, RING);
+  const to = point(norm, RING);
   const angle = START + norm * SWEEP;
   const showArc = Math.abs(norm - originNorm) > 0.005;
   const pointerColor = inactive
@@ -254,45 +255,98 @@ export default function Knob({
         onKeyDown={onKeyDown}
       >
         <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--color-menu-hover)" />
-            <stop offset="1" stopColor="var(--color-input-background)" />
+          <radialGradient id={`${gradientId}-face`} cx="38%" cy="30%" r="78%">
+            <stop
+              offset="0"
+              style={{
+                stopColor:
+                  "color-mix(in srgb, var(--color-text) 24%, var(--color-menu-hover))",
+              }}
+            />
+            <stop
+              offset="0.55"
+              style={{ stopColor: "var(--color-menu-hover)" }}
+            />
+            <stop
+              offset="1"
+              style={{
+                stopColor:
+                  "color-mix(in srgb, var(--color-text) 10%, var(--color-input-background))",
+              }}
+            />
+          </radialGradient>
+          <linearGradient id={`${gradientId}-cap`} x1="0" y1="0" x2="0" y2="1">
+            <stop
+              offset="0"
+              style={{
+                stopColor:
+                  "color-mix(in srgb, var(--color-text) 20%, var(--color-menu-hover))",
+              }}
+            />
+            <stop
+              offset="1"
+              style={{ stopColor: "var(--color-input-background)" }}
+            />
           </linearGradient>
         </defs>
         <circle
           className="ring"
           cx="50"
           cy="50"
-          r="48"
-          fill={`url(#${gradientId})`}
-          strokeWidth="4"
+          r={RING}
+          fill={`url(#${gradientId}-face)`}
+          strokeWidth="5"
+        />
+        <circle
+          cx="50"
+          cy="50"
+          r="43"
+          fill="none"
+          stroke="rgba(0, 0, 0, 0.28)"
+          strokeWidth="2"
+        />
+        <circle
+          cx="50"
+          cy="50"
+          r="41.5"
+          fill="none"
+          stroke="rgba(255, 255, 255, 0.07)"
+          strokeWidth="1"
         />
         {showArc && (
           <path
-            d={`M ${from.x} ${from.y} A 48 48 0 ${Math.abs(norm - originNorm) > 2 / 3 ? 1 : 0} ${norm >= originNorm ? 1 : 0} ${to.x} ${to.y}`}
+            d={`M ${from.x} ${from.y} A ${RING} ${RING} 0 ${Math.abs(norm - originNorm) > 2 / 3 ? 1 : 0} ${norm >= originNorm ? 1 : 0} ${to.x} ${to.y}`}
             fill="none"
             stroke="var(--color-primary)"
-            strokeWidth="5"
+            strokeWidth="6"
             strokeLinecap="round"
           />
         )}
         <line
           x1="50"
-          y1="9"
+          y1="11"
           x2="50"
-          y2="38"
+          y2="37"
           stroke={pointerColor}
-          strokeWidth="5"
+          strokeWidth="6"
           strokeLinecap="round"
           transform={`rotate(${angle} 50 50)`}
         />
         <circle
           cx="50"
           cy="50"
-          r="14"
-          fill="var(--color-menu-hover)"
+          r="16"
+          fill={`url(#${gradientId}-cap)`}
           stroke="var(--color-border)"
-          strokeWidth="1.5"
+          strokeWidth="2"
+        />
+        <circle
+          cx="50"
+          cy="50"
+          r="12"
+          fill="none"
+          stroke="rgba(255, 255, 255, 0.08)"
+          strokeWidth="1"
         />
       </Face>
       {label && <Caption>{label}</Caption>}

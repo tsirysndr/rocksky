@@ -218,7 +218,6 @@ export function Center() {
           value={Math.round(mixer.crossfader * 100)}
           onChange={(e) => dj.setCrossfader(Number(e.target.value) / 100)}
           onDoubleClick={() => dj.setCrossfader(0.5)}
-          thumb="var(--color-text)"
           aria-label="Crossfader"
           title="Crossfader (double-click to centre)"
           {...learn("crossfader")}
