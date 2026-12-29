@@ -117,7 +117,7 @@ const GROOVE_WIDTH = 4;
 // lines span the thumb centre's travel, one per division, the box 1px longer
 // so the last line is drawn; the groove runs 2px past each end.
 const rail = (axis: Axis, thumb: number, divisions: number) => {
-  const period = `${100 / divisions}%`;
+  const period = `calc((100% - 1px) / ${divisions})`;
   const line = `repeating-linear-gradient(${axis}, ${TICK} 0 1px, transparent 1px ${period})`;
   const groove = "linear-gradient(var(--dj-deep), var(--dj-deep))";
   const span = `calc(100% - ${thumb - 1}px)`;
