@@ -68,8 +68,9 @@ const Panel = styled(Popover)`
   top: 100%;
   left: 50%;
   transform: translateX(-50%);
-  width: 320px;
-  max-height: min(70vh, 560px);
+  width: 680px;
+  max-width: calc(100vw - 32px);
+  max-height: min(74vh, 620px);
   overflow-y: auto;
   margin-top: 6px;
   gap: 10px;
@@ -100,6 +101,23 @@ const Panel = styled(Popover)`
   }
   fieldset:disabled { opacity: 0.55; }
   legend { font-size: 11px; color: var(--dj-muted); padding: 0 4px; }
+`;
+
+// Connections and their actions on the left, the selected connection's
+// settings on the right.
+const Columns = styled.div`
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  @media (max-width: 720px) { grid-template-columns: 1fr; }
+`;
+
+const Column = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 `;
 
 const Note = styled.p`
@@ -457,113 +475,121 @@ function BroadcastSettings({
         </Note>
       )}
       {broadcast && (
-        <>
-          <div>
-            <label htmlFor="dj-bc-list">Source connections</label>
-            <Connections id="dj-bc-list">
-              {draft.map((p, i) => {
-                const report = broadcast.connections.find(
-                  (c) => c.name === p.name,
-                );
-                const status = report?.status ?? "unconnected";
-                return (
-                  <li
-                    key={p.name}
-                    aria-selected={i === selected}
-                    onClick={() => setSelected(i)}
-                    onKeyDown={(e) => e.key === "Enter" && setSelected(i)}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={p.enabled}
-                      title="Start this connection when live broadcasting is on"
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) =>
-                        edit(
-                          draft.map((q) =>
-                            q === p ? { ...q, enabled: e.target.checked } : q,
-                          ),
-                        )
-                      }
-                    />
-                    <span>{p.name}</span>
-                    <Badge status={status}>{STATUS_TEXT[status]}</Badge>
-                  </li>
-                );
-              })}
-            </Connections>
-            {broadcast.connections
-              .filter((c) => c.error)
-              .map((c) => (
-                <Problem key={c.name}>
-                  {c.name}: {c.error}
-                </Problem>
-              ))}
-          </div>
-          {broadcast.server && (
-            <Note>
-              Built-in server:{" "}
-              <a
-                href={broadcast.server.url}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: "var(--color-text)" }}
-              >
-                {broadcast.server.url}
-              </a>{" "}
-              · {broadcast.server.listeners} listener
-              {broadcast.server.listeners === 1 ? "" : "s"}
-            </Note>
-          )}
-          <Actions>
-            <Mini type="button" onClick={create}>
-              New
-            </Mini>
-            <Mini type="button" onClick={rename} disabled={!current}>
-              Rename
-            </Mini>
-            <Mini type="button" onClick={remove} disabled={!current}>
-              Delete
-            </Mini>
-          </Actions>
-          {locked && (
-            <Note>
-              Switch live broadcasting off to change a connection's settings.
-            </Note>
-          )}
-          {current && (
-            <ProfileForm
-              profile={current}
-              locked={locked}
-              onChange={(patch) =>
-                edit(draft.map((p) => (p === current ? { ...p, ...patch } : p)))
-              }
-            />
-          )}
-          <Check>
-            <input
-              type="checkbox"
-              checked={turnOn}
-              onChange={(e) => setTurnOn(e.target.checked)}
-            />
-            Turn on live broadcasting when applying
-          </Check>
-          <Actions>
-            <Mini
-              type="button"
-              active={dirty}
-              onClick={apply}
-              disabled={!dirty && !turnOn}
-            >
-              Apply
-            </Mini>
-            {dirty && (
-              <Mini type="button" onClick={() => setDirty(false)}>
-                Revert
-              </Mini>
+        <Columns>
+          <Column>
+            <div>
+              <label htmlFor="dj-bc-list">Source connections</label>
+              <Connections id="dj-bc-list">
+                {draft.map((p, i) => {
+                  const report = broadcast.connections.find(
+                    (c) => c.name === p.name,
+                  );
+                  const status = report?.status ?? "unconnected";
+                  return (
+                    <li
+                      key={p.name}
+                      aria-selected={i === selected}
+                      onClick={() => setSelected(i)}
+                      onKeyDown={(e) => e.key === "Enter" && setSelected(i)}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={p.enabled}
+                        title="Start this connection when live broadcasting is on"
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          edit(
+                            draft.map((q) =>
+                              q === p ? { ...q, enabled: e.target.checked } : q,
+                            ),
+                          )
+                        }
+                      />
+                      <span>{p.name}</span>
+                      <Badge status={status}>{STATUS_TEXT[status]}</Badge>
+                    </li>
+                  );
+                })}
+              </Connections>
+              {broadcast.connections
+                .filter((c) => c.error)
+                .map((c) => (
+                  <Problem key={c.name}>
+                    {c.name}: {c.error}
+                  </Problem>
+                ))}
+            </div>
+            {broadcast.server && (
+              <Note>
+                Built-in server:{" "}
+                <a
+                  href={broadcast.server.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: "var(--color-text)" }}
+                >
+                  {broadcast.server.url}
+                </a>{" "}
+                · {broadcast.server.listeners} listener
+                {broadcast.server.listeners === 1 ? "" : "s"}
+              </Note>
             )}
-          </Actions>
-        </>
+            <Actions>
+              <Mini type="button" onClick={create}>
+                New
+              </Mini>
+              <Mini type="button" onClick={rename} disabled={!current}>
+                Rename
+              </Mini>
+              <Mini type="button" onClick={remove} disabled={!current}>
+                Delete
+              </Mini>
+            </Actions>
+            {locked && (
+              <Note>
+                Switch live broadcasting off to change a connection's settings.
+              </Note>
+            )}
+            <Check>
+              <input
+                type="checkbox"
+                checked={turnOn}
+                onChange={(e) => setTurnOn(e.target.checked)}
+              />
+              Turn on live broadcasting when applying
+            </Check>
+            <Actions>
+              <Mini
+                type="button"
+                active={dirty}
+                onClick={apply}
+                disabled={!dirty && !turnOn}
+              >
+                Apply
+              </Mini>
+              {dirty && (
+                <Mini type="button" onClick={() => setDirty(false)}>
+                  Revert
+                </Mini>
+              )}
+            </Actions>
+          </Column>
+          <Column>
+            {current ? (
+              <ProfileForm
+                profile={current}
+                locked={locked}
+                onChange={(patch) =>
+                  edit(
+                    draft.map((p) => (p === current ? { ...p, ...patch } : p)),
+                  )
+                }
+              />
+            ) : (
+              <Note>Select a source connection to edit its settings here.</Note>
+            )}
+          </Column>
+        </Columns>
       )}
     </Panel>
   );
