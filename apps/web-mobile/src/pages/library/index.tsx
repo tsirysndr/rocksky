@@ -49,6 +49,7 @@ import {
 import { useUploadPlayer } from "../../hooks/useUploadPlayer";
 import AddToPlaylistSheet from "../../components/AddToPlaylistSheet";
 import Main from "../../layouts/Main";
+import { CoverFlowButton } from "./CoverFlow";
 import { useInfiniteScrollSentinel } from "../../hooks/useInfiniteScrollSentinel";
 
 // ---------------------------------------------------------------------------
@@ -338,14 +339,17 @@ export default function LibraryPage() {
         <h1 className="text-xl font-bold m-0" style={{ color: "var(--color-text)", fontFamily: "RockfordSansBold" }}>
           My Library
         </h1>
-        <Link
-          to="/library/upload"
-          className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold no-underline"
-          style={{ backgroundColor: "var(--color-menu-hover)", color: "var(--color-text)" }}
-        >
-          <IconUpload size={14} />
-          Upload
-        </Link>
+        <div className="flex items-center gap-2">
+          <CoverFlowButton />
+          <Link
+            to="/library/upload"
+            className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-semibold no-underline"
+            style={{ backgroundColor: "var(--color-menu-hover)", color: "var(--color-text)" }}
+          >
+            <IconUpload size={14} />
+            Upload
+          </Link>
+        </div>
       </div>
 
       {/* Search */}

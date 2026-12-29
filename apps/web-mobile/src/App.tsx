@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import GlobalCoverFlow from "./components/GlobalCoverFlow";
 import MiniPlayer from "./components/MiniPlayer";
 import AccessTokensPage from "./pages/access-tokens";
 import AlbumPage from "./pages/album";
@@ -73,6 +74,7 @@ function App() {
         <Route path="/privacy" element={<PrivacyPage />} />
       </Routes>
       <MiniPlayer />
+      <GlobalCoverFlow />
     </BrowserRouter>
   );
 }
