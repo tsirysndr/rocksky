@@ -126,13 +126,14 @@ pub struct Engine {
     pub playback_changed: Arc<tokio::sync::Notify>,
     tx: Mutex<Sender<EngineCmd>>,
     snapshot: Arc<Mutex<Snapshot>>,
+    sample_rate: u32,
 }
 
 impl Engine {
     /// Spawn the engine thread. Fails when the output backend is unusable.
     pub fn start(config: PlayerConfig) -> Result<Self, String> {
         let (tx, rx) = channel::<EngineCmd>();
-        let (ready_tx, ready_rx) = channel::<Result<(), String>>();
+        let (ready_tx, ready_rx) = channel::<Result<u32, String>>();
         let snapshot: Arc<Mutex<Snapshot>> = Arc::new(Mutex::new(Snapshot::default()));
         let shared = snapshot.clone();
         let playback_changed = Arc::new(tokio::sync::Notify::new());
@@ -143,7 +144,7 @@ impl Engine {
             .spawn(move || {
                 let player = match Player::with_config(config) {
                     Ok(p) => {
-                        let _ = ready_tx.send(Ok(()));
+                        let _ = ready_tx.send(Ok(p.sample_rate()));
                         p
                     }
                     Err(e) => {
@@ -213,7 +214,7 @@ impl Engine {
             })
             .map_err(|e| e.to_string())?;
 
-        ready_rx
+        let sample_rate = ready_rx
             .recv()
             .map_err(|_| "engine thread died during startup".to_string())??;
 
@@ -221,7 +222,13 @@ impl Engine {
             playback_changed,
             tx: Mutex::new(tx),
             snapshot,
+            sample_rate,
         })
+    }
+
+    /// The output rate everything is resampled to.
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
     }
 
     pub fn send(&self, cmd: EngineCmd) {

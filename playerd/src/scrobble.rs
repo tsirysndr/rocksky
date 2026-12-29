@@ -38,19 +38,20 @@ const RETRY_AFTER: Duration = Duration::from_secs(30);
 const REPLAY_EPSILON_MS: u64 = 5_000;
 
 /// The current track, as much as the daemon knows about it.
-struct Current {
-    key: String,
-    title: String,
-    artist: String,
+pub(crate) struct Current {
+    pub(crate) key: String,
+    pub(crate) title: String,
+    pub(crate) artist: String,
     album_artist: String,
-    album: String,
+    pub(crate) album: String,
     album_art: String,
     duration_ms: u64,
     position_ms: u64,
     track_number: Option<i32>,
+    pub(crate) playing: bool,
 }
 
-fn current_track(shared: &Shared) -> Option<Current> {
+pub(crate) fn current_track(shared: &Shared) -> Option<Current> {
     let snapshot = shared.engine.snapshot();
     let status = snapshot.status;
     // A stopped engine has nothing in flight; forget the play rather than let
@@ -117,6 +118,7 @@ fn current_track(shared: &Shared) -> Option<Current> {
         },
         position_ms: status.position.as_millis() as u64,
         track_number: item.map(|i| i.track_number).filter(|n| *n > 0),
+        playing: status.state == PlaybackState::Playing,
     })
 }
 
@@ -249,6 +251,7 @@ mod tests {
             duration_ms: 180_000,
             position_ms: 90_000,
             track_number: Some(3),
+            playing: true,
         };
         let input = scrobble_input(&current, 1_700_000_000);
         let json = serde_json::to_value(&input).unwrap();

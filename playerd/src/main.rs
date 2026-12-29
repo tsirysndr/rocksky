@@ -4,6 +4,7 @@
 //! up in the web/desktop miniplayer device picker and plays whatever gets
 //! sent to it through the local rockbox-playback engine.
 
+mod air;
 mod analysis;
 mod autodj;
 mod config;
@@ -163,7 +164,15 @@ async fn main() -> Result<()> {
     }
     let audio_baseline = settings::Baseline::from_player_config(&player_config);
     let hls = hls::start(&config.hls, &mut player_config).await?;
+    let air = (config.dj.enabled || hls.is_some()).then(air::Air::new);
+    if let Some(air) = &air {
+        player_config.pcm_tap = Some(air.tap());
+    }
     let engine = Arc::new(Engine::start(player_config).map_err(|e| anyhow!(e))?);
+    let bus = match air {
+        Some(air) => Some(air.run(engine.sample_rate(), hls.as_ref().map(|h| h.tap()))?),
+        None => None,
+    };
 
     let cache = analysis::cache::AnalysisCache::open(&config.analysis_db_path()).await?;
     match cache.prune(config.autodj.cache_entries).await {
@@ -297,13 +306,13 @@ async fn main() -> Result<()> {
     } else {
         None
     };
-    if config.dj.enabled {
+    if let (true, Some(bus)) = (config.dj.enabled, bus) {
         if let Err(error) = dj::DjService::start(
             &config.dj,
             config.effective_name(),
             Resolver::new(&config, token),
-            remote.clone(),
-            hls.as_ref().map(|h| h.tap()),
+            shared.clone(),
+            bus,
             config.dj_state_path(),
             config.dj_broadcast_path(),
             icecast

@@ -98,16 +98,15 @@ impl HlsConfig {
 
 pub struct LiveHls {
     tap: Arc<PcmTap>,
-    sample_rate: u32,
     server: tokio::task::JoinHandle<()>,
     worker: Option<std::thread::JoinHandle<()>>,
     _dir: tempfile::TempDir,
 }
 
 impl LiveHls {
-    /// The capture the encoder reads, for a second source such as the DJ engine.
-    pub fn tap(&self) -> (Arc<PcmTap>, u32) {
-        (self.tap.clone(), self.sample_rate)
+    /// The encoder's input, fed by the air bus at the stream's rate.
+    pub fn tap(&self) -> Arc<PcmTap> {
+        self.tap.clone()
     }
 }
 
@@ -129,6 +128,8 @@ struct Delivery {
 }
 
 /// Disabled means no listener, encoder, capture buffer, or output-rate change.
+/// Enabled pins the player's output rate to the stream's; the audio itself
+/// arrives through the air bus.
 pub async fn start(config: &HlsConfig, player: &mut PlayerConfig) -> Result<Option<LiveHls>> {
     config.validate()?;
     if !config.enabled {
@@ -171,7 +172,6 @@ pub async fn start(config: &HlsConfig, player: &mut PlayerConfig) -> Result<Opti
         }
     });
     player.sample_rate = Some(config.sample_rate);
-    player.pcm_tap = Some(tap.clone());
     tracing::info!(
         "HLS enabled at http://{}:{}/stream.m3u8 ({}; pre-volume)",
         config.bind,
@@ -180,7 +180,6 @@ pub async fn start(config: &HlsConfig, player: &mut PlayerConfig) -> Result<Opti
     );
     Ok(Some(LiveHls {
         tap,
-        sample_rate: config.sample_rate,
         server,
         worker: Some(worker),
         _dir: dir,
@@ -293,7 +292,6 @@ mod tests {
         assert!(!config.hls.enabled);
         let mut player = PlayerConfig::default();
         assert!(start(&config.hls, &mut player).await.unwrap().is_none());
-        assert!(player.pcm_tap.is_none());
         assert!(player.sample_rate.is_none());
     }
     #[test]
@@ -385,7 +383,10 @@ mod tests {
         };
         player_config.volume = 0.0;
         let live = start(&config, &mut player_config).await.unwrap().unwrap();
+        let air = crate::air::Air::new();
+        player_config.pcm_tap = Some(air.tap());
         let player = Player::with_config(player_config).unwrap();
+        let _bus = air.run(player.sample_rate(), Some(live.tap())).unwrap();
         player.set_queue(vec![tone]);
         player.play();
         let client = reqwest::Client::new();

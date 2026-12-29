@@ -1,7 +1,10 @@
 //! The remote DJ engine: a second, independent player inside playerd that
 //! Rocksky DJ consoles drive over WebRTC data channels. It never touches
-//! the rockbox engine or the player protocol; its only contact with the
-//! relay is the `dj.*` signalling carried on the open `action` namespace.
+//! the player protocol; its only contact with the relay is the `dj.*`
+//! signalling carried on the open `action` namespace, and its only contact
+//! with the regular player is the air bus they share: live broadcasting
+//! carries the regular playback until a deck plays, and that deck's track
+//! or the player's is what listeners see as the title.
 
 pub mod broadcast;
 pub mod decode;
@@ -26,18 +29,22 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::mpsc;
 
+use crate::air::Bus;
+use crate::remote::Shared;
 use crate::resolver::Resolver;
 use engine::{Engine, EngineMsg};
 use prefs::MixerPrefs;
 use protocol::{
     BroadcastServer, BroadcastState, Command, DeckFrame, Event, TrackRef, PROTOCOL_VERSION,
 };
-use rockbox_playback::tap::PcmTap;
-use rocksky_dj_broadcast::{Manager, OnAir, Profile as BroadcastProfile};
+use rocksky_dj_broadcast::profile::NowPlaying;
+use rocksky_dj_broadcast::{Manager, Profile as BroadcastProfile};
 use rocksky_icecast::Server as IcecastServer;
 use rtc::{Inbound, Peer, Rtc, CTL};
 
 const FRAME_INTERVAL: Duration = Duration::from_millis(33);
+/// How often the title on air and the connection statuses are refreshed.
+const AIR_INTERVAL: Duration = Duration::from_millis(300);
 const PEAKS_SLICE: usize = 16 * 1024;
 const MAX_TRACK_BYTES: usize = 300 * 1024 * 1024;
 const PERSIST_DEBOUNCE: Duration = Duration::from_secs(1);
@@ -67,8 +74,10 @@ pub struct DjService {
     name: String,
     rtc: Rtc,
     engine: Mutex<Option<Arc<Engine>>>,
-    /// The live HLS tap and its rate, when broadcasting is on.
-    hls: Option<(Arc<PcmTap>, u32)>,
+    /// The regular player, for the title on air while no deck plays.
+    shared: Arc<Shared>,
+    /// The air bus the mix takes over while a deck plays.
+    bus: Bus,
     peers: Mutex<HashMap<String, Arc<Peer>>>,
     inbox_tx: mpsc::UnboundedSender<Inbound>,
     ice_tx: mpsc::UnboundedSender<(
@@ -84,8 +93,8 @@ pub struct DjService {
     prefs_path: PathBuf,
     /// Raised on every mixer change; the persist loop coalesces them.
     dirty: tokio::sync::Notify,
-    /// Live broadcasting, created with the engine (it needs the sample rate).
-    broadcast: Mutex<Option<Manager>>,
+    /// Live broadcasting, fed by the air bus for the daemon's whole life.
+    broadcast: Mutex<Manager>,
     broadcast_path: PathBuf,
     /// Set by the connection threads when a status changes.
     broadcast_dirty: Arc<AtomicBool>,
@@ -96,23 +105,48 @@ pub struct DjService {
 }
 
 impl DjService {
+    /// Live broadcasting starts switched on when the built-in server runs
+    /// and nothing was saved yet, so the regular playback is on the radio
+    /// without a console ever connecting.
     pub fn start(
         config: &DjConfig,
         name: String,
         resolver: Resolver,
-        remote: Arc<RemotePlayer>,
-        hls: Option<(Arc<PcmTap>, u32)>,
+        shared: Arc<Shared>,
+        bus: Bus,
         prefs_path: PathBuf,
         broadcast_path: PathBuf,
         icecast: Option<(Arc<IcecastServer>, rocksky_icecast::Config)>,
     ) -> Result<Arc<Self>> {
         let (inbox_tx, inbox_rx) = mpsc::unbounded_channel();
         let (ice_tx, ice_rx) = mpsc::unbounded_channel();
+        let broadcast_dirty = Arc::new(AtomicBool::new(false));
+        let (mut profiles, saved_on_air) = onair::load_profiles(&broadcast_path);
+        if profiles.is_empty() {
+            if let Some((_, config)) = &icecast {
+                profiles.push(builtin_profile(config));
+            }
+        }
+        let dirty = broadcast_dirty.clone();
+        let mut manager = Manager::with_tap(
+            profiles,
+            bus.rate,
+            Arc::new(move || dirty.store(true, Ordering::Relaxed)),
+            bus.on_air.clone(),
+        );
+        if saved_on_air.unwrap_or(icecast.is_some()) {
+            match manager.set_enabled(true) {
+                Ok(()) => tracing::info!("live broadcasting on: the player is on air"),
+                Err(error) => tracing::warn!(%error, "live broadcasting stays off"),
+            }
+        }
+        let remote = shared.remote.clone();
         let service = Arc::new(DjService {
             name,
             rtc: Rtc::new(config.ice_servers.clone())?,
             engine: Mutex::new(None),
-            hls,
+            shared,
+            bus,
             peers: Mutex::new(HashMap::new()),
             inbox_tx,
             ice_tx,
@@ -122,15 +156,16 @@ impl DjService {
             loads: Mutex::new([0, 0]),
             prefs_path,
             dirty: tokio::sync::Notify::new(),
-            broadcast: Mutex::new(None),
+            broadcast: Mutex::new(manager),
             broadcast_path,
-            broadcast_dirty: Arc::new(AtomicBool::new(false)),
+            broadcast_dirty,
             icecast,
             listeners: AtomicU32::new(0),
         });
         tokio::spawn(service.clone().inbox_loop(inbox_rx));
         tokio::spawn(service.clone().persist_loop());
         tokio::spawn(service.clone().frame_loop());
+        tokio::spawn(service.clone().air_loop());
         tokio::spawn(Self::ice_loop(ice_rx, remote.clone()));
         tokio::spawn(service.clone().signal_loop(remote));
         if config.port != 0 {
@@ -150,35 +185,11 @@ impl DjService {
         }
         let prefs = MixerPrefs::load(&self.prefs_path);
         let restored = prefs.is_some();
-        let tap = OnAir::default();
-        let engine = Arc::new(Engine::start(self.hls.clone(), prefs, tap.clone())?);
-        tracing::info!(
-            rate = engine.sample_rate,
-            broadcast = self.hls.is_some(),
-            restored,
-            "dj engine started"
-        );
-        let dirty = self.broadcast_dirty.clone();
-        let telemetry = engine.telemetry.clone();
-        let mut profiles = onair::load_profiles(&self.broadcast_path);
-        if profiles.is_empty() {
-            if let Some((_, config)) = &self.icecast {
-                profiles.push(builtin_profile(config));
-            }
-        }
-        let manager = Manager::with_tap(
-            profiles,
-            engine.sample_rate,
-            Arc::new(move || {
-                dirty.store(true, Ordering::Relaxed);
-                telemetry.version.fetch_add(1, Ordering::Relaxed);
-            }),
-            tap,
-        );
-        *self.broadcast.lock().unwrap() = Some(manager);
+        let engine = Arc::new(Engine::start((self.bus.tap.clone(), self.bus.rate), prefs)?);
+        tracing::info!(rate = engine.sample_rate, restored, "dj engine started");
         *slot = Some(engine.clone());
         drop(slot);
-        self.refresh_broadcast(&engine);
+        self.refresh_broadcast();
         Ok(engine)
     }
 
@@ -461,29 +472,26 @@ impl DjService {
                 }
             }
             Command::Broadcast { on } => {
-                let result = self
-                    .broadcast
-                    .lock()
-                    .unwrap()
-                    .as_mut()
-                    .map(|m| m.set_enabled(on))
-                    .unwrap_or(Ok(()));
+                let result = {
+                    let mut m = self.broadcast.lock().unwrap();
+                    let result = m.set_enabled(on);
+                    onair::save_profiles(&self.broadcast_path, m.profiles(), m.enabled());
+                    result
+                };
                 if let Err(message) = result {
                     let _ = peer
                         .send(CTL, protocol::encode(&Event::Error { message }))
                         .await;
                 }
-                self.refresh_broadcast(&engine);
+                self.refresh_broadcast();
             }
             Command::BroadcastProfiles { profiles } => {
                 {
-                    let mut guard = self.broadcast.lock().unwrap();
-                    if let Some(m) = guard.as_mut() {
-                        m.set_profiles(profiles);
-                        onair::save_profiles(&self.broadcast_path, m.profiles());
-                    }
+                    let mut m = self.broadcast.lock().unwrap();
+                    m.set_profiles(profiles);
+                    onair::save_profiles(&self.broadcast_path, m.profiles(), m.enabled());
                 }
-                self.refresh_broadcast(&engine);
+                self.refresh_broadcast();
             }
             Command::HeadphoneDevice { name } => {
                 let engine = engine.clone();
@@ -506,16 +514,12 @@ impl DjService {
         }
     }
 
-    /// Copies the broadcast overview into the published state.
-    fn refresh_broadcast(&self, engine: &Engine) {
-        let snapshot = {
-            let guard = self.broadcast.lock().unwrap();
-            guard
-                .as_ref()
-                .map(|m| (m.overview(), m.profiles().to_vec()))
-        };
-        let Some((overview, profiles)) = snapshot else {
-            return;
+    /// Copies the broadcast overview into the published state, once there is
+    /// an engine to publish it through.
+    fn refresh_broadcast(&self) {
+        let (overview, profiles) = {
+            let m = self.broadcast.lock().unwrap();
+            (m.overview(), m.profiles().to_vec())
         };
         let server = self.icecast.as_ref().map(|(server, _)| {
             let stats = server.stats();
@@ -534,6 +538,8 @@ impl DjService {
         if let Some(s) = &server {
             self.listeners.store(s.listeners, Ordering::Relaxed);
         }
+        let engine = self.engine.lock().unwrap().clone();
+        let Some(engine) = engine else { return };
         {
             let mut s = engine.state.lock().unwrap();
             s.mixer.broadcast = BroadcastState {
@@ -545,6 +551,46 @@ impl DjService {
             };
         }
         engine.telemetry.version.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Keeps the connections' statuses published and the title on air
+    /// current: the deck the crossfader favours while a deck plays, the
+    /// regular player's track otherwise.
+    async fn air_loop(self: Arc<Self>) {
+        let mut ticker = tokio::time::interval(AIR_INTERVAL);
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            ticker.tick().await;
+            if self.broadcast_dirty.swap(false, Ordering::Relaxed) || self.listeners_changed() {
+                self.refresh_broadcast();
+            }
+            if !self.broadcast.lock().unwrap().enabled() {
+                continue;
+            }
+            let now = self.on_air_track().await;
+            self.broadcast.lock().unwrap().set_now_playing(now);
+        }
+    }
+
+    async fn on_air_track(&self) -> Option<NowPlaying> {
+        let engine = self.engine.lock().unwrap().clone();
+        if let Some(engine) = engine {
+            let deck_playing = engine
+                .telemetry
+                .playing
+                .iter()
+                .any(|p| p.load(Ordering::Relaxed));
+            if deck_playing {
+                return onair::now_playing(&engine.snapshot());
+            }
+        }
+        let shared = self.shared.clone();
+        tokio::task::spawn_blocking(move || {
+            onair::player_now_playing(crate::scrobble::current_track(&shared).as_ref())
+        })
+        .await
+        .ok()
+        .flatten()
     }
 
     /// Whether the built-in server's listener count moved since it was published.
@@ -649,18 +695,13 @@ impl DjService {
             if peers.is_empty() {
                 continue;
             }
-            if self.broadcast_dirty.swap(false, Ordering::Relaxed) || self.listeners_changed() {
-                self.refresh_broadcast(&engine);
-            }
             let t = &engine.telemetry;
             let version = t.version.load(std::sync::atomic::Ordering::Relaxed);
             let state = (version != last_version).then(|| {
                 last_version = version;
-                let snapshot = engine.snapshot();
-                if let Some(m) = self.broadcast.lock().unwrap().as_mut() {
-                    m.set_now_playing(onair::now_playing(&snapshot));
-                }
-                protocol::encode(&Event::State { state: snapshot })
+                protocol::encode(&Event::State {
+                    state: engine.snapshot(),
+                })
             });
             let deck = |i: usize| DeckFrame {
                 pos: t.position(i),

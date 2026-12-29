@@ -18,7 +18,6 @@ use super::broadcast::Broadcast;
 use super::prefs::MixerPrefs;
 use super::protocol::{Command, DeckState, FxState, LoopState, State, TrackRef};
 use rockbox_playback::tap::PcmTap;
-use rocksky_dj_broadcast::OnAir;
 use rocksky_dj_dsp::mixer::{crossfader_gains, glide_coeff, trim_gain, MasterBus, Strip};
 pub use rocksky_dj_dsp::mixer::{sync_pitch, PITCH_RANGE};
 use rocksky_dj_dsp::{Deck, FxKind, Loop, Pcm};
@@ -133,13 +132,9 @@ pub fn output_device_names() -> Vec<String> {
 
 impl Engine {
     /// Opens the default output and starts rendering silence until a deck plays.
-    /// With `hls`, the mix also feeds the live stream whenever a deck plays.
+    /// The mix takes the air bus (`tap` at `rate`) over whenever a deck plays.
     /// Saved mixer settings are in place before the first callback.
-    pub fn start(
-        hls: Option<(Arc<PcmTap>, u32)>,
-        prefs: Option<MixerPrefs>,
-        on_air: OnAir,
-    ) -> Result<Self> {
+    pub fn start(air: (Arc<PcmTap>, u32), prefs: Option<MixerPrefs>) -> Result<Self> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -151,8 +146,8 @@ impl Engine {
         let telemetry = Arc::new(Telemetry::new());
         let (tx, rx) = mpsc::channel();
         let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
-        let mut mixer = Mixer::new(sample_rate, state.clone(), telemetry.clone(), rx, on_air);
-        mixer.broadcast = hls.map(|(tap, rate)| Broadcast::new(tap, rate, sample_rate));
+        let mut mixer = Mixer::new(sample_rate, state.clone(), telemetry.clone(), rx);
+        mixer.broadcast = Some(Broadcast::new(air.0, air.1, sample_rate));
         if let Some(prefs) = prefs {
             for cmd in prefs.commands() {
                 mixer.command(cmd);
@@ -366,10 +361,8 @@ struct Mixer {
     clock: u64,
     stopped: bool,
     cue: Option<Arc<CueRing>>,
+    /// The air bus: the mix goes out to listeners while a deck plays.
     broadcast: Option<Broadcast>,
-    /// Live broadcasting: the master mix, one block per callback.
-    on_air: OnAir,
-    on_air_block: Vec<f32>,
 }
 
 fn deck_index(id: &str) -> Option<usize> {
@@ -386,7 +379,6 @@ impl Mixer {
         state: Arc<Mutex<State>>,
         telemetry: Arc<Telemetry>,
         rx: Receiver<EngineMsg>,
-        on_air: OnAir,
     ) -> Self {
         let channel = || Channel {
             deck: Deck::new(),
@@ -405,8 +397,6 @@ impl Mixer {
             stopped: false,
             cue: None,
             broadcast: None,
-            on_air,
-            on_air_block: Vec::new(),
         }
     }
 
@@ -444,10 +434,6 @@ impl Mixer {
             .channels
             .iter()
             .any(|ch| ch.deck.pcm.is_some() && (ch.deck.playing || ch.deck.scrub.is_some()));
-        let live = self.on_air.is_live();
-        if live {
-            self.on_air_block.clear();
-        }
         for f in 0..frames {
             let mut mix = [0f32; 2];
             let mut cue = [0f32; 2];
@@ -469,16 +455,10 @@ impl Mixer {
             if let Some(b) = self.broadcast.as_mut() {
                 b.push(mix, active);
             }
-            if live {
-                self.on_air_block.extend_from_slice(&mix);
-            }
             let base = f * out_channels;
             for c in 0..out_channels {
                 out[base + c] = mix[c.min(1)];
             }
-        }
-        if live {
-            self.on_air.push(&self.on_air_block);
         }
         self.clock += frames as u64;
         self.publish();
@@ -1193,13 +1173,7 @@ mod prefs_tests {
     fn restored_settings_reach_the_channels_and_the_state() {
         let state = Arc::new(Mutex::new(State::default()));
         let (_tx, rx) = mpsc::channel();
-        let mut mixer = Mixer::new(
-            48000,
-            state.clone(),
-            Arc::new(Telemetry::new()),
-            rx,
-            OnAir::default(),
-        );
+        let mut mixer = Mixer::new(48000, state.clone(), Arc::new(Telemetry::new()), rx);
         let prefs = MixerPrefs {
             a: DeckPrefs {
                 gain: 0.5,

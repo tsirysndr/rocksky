@@ -670,12 +670,16 @@ ice_servers = ["stun:stun.l.google.com:19302"]
 ```
 
 The engine opens its output only when a console connects and is independent
-of the regular queue. Its ON AIR light streams the mix to Icecast or
-Shoutcast servers, the [built-in one](#built-in-icecast-server) or any
-other. Tracks play at ReplayGain level when their tags carry
-one, like the regular player. With the [live HLS broadcast](#live-hls-broadcast)
-enabled, the DJ mix takes the stream over whenever a deck plays and hands it
-back to the regular player a moment after the last deck stops. The mixer
+of the regular queue. Its ON AIR light streams to Icecast or Shoutcast
+servers, the [built-in one](#built-in-icecast-server) or any other. What
+goes out is the air bus: the regular player's playback, pre-volume, until a
+deck plays, then the DJ mix, handed back to the regular player a moment
+after the last deck stops. The [live HLS broadcast](#live-hls-broadcast)
+carries the same bus. Listeners see the title of whichever is on air, the
+deck the crossfader favours or the regular player's track. The ON AIR switch
+is saved with the source connections and restored on start, so a daemon set
+up as a radio stays one across restarts. Tracks play at ReplayGain level
+when their tags carry one, like the regular player. The mixer
 settings (each channel's EQ, kills, trim, filter and fader, the crossfader
 and master) are saved to `playerd-dj.json` beside the resume file a second
 after the last change and restored when the engine starts, so a console that
@@ -731,9 +735,12 @@ non-standard `SOURCE` method only works directly, which is what the DJ
 console's own connection uses on the local machine.
 
 On the first start with the server enabled, the DJ console gets a source
-connection named "This playerd" pointing at it, already enabled, so the ON
-AIR light works with one click. The console's Live broadcasting panel shows
-the listen URL and the listener count.
+connection named "This playerd" pointing at it, already enabled, and live
+broadcasting switches itself on: whatever the regular player plays is on
+`/live` right away, with its title, and the DJ mix takes over whenever a
+deck plays. The console's ON AIR light switches the whole thing off and on
+again, and the choice is remembered. The console's Live broadcasting panel
+shows the listen URL and the listener count.
 
 ## Running as a service
 

@@ -1,5 +1,6 @@
-//! Live broadcasting glue: the source connections saved beside the mixer
-//! settings, and which deck's track the listeners are hearing.
+//! Live broadcasting glue: the source connections and the ON AIR switch
+//! saved beside the mixer settings, and which track the listeners are
+//! hearing, from the decks or from the regular player.
 
 use std::path::Path;
 
@@ -9,28 +10,33 @@ use rocksky_dj_dsp::mixer::crossfader_gains;
 use serde::{Deserialize, Serialize};
 
 use super::protocol::{DeckState, State};
+use crate::scrobble::Current;
 
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct File {
     profiles: Vec<Profile>,
+    /// Absent in files written before the switch was saved.
+    on_air: Option<bool>,
 }
 
-pub fn load_profiles(path: &Path) -> Vec<Profile> {
+/// The saved connections and, when it was ever saved, the ON AIR switch.
+pub fn load_profiles(path: &Path) -> (Vec<Profile>, Option<bool>) {
     std::fs::read_to_string(path)
         .ok()
         .and_then(|s| serde_json::from_str::<File>(&s).ok())
-        .map(|f| f.profiles)
+        .map(|f| (f.profiles, f.on_air))
         .unwrap_or_default()
 }
 
 /// Best-effort: losing this costs the DJ their server settings, never audio.
-pub fn save_profiles(path: &Path, profiles: &[Profile]) {
+pub fn save_profiles(path: &Path, profiles: &[Profile], on_air: bool) {
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
     let file = File {
         profiles: profiles.to_vec(),
+        on_air: Some(on_air),
     };
     match serde_json::to_string(&file) {
         Ok(json) => {
@@ -74,6 +80,24 @@ pub fn now_playing(state: &State) -> Option<NowPlaying> {
         year: String::new(),
         genre: String::new(),
         bpm: deck.bpm.or(track.bpm),
+    })
+}
+
+/// The regular player's track while it plays; nothing while it is paused,
+/// stopped or untitled.
+pub fn player_now_playing(current: Option<&Current>) -> Option<NowPlaying> {
+    let c = current.filter(|c| c.playing)?;
+    if c.title.is_empty() && c.artist.is_empty() {
+        return None;
+    }
+    Some(NowPlaying {
+        id: c.key.clone(),
+        artist: c.artist.clone(),
+        title: c.title.clone(),
+        album: c.album.clone(),
+        year: String::new(),
+        genre: String::new(),
+        bpm: None,
     })
 }
 
@@ -131,13 +155,21 @@ mod tests {
     fn profiles_round_trip_through_the_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sub").join("broadcast.json");
-        assert!(load_profiles(&path).is_empty());
+        assert_eq!(load_profiles(&path), (Vec::new(), None));
         let profiles = vec![Profile {
             name: "Radio".into(),
             host: "radio.example".into(),
             ..Default::default()
         }];
-        save_profiles(&path, &profiles);
-        assert_eq!(load_profiles(&path), profiles);
+        save_profiles(&path, &profiles, true);
+        assert_eq!(load_profiles(&path), (profiles, Some(true)));
+    }
+
+    #[test]
+    fn files_without_the_switch_leave_it_undecided() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("broadcast.json");
+        std::fs::write(&path, r#"{"profiles":[]}"#).unwrap();
+        assert_eq!(load_profiles(&path), (Vec::new(), None));
     }
 }
