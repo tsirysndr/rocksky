@@ -1,3 +1,9 @@
+import {
+  DragFlow,
+  flingSchedule,
+  flowDuration,
+  WheelFlow,
+} from "../../../../shared/browser/coverFlowMotion";
 import { useCoverFlowAlbumEntry } from "../../../../shared/browser/useCoverFlowAlbumEntry";
 import styled from "@emotion/styled";
 import { IconCarouselHorizontal } from "@tabler/icons-react";
@@ -81,7 +87,7 @@ const Cover = styled.button`
   background: #18181b;
   cursor: pointer;
   outline-offset: 6px;
-  transition: transform 420ms cubic-bezier(.2,.75,.2,1), filter 420ms, opacity 420ms;
+  transition: transform var(--flow-ms, 420ms) cubic-bezier(.2,.75,.2,1), filter var(--flow-ms, 420ms), opacity var(--flow-ms, 420ms);
   will-change: transform;
   box-shadow: 0 18px 55px #0009;
   img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
@@ -193,9 +199,16 @@ export default function CoverFlow({
   const dialog = useRef<HTMLDialogElement>(null);
   const { enterAlbum, cancelEntry, entering } = useCoverFlowAlbumEntry();
   const previousFocus = useRef<HTMLElement | null>(null);
-  const gesture = useRef<{ x: number; y: number } | null>(null);
+  const drag = useRef<DragFlow | null>(null);
   const swiped = useRef(false);
-  const lastWheel = useRef(0);
+  const wheel = useRef(new WheelFlow());
+  const indexRef = useRef(0);
+  const flingTimers = useRef<number[]>([]);
+  const repeats = useRef(0);
+  const stopFling = useCallback(() => {
+    for (const timer of flingTimers.current) window.clearTimeout(timer);
+    flingTimers.current = [];
+  }, []);
   const [open, setOpen] = useAtom(coverFlowOpenAtom);
   const landscape = useLandscapeOnPhone(open, dialog);
   const rotated = landscape === "simulated";
@@ -238,6 +251,7 @@ export default function CoverFlow({
   const retry = searching ? searchResults.refetch : libraryRetry;
   const activeIndex = Math.min(index, Math.max(0, albums.length - 1));
   const selected = albums[activeIndex];
+  indexRef.current = activeIndex;
   const touch = coarsePointer();
 
   useEffect(() => {
@@ -259,6 +273,7 @@ export default function CoverFlow({
 
   const close = useCallback(() => {
     cancelEntry();
+    stopFling();
     dialog.current?.close();
     setOpen(false);
     setSearchVisible(false);
@@ -266,7 +281,7 @@ export default function CoverFlow({
     setSearchQuery("");
     setIndex(0);
     previousFocus.current?.focus({ preventScroll: true });
-  }, [setOpen, cancelEntry]);
+  }, [setOpen, cancelEntry, stopFling]);
 
   const launch = useCallback(() => setOpen(true), [setOpen]);
 
@@ -292,6 +307,43 @@ export default function CoverFlow({
     },
     [activeIndex, albums.length, entering],
   );
+
+  // Browsing follows the hand: the glide shortens with speed, fast input is
+  // worth more covers, and a flick coasts on through a decelerating run.
+  const pace = useCallback((speed: number) => {
+    dialog.current?.style.setProperty(
+      "--flow-ms",
+      `${Math.round(flowDuration(speed))}ms`,
+    );
+  }, []);
+  const jumpTo = useCallback(
+    (target: number) => {
+      if (entering.current) return;
+      setIndex(Math.max(0, Math.min(albums.length - 1, target)));
+    },
+    [albums.length, entering],
+  );
+  const startFling = useCallback(
+    (steps: number) => {
+      stopFling();
+      const direction = Math.sign(steps);
+      let at = 0;
+      for (const delay of flingSchedule(steps)) {
+        at += delay;
+        flingTimers.current.push(
+          window.setTimeout(() => {
+            dialog.current?.style.setProperty(
+              "--flow-ms",
+              `${Math.min(420, Math.round(delay * 2))}ms`,
+            );
+            jumpTo(indexRef.current + direction);
+          }, at),
+        );
+      }
+    },
+    [jumpTo, stopFling],
+  );
+  useEffect(() => stopFling, [stopFling]);
 
   const select = useCallback(
     (album: NavidromeAlbum) => {
@@ -379,7 +431,14 @@ export default function CoverFlow({
         ["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(event.key)
       ) {
         event.preventDefault();
-        move(event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1);
+        // Holding the key accelerates: more covers per repeat, shorter glides.
+        repeats.current = event.repeat ? repeats.current + 1 : 0;
+        const stride = 1 + Math.min(3, Math.floor(repeats.current / 4));
+        pace(event.repeat ? 1 + repeats.current / 8 : 0);
+        move(
+          (event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1) *
+            stride,
+        );
       }
       if (event.key === "Home") {
         event.preventDefault();
@@ -400,7 +459,7 @@ export default function CoverFlow({
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, launch, close, move, selected, select, showSearch, entering]);
+  }, [open, launch, close, move, selected, select, showSearch, entering, pace]);
 
   useEffect(() => {
     if (!open) return;
@@ -410,16 +469,6 @@ export default function CoverFlow({
       document.body.style.overflow = overflow;
     };
   }, [open]);
-
-  // A swipe along the screen's own horizontal axis, which is the device's
-  // vertical axis while the screen is drawn rotated.
-  const along = (event: React.PointerEvent) => {
-    const start = gesture.current;
-    if (!start) return null;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    return rotated ? { main: dy, cross: dx } : { main: dx, cross: dy };
-  };
 
   return (
     <>
@@ -438,30 +487,50 @@ export default function CoverFlow({
               Math.abs(event.deltaX) > Math.abs(event.deltaY)
                 ? event.deltaX
                 : event.deltaY;
-            if (Math.abs(delta) < 8 || Date.now() - lastWheel.current < 180)
-              return;
-            lastWheel.current = Date.now();
-            move(delta > 0 ? 1 : -1);
+            if (Math.abs(delta) < 1) return;
+            stopFling();
+            const { steps, speed } = wheel.current.feed(
+              delta,
+              performance.now(),
+            );
+            pace(speed);
+            if (steps) jumpTo(indexRef.current + steps);
           }}
           onPointerDown={(event) => {
             if (event.target instanceof HTMLInputElement) return;
-            gesture.current = { x: event.clientX, y: event.clientY };
+            stopFling();
+            drag.current = new DragFlow(
+              indexRef.current,
+              rotated ? event.clientY : event.clientX,
+              performance.now(),
+            );
             swiped.current = false;
           }}
-          onPointerUp={(event) => {
-            const delta = along(event);
-            if (!delta) return;
-            if (
-              Math.abs(delta.main) > 35 &&
-              Math.abs(delta.main) > Math.abs(delta.cross)
-            ) {
-              swiped.current = true;
-              move(delta.main < 0 ? 1 : -1);
+          onPointerMove={(event) => {
+            const d = drag.current;
+            if (!d) return;
+            if (event.pointerType === "mouse" && event.buttons === 0) {
+              drag.current = null;
+              return;
             }
-            gesture.current = null;
+            const { index: target, speed } = d.update(
+              rotated ? event.clientY : event.clientX,
+              performance.now(),
+            );
+            pace(speed);
+            if (d.moved) swiped.current = true;
+            if (target !== indexRef.current) jumpTo(target);
+          }}
+          onPointerUp={() => {
+            const d = drag.current;
+            if (!d) return;
+            drag.current = null;
+            if (d.moved) swiped.current = true;
+            const fling = d.release(performance.now());
+            if (fling) startFling(fling);
           }}
           onPointerCancel={() => {
-            gesture.current = null;
+            drag.current = null;
           }}
         >
           {open && (
