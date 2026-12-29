@@ -88,32 +88,60 @@ export const Mini = styled(Button)`
 const GROOVE = `
   background: var(--dj-deep);
   border-radius: 1px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-text) 22%, transparent);
 `;
 
-// A fader handle: dark bevelled body with a three-tone centre line across the travel.
-const stripe = (direction: "to bottom" | "to right") =>
-  `linear-gradient(${direction}, transparent calc(50% - 1.5px), #690000 calc(50% - 1.5px) calc(50% - 0.5px), #b40000 calc(50% - 0.5px) calc(50% + 0.5px), #ea0000 calc(50% + 0.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px))`;
+type Axis = "to bottom" | "to right";
 
-const handle = (direction: "to bottom" | "to right") => `
+// A fader handle: bevelled body in the panel colour with a three-tone centre
+// line in the deck colour across the travel.
+const stripe = (axis: Axis) =>
+  `linear-gradient(${axis}, transparent calc(50% - 1.5px), color-mix(in srgb, var(--color-primary) 60%, black) calc(50% - 1.5px) calc(50% - 0.5px), var(--color-primary) calc(50% - 0.5px) calc(50% + 0.5px), color-mix(in srgb, var(--color-primary) 70%, white) calc(50% + 0.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px))`;
+
+const handle = (axis: Axis) => `
   border: 0;
   border-radius: 3px;
-  background-color: #262626;
-  background-image: ${stripe(direction)};
+  background-color: color-mix(in srgb, var(--color-text) 8%, var(--dj-button));
+  background-image: ${stripe(axis)};
   background-size: calc(100% - 2px) calc(100% - 2px);
   background-position: center;
   background-repeat: no-repeat;
   box-shadow:
-    inset 1px 1px 0 #444444,
-    inset -1px -1px 0 #1a1a1a,
-    0 0 0 1px rgba(0, 0, 0, 0.8),
-    0 1px 3px rgba(0, 0, 0, 0.55);
+    inset 1px 1px 0 rgba(255, 255, 255, 0.28),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.28),
+    0 0 0 1px var(--color-border),
+    0 1px 3px rgba(0, 0, 0, 0.35);
 `;
+
+const TICK = "color-mix(in srgb, var(--color-text) 38%, transparent)";
+const TICK_LENGTH = 7;
+
+// Level lines on both sides of the groove, one per division, spanning the
+// thumb centre's travel (the box is 1px longer so the last line is drawn).
+const ticks = (axis: Axis, thumb: number, divisions: number) => {
+  const period = `${100 / divisions}%`;
+  const line = `repeating-linear-gradient(${axis}, ${TICK} 0 1px, transparent 1px ${period})`;
+  const span = `calc(100% - ${thumb - 1}px)`;
+  const near = `${TICK_LENGTH}px`;
+  const far = `calc(100% - ${TICK_LENGTH}px)`;
+  const offset = `${thumb / 2}px`;
+  return axis === "to bottom"
+    ? `&& {
+    background-image: ${line}, ${line};
+    background-size: ${near} ${span}, ${near} ${span};
+    background-position: 0 ${offset}, ${far} ${offset};
+    background-repeat: no-repeat;
+  }`
+    : `&& {
+    background-image: ${line}, ${line};
+    background-size: ${span} ${near}, ${span} ${near};
+    background-position: ${offset} 0, ${offset} ${far};
+    background-repeat: no-repeat;
+  }`;
+};
 
 export const Range = styled.input`
   appearance: none;
   margin: 0;
-  background: transparent;
   cursor: pointer;
   &&::-webkit-slider-runnable-track { ${GROOVE} }
   &&::-moz-range-track { ${GROOVE} }
@@ -124,12 +152,14 @@ export const Range = styled.input`
 export const Vertical = styled(Range)<{
   trackWidth: number;
   thumbHeight: number;
+  divisions?: number;
 }>`
   writing-mode: vertical-lr;
   direction: rtl;
   width: ${({ trackWidth }) => trackWidth}px;
   flex: 1;
   min-height: 60px;
+  ${({ thumbHeight, divisions = 10 }) => ticks("to bottom", thumbHeight, divisions)}
   &&::-webkit-slider-runnable-track { width: 4px; height: 100%; }
   &&::-webkit-slider-thumb {
     ${handle("to bottom")}
@@ -146,20 +176,23 @@ export const Vertical = styled(Range)<{
   }
 `;
 
+const CROSS_THUMB = 16;
+
 export const Horizontal = styled(Range)`
   width: 100%;
   height: 27px;
+  ${ticks("to right", CROSS_THUMB, 4)}
   &&::-webkit-slider-runnable-track { height: 4px; }
   &&::-webkit-slider-thumb {
     ${handle("to right")}
-    width: 16px;
+    width: ${CROSS_THUMB}px;
     height: 27px;
     margin-top: -11.5px;
   }
   &&::-moz-range-track { height: 4px; }
   &&::-moz-range-thumb {
     ${handle("to right")}
-    width: 16px;
+    width: ${CROSS_THUMB}px;
     height: 27px;
   }
 `;

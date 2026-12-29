@@ -255,38 +255,9 @@ export default function Knob({
         onKeyDown={onKeyDown}
       >
         <defs>
-          <radialGradient id={`${gradientId}-face`} cx="38%" cy="30%" r="78%">
-            <stop
-              offset="0"
-              style={{
-                stopColor:
-                  "color-mix(in srgb, var(--color-text) 24%, var(--color-menu-hover))",
-              }}
-            />
-            <stop
-              offset="0.55"
-              style={{ stopColor: "var(--color-menu-hover)" }}
-            />
-            <stop
-              offset="1"
-              style={{
-                stopColor:
-                  "color-mix(in srgb, var(--color-text) 10%, var(--color-input-background))",
-              }}
-            />
-          </radialGradient>
-          <linearGradient id={`${gradientId}-cap`} x1="0" y1="0" x2="0" y2="1">
-            <stop
-              offset="0"
-              style={{
-                stopColor:
-                  "color-mix(in srgb, var(--color-text) 20%, var(--color-menu-hover))",
-              }}
-            />
-            <stop
-              offset="1"
-              style={{ stopColor: "var(--color-input-background)" }}
-            />
+          <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="var(--color-menu-hover)" />
+            <stop offset="1" stopColor="var(--color-input-background)" />
           </linearGradient>
         </defs>
         <circle
@@ -294,24 +265,8 @@ export default function Knob({
           cx="50"
           cy="50"
           r={RING}
-          fill={`url(#${gradientId}-face)`}
+          fill={`url(#${gradientId})`}
           strokeWidth="5"
-        />
-        <circle
-          cx="50"
-          cy="50"
-          r="43"
-          fill="none"
-          stroke="rgba(0, 0, 0, 0.28)"
-          strokeWidth="2"
-        />
-        <circle
-          cx="50"
-          cy="50"
-          r="41.5"
-          fill="none"
-          stroke="rgba(255, 255, 255, 0.07)"
-          strokeWidth="1"
         />
         {showArc && (
           <path
@@ -324,7 +279,7 @@ export default function Knob({
         )}
         <line
           x1="50"
-          y1="11"
+          y1="10"
           x2="50"
           y2="37"
           stroke={pointerColor}
@@ -335,18 +290,10 @@ export default function Knob({
         <circle
           cx="50"
           cy="50"
-          r="16"
-          fill={`url(#${gradientId}-cap)`}
+          r="14"
+          fill="var(--color-menu-hover)"
           stroke="var(--color-border)"
-          strokeWidth="2"
-        />
-        <circle
-          cx="50"
-          cy="50"
-          r="12"
-          fill="none"
-          stroke="rgba(255, 255, 255, 0.08)"
-          strokeWidth="1"
+          strokeWidth="1.5"
         />
       </Face>
       {label && <Caption>{label}</Caption>}

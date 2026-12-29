@@ -456,7 +456,7 @@ export function MasterPanel() {
             min={0}
             max={1}
             step={0.01}
-            size={20}
+            size={28}
             readout="bubble"
             format={(v) => `${Math.round(v * 100)}%`}
             title="Master volume"
