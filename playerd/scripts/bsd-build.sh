@@ -103,7 +103,15 @@ for _ in $(seq 1 60); do
   fi
   sleep 5
 done
-[ -n "$ready" ] || { log "the guest agent never answered"; "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2; exit 1; }
+if [ -z "$ready" ]; then
+  log "the guest agent never answered; the console ends with:"
+  if [ -s "$work/console.log" ]; then
+    tail -30 "$work/console.log" >&2
+  else
+    "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2
+  fi
+  exit 1
+fi
 "$bsdkrun" exec "$id" uname -a
 # A microVM has no real-time clock worth trusting; TLS certificates look
 # "not yet valid" until the guest is told the time.
