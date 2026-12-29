@@ -19,6 +19,7 @@ jobs:
     - fluentci-modules
     name: build (x86_64-unknown-${{ matrix.guest }})
     runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.guest == 'openbsd' }}
     timeout-minutes: 150
     strategy:
       fail-fast: false

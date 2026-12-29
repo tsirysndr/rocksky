@@ -42,7 +42,9 @@ case $guest in
       newfs -O2 /dev/r$dk >/dev/null && mkdir -p /build && mount /dev/$dk /build &&
       mkdir -p /build/usr-pkg && { [ -d /usr/pkg ] && cp -a /usr/pkg/. /build/usr-pkg/ || true; } &&
       rm -rf /usr/pkg && ln -s /build/usr-pkg /usr/pkg'
-    toolchain='export PKG_PATH="https://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U pkgin >/dev/null 2>&1 || true; pkgin -y install rust alsa-lib alsa-plugins-oss pkgconf'
+    # pkgin itself comes from pkg_add; plain http since the base image has
+    # no CA bundle for libfetch.
+    toolchain='export PKG_PATH="http://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U pkgin && pkgin -y install rust alsa-lib alsa-plugins-oss pkgconf'
     ;;
   openbsd)
     mem=${BSD_MEM:-16384}
@@ -57,11 +59,14 @@ log "packing the working tree"
   && COPYFILE_DISABLE=1 tar --no-xattrs -czf "$work/src.tgz" -T "$work/files" )
 
 name="rocksky-$guest-build-$$"
+tmux_socket="bsd-build-$$"
 if [ "$guest" = openbsd ]; then
-  # The OpenBSD console command has no detach flag; it stays attached to the
-  # RAM-disk console, so it runs in the background and the machine is found
-  # by name afterwards.
-  nohup "$bsdkrun" openbsd --cpus "$cpus" --mem "$mem" </dev/null >"$work/console.log" 2>&1 &
+  # The OpenBSD command has no detach flag and wants a terminal for its
+  # console, so it runs inside a tmux session and the machine is found in
+  # `ps` afterwards. Building there needs a guest with pkg_add and the comp
+  # set, which bsdkrun's RAM-disk console does not carry yet.
+  tmux -L "$tmux_socket" new-session -d -s console \
+    "$bsdkrun openbsd --cpus $cpus --mem $mem 2>&1 | tee '$work/console.log'"
   id=""
   for _ in $(seq 1 60); do
     id=$("$bsdkrun" ps 2>/dev/null | awk 'NR>1 && tolower($0) ~ /openbsd/ && $0 ~ /Up/ {print $1; exit}')
@@ -81,16 +86,23 @@ cleanup() {
   if [ -z "${BSD_KEEP:-}" ]; then
     "$bsdkrun" stop "$id" >/dev/null 2>&1 || true
     "$bsdkrun" rm -f "$id" >/dev/null 2>&1 || true
+    tmux -L "$tmux_socket" kill-server >/dev/null 2>&1 || true
   fi
   rm -rf "$work"
 }
 trap cleanup EXIT
 
 log "waiting for the guest agent"
+ready=""
 for _ in $(seq 1 60); do
-  if "$bsdkrun" exec "$id" true >/dev/null 2>&1; then break; fi
+  # A silent command reads as a dead agent, so the probe has to print.
+  if [ "$("$bsdkrun" exec "$id" echo ready 2>/dev/null)" = "ready" ]; then
+    ready=1
+    break
+  fi
   sleep 5
 done
+[ -n "$ready" ] || { log "the guest agent never answered"; "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2; exit 1; }
 "$bsdkrun" exec "$id" uname -a
 
 log "preparing the build disk and the toolchain"
