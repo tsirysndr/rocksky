@@ -44,7 +44,8 @@ case $guest in
       rm -rf /usr/pkg && ln -s /build/usr-pkg /usr/pkg'
     # pkg_add straight from the binary repository, over plain http: the base
     # image has no CA bundle, so https fetches fail certificate verification.
-    toolchain='export PKG_PATH="http://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U rust alsa-lib alsa-plugins-oss pkgconf'
+    # mozilla-rootcerts-openssl installs one, which cargo needs for crates.io.
+    toolchain='export PKG_PATH="http://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U mozilla-rootcerts-openssl rust alsa-lib alsa-plugins-oss pkgconf'
     ;;
   openbsd)
     mem=${BSD_MEM:-16384}
