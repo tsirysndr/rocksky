@@ -14,10 +14,21 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/fluentci-modules.yml
+  guests:
+    runs-on: ubuntu-latest
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+    - id: list
+      env:
+        GUESTS: ${{ inputs.guests }}
+      run: |
+        list=$(printf '%s\n' ${GUESTS:-freebsd netbsd openbsd} | jq -R . | jq -sc .)
+        echo "list=$list" >> "$GITHUB_OUTPUT"
   build:
     needs:
     - fluentci-modules
-    if: contains(format(' {0} ', inputs.guests || 'freebsd netbsd openbsd'), format(' {0} ', matrix.guest))
+    - guests
     name: build (x86_64-unknown-${{ matrix.guest }})
     runs-on: ubuntu-latest
     continue-on-error: ${{ matrix.guest == 'openbsd' }}
@@ -25,10 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        guest:
-        - freebsd
-        - netbsd
-        - openbsd
+        guest: ${{ fromJSON(needs.guests.outputs.list) }}
     steps:
     - uses: actions/checkout@v4
     - name: Enable KVM for the runner user
