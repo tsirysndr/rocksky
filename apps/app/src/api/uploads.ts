@@ -1,3 +1,4 @@
+import { finishUpload, type UploadReceipt } from "../../../shared/upload-job";
 import axios from "axios";
 import { API_URL } from "../consts";
 import { storage } from "../storage";
@@ -117,7 +118,7 @@ export const uploadTrack = async (
     type: file.mimeType,
   } as unknown as Blob);
 
-  const response = await axios.post<UploadResult>(
+  const response = await axios.post<UploadResult | UploadReceipt>(
     `${API_URL}/uploads/track`,
     formData,
     {
@@ -133,7 +134,15 @@ export const uploadTrack = async (
       },
     },
   );
-  return response.data;
+  return finishUpload<UploadResult>(
+    response.data,
+    (id) => axios.get(`${API_URL}/uploads/jobs/${id}`, {
+      headers: authHeaders(),
+      timeout: 15000,
+      signal,
+    }),
+    signal,
+  );
 };
 
 // Short-lived token carried by stream URLs (the engine fetches them with no

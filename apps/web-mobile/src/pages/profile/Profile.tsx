@@ -1026,12 +1026,11 @@ function ProfileSkeleton() {
 
 const TABS = ["Overview", "Library", "Followers", "Following", "Circles", "Loved Tracks"];
 
-const NAVBAR_HEIGHT = 56;
 const MINI_HEADER_HEIGHT = 52;
 
 const MiniHeader = styled.div<{ visible: boolean }>`
   position: sticky;
-  top: ${NAVBAR_HEIGHT}px;
+  top: 0;
   z-index: 30;
   height: ${MINI_HEADER_HEIGHT}px;
   margin-bottom: -${MINI_HEADER_HEIGHT}px;
@@ -1060,7 +1059,7 @@ const MiniName = styled.div`
 
 const TabBar = styled.div`
   position: sticky;
-  top: ${NAVBAR_HEIGHT + MINI_HEADER_HEIGHT}px;
+  top: ${MINI_HEADER_HEIGHT}px;
   z-index: 30;
   display: flex;
   overflow-x: auto;
@@ -1160,9 +1159,12 @@ export default function Profile() {
       ([entry]) =>
         setHeaderHidden(
           !entry.isIntersecting &&
-            entry.boundingClientRect.bottom <= NAVBAR_HEIGHT + MINI_HEADER_HEIGHT,
+            entry.boundingClientRect.bottom <= (entry.rootBounds?.top ?? 0),
         ),
-      { rootMargin: `-${NAVBAR_HEIGHT + MINI_HEADER_HEIGHT}px 0px 0px 0px` },
+      {
+        root: header.closest("main"),
+        rootMargin: `-${MINI_HEADER_HEIGHT}px 0px 0px 0px`,
+      },
     );
     observer.observe(header);
     return () => observer.disconnect();
@@ -1259,19 +1261,19 @@ export default function Profile() {
                 />
               </div>
 
-              {profile?.did && (
-                <ProfileRadio key={profile.did} did={profile.did} owner={isOwnProfile} apiUrl={API_URL} />
-              )}
-
               {/* Genres */}
               {genres.length > 0 && (
-                <div className="flex flex-wrap gap-x-3 gap-y-1.5 mb-4">
+                <div className="flex flex-wrap gap-x-3 gap-y-1.5 mb-4 [&:has(+[data-profile-radio])]:mb-[12px]">
                   {genres.map((genre) => (
                     <span key={genre} className="text-xs" style={{ color: "var(--color-genre, var(--color-primary))", fontFamily: "var(--font-mono)" }}>
                       # {genre}
                     </span>
                   ))}
                 </div>
+              )}
+
+              {profile?.did && (
+                <ProfileRadio key={profile.did} did={profile.did} owner={isOwnProfile} apiUrl={API_URL} />
               )}
 
               {/* Top Track */}

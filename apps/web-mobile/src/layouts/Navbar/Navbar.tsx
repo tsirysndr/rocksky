@@ -23,7 +23,7 @@ function Navbar() {
   return (
     <>
       <header
-        className="fixed top-0 left-0 right-0 z-40 flex items-center px-4 h-14"
+        className="relative shrink-0 z-40 flex items-center px-4 h-14"
         style={{
           backgroundColor: "var(--color-surface)",
           borderBottom: "1px solid var(--color-border)",

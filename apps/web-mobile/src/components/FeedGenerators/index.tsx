@@ -99,7 +99,7 @@ export default function FeedGenerators() {
     : undefined;
 
   return (
-    <div className="sticky top-14 z-30" style={{ backgroundColor: "var(--color-background)" }}>
+    <div className="sticky top-0 z-30" style={{ backgroundColor: "var(--color-background)" }}>
       <style>{`.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}`}</style>
       <div className="relative h-[50px] flex items-center border-b" style={{ borderColor: "var(--color-border)" }}>
         {showLeft && (

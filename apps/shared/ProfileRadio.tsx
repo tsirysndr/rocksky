@@ -20,9 +20,9 @@ const Row = styled.div`
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 18px;
+  margin: 6px 0 44px;
   @media (max-width: 700px) {
-    margin: 0 0 16px;
+    margin: 0 0 36px;
   }
 
   > a,
@@ -192,7 +192,7 @@ export default function ProfileRadio({ apiUrl, did, owner }: Props) {
   if (!station && !owner) return null;
 
   return (
-    <Row>
+    <Row data-profile-radio>
       {station && (
         <a
           href={station.url}

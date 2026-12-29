@@ -262,7 +262,7 @@ function Editor({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 },
+  row: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2, marginBottom: 30 },
   pill: {
     flexDirection: "row",
     alignItems: "center",

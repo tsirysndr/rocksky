@@ -1,3 +1,4 @@
+import { finishUpload, type UploadReceipt } from "../../../shared/upload-job";
 import axios from "axios";
 import { API_URL } from "../consts";
 
@@ -61,7 +62,7 @@ export const uploadTrack = async (
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await axios.post<UploadResult>(
+  const response = await axios.post<UploadResult | UploadReceipt>(
     `${API_URL}/uploads/track`,
     formData,
     {
@@ -77,7 +78,13 @@ export const uploadTrack = async (
     },
   );
 
-  return response.data;
+  return finishUpload<UploadResult>(
+    response.data,
+    (id) => axios.get(`${API_URL}/uploads/jobs/${id}`, {
+      headers: headers(),
+      timeout: 15000,
+    }),
+  );
 };
 
 export const getUploads = async (

@@ -456,16 +456,8 @@ function Profile(props: ProfileProps) {
               {followButtons("12px")}
             </Group>
           )}
-          {profile.data?.did && (
-            <ProfileRadio
-              key={profile.data.did}
-              did={profile.data.did}
-              owner={isOwnProfile}
-              apiUrl={API_URL}
-            />
-          )}
           {tags.length > 0 && (
-            <div className="mt-[30px] mb-[35px] flex flex-wrap">
+            <div className="mt-[30px] mb-[35px] [&:has(+[data-profile-radio])]:mb-[12px] flex flex-wrap">
               {tags.map((genre) => (
                 <Link
                   to={`/genre/${genre}` as string}
@@ -476,6 +468,14 @@ function Profile(props: ProfileProps) {
                 </Link>
               ))}
             </div>
+          )}
+          {profile.data?.did && (
+            <ProfileRadio
+              key={profile.data.did}
+              did={profile.data.did}
+              owner={isOwnProfile}
+              apiUrl={API_URL}
+            />
           )}
           {!profile.isLoading && (
             <NowPlayingBar did={profiles[did]?.did || did} />

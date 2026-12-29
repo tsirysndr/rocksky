@@ -2149,16 +2149,6 @@ export default function Profile({ route }: { route?: ProfileRoute }) {
                 ))}
               </View>
 
-              <ProfileRadio
-                key={resolvedDid}
-                did={resolvedDid}
-                owner={
-                  !!token &&
-                  (resolvedDid === currentDid || resolvedDid === profile?.did)
-                }
-                radio={radio}
-              />
-
               {/* A text block measures all lines in normal flow, including long genres. */}
               {genreTags.length > 0 && (
                 <Text
@@ -2174,6 +2164,16 @@ export default function Profile({ route }: { route?: ProfileRoute }) {
                   {genreTags.map((tag) => `# ${tag}`).join("   ·   ")}
                 </Text>
               )}
+
+              <ProfileRadio
+                key={resolvedDid}
+                did={resolvedDid}
+                owner={
+                  !!token &&
+                  (resolvedDid === currentDid || resolvedDid === profile?.did)
+                }
+                radio={radio}
+              />
 
               {/* Actions */}
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
