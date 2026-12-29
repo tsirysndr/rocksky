@@ -52,6 +52,7 @@ import type { RootStackParamList } from "@/src/Navigation";
 import { storage } from "@/src/storage";
 import { colors } from "@/src/theme";
 import type { Track } from "@/src/types/track";
+import ProfileRadio, { useProfileRadio } from "./ProfileRadio";
 
 dayjs.extend(relativeTime);
 
@@ -1707,6 +1708,7 @@ export default function Profile({ route }: { route?: ProfileRoute }) {
   const { mutate: unfollowAccount } = useUnfollowAccountMutation();
 
   const resolvedDid = profileData?.did || did;
+  const radio = useProfileRadio(resolvedDid);
   const isFollowing = follows.has(resolvedDid);
 
   const { data: followersCheckData } = useFollowersQuery(
@@ -1805,6 +1807,7 @@ export default function Profile({ route }: { route?: ProfileRoute }) {
     try {
       await Promise.all([
         refetchProfile(),
+        resolvedDid.startsWith("did:") && radio.refetch(),
         refetchStats(),
         refreshRef.current?.(),
       ]);
@@ -2145,6 +2148,16 @@ export default function Profile({ route }: { route?: ProfileRoute }) {
                   </View>
                 ))}
               </View>
+
+              <ProfileRadio
+                key={resolvedDid}
+                did={resolvedDid}
+                owner={
+                  !!token &&
+                  (resolvedDid === currentDid || resolvedDid === profile?.did)
+                }
+                radio={radio}
+              />
 
               {/* A text block measures all lines in normal flow, including long genres. */}
               {genreTags.length > 0 && (

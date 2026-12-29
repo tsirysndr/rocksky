@@ -7,7 +7,16 @@ const config = getDefaultConfig(__dirname);
 // @rocksky/sdk is installed as a file: dependency symlinked into the monorepo;
 // Metro only serves files it watches, so the real location must be watched.
 const sdkRoot = path.resolve(__dirname, "../../sdk/typescript");
-config.watchFolders = [sdkRoot, path.resolve(__dirname, "../shared")];
+config.watchFolders = [
+  sdkRoot,
+  path.resolve(__dirname, "../shared"),
+  path.resolve(__dirname, "../../packages/actor-profile"),
+];
+// The shared station validator uses the app's copy of Zod in standalone builds.
+config.resolver.extraNodeModules = {
+  ...config.resolver.extraNodeModules,
+  zod: path.resolve(__dirname, "node_modules/zod"),
+};
 
 // The silent media-session anchor ships as FLAC (not in Metro's defaults).
 if (!config.resolver.assetExts.includes("flac")) {
