@@ -5,6 +5,14 @@
 import { dj } from "@rocksky/dj-engine/engine";
 import { httpSignaller, relaySignaller } from "@rocksky/dj-engine/signal";
 import { type DjEngineChoice, djEngineKey } from "../../atoms/djConsole";
+import { isTauri } from "../tauri";
+import { tauriBroadcastHost } from "./broadcastHost";
+
+// The desktop app can stream the in-app mix itself; playerd engines bring
+// their own broadcasting, which the engine prefers while one is connected.
+if (typeof window !== "undefined" && isTauri()) {
+  dj.setBroadcastHost(tauriBroadcastHost());
+}
 
 let applied = "";
 

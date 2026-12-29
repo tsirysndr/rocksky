@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DjEngine } from "./engine";
+import { type BroadcastHost, DjEngine } from "./engine";
 import type {
   BroadcastState,
   RemoteCommand,
@@ -130,6 +130,48 @@ describe("live broadcasting through a remote engine", () => {
     expect(e.state.mixer.broadcast).toEqual(broadcast);
     e.disconnectRemote();
     expect(e.state.mixer.broadcast).toBeNull();
+  });
+
+  it("mirrors a local host while no playerd renders the mix", async () => {
+    const e = new Harness();
+    const calls: string[] = [];
+    const slot: { push?: (s: BroadcastState) => void } = {};
+    const host: BroadcastHost = {
+      subscribe(listener) {
+        slot.push = listener;
+        listener({
+          enabled: false,
+          status: "unconnected",
+          connections: [],
+          profiles: [],
+        });
+        return () => undefined;
+      },
+      setEnabled: (on, rate) => calls.push(`enable ${on} ${rate}`),
+      setProfiles: (p) => calls.push(`profiles ${p.length}`),
+      pushAudio: () => undefined,
+      setNowPlaying: () => undefined,
+    };
+    e.setBroadcastHost(host);
+    expect(e.state.mixer.broadcast?.status).toBe("unconnected");
+    e.setBroadcasting(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    e.setBroadcastProfiles([defaultBroadcastProfile("Radio")]);
+    expect(calls).toEqual(["enable true 44100", "profiles 1"]);
+    const live: BroadcastState = {
+      enabled: true,
+      status: "connected",
+      connections: [],
+      profiles: [],
+    };
+    slot.push?.(live);
+    expect(e.state.mixer.broadcast).toEqual(live);
+    await e.connectRemote(signaller, "pi");
+    (e.session as FakeSession).handlers.state?.(state());
+    expect(e.state.mixer.broadcast).toBeNull();
+    e.disconnectRemote();
+    expect(e.state.mixer.broadcast).toEqual(live);
   });
 
   it("sends the toggle and the profiles as commands", async () => {

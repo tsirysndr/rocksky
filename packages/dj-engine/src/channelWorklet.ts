@@ -25,6 +25,8 @@
 
 export const CHANNEL_PROCESSOR_NAME = "rocksky-dj-channel";
 export const MASTER_PROCESSOR_NAME = "rocksky-dj-master";
+/** Frames per block the master posts while tapped for live broadcasting. */
+export const TAP_FRAMES = 4096;
 /** Blocks between reports: 8 × 128 frames ≈ 21 ms at 48 kHz. */
 export const REPORT_BLOCKS = 8;
 
@@ -228,11 +230,18 @@ class MasterProcessor extends AudioWorkletProcessor {
     this.view = viewer(this.dsp, this.ptr);
     this.peak = 0;
     this.blocks = 0;
+    this.tap = false;
+    this.tapBuf = new Float32Array(${TAP_FRAMES} * 2);
+    this.tapFill = 0;
     const initial = opts.initial || {};
     if (initial.gain !== undefined) this.dsp.master_set_gain(this.master, initial.gain);
     this.dsp.master_settle(this.master, 1);
     this.port.onmessage = (e) => {
       if (e.data.type === "gain") this.dsp.master_set_gain(this.master, e.data.value);
+      if (e.data.type === "tap") {
+        this.tap = !!e.data.on;
+        this.tapFill = 0;
+      }
     };
   }
 
@@ -255,6 +264,20 @@ class MasterProcessor extends AudioWorkletProcessor {
     this.dsp.master_process(this.master, this.ptr[0], this.ptr[1], n);
     out[0].set(this.view(0).subarray(0, n));
     if (out[1]) out[1].set(this.view(1).subarray(0, n));
+    if (this.tap) {
+      const tl = this.view(0);
+      const tr = this.view(1);
+      for (let i = 0; i < n; i++) {
+        this.tapBuf[this.tapFill++] = tl[i];
+        this.tapBuf[this.tapFill++] = tr[i];
+      }
+      if (this.tapFill >= this.tapBuf.length) {
+        const frames = this.tapBuf;
+        this.port.postMessage({ type: "pcm", frames }, [frames.buffer]);
+        this.tapBuf = new Float32Array(${TAP_FRAMES} * 2);
+        this.tapFill = 0;
+      }
+    }
     this.peak = Math.max(this.peak, this.dsp.master_peak(this.master));
     if (++this.blocks >= REPORT_BLOCKS) {
       this.port.postMessage({ type: "levels", level: this.peak });

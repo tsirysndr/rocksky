@@ -120,6 +120,31 @@ export type {
 } from "./remote";
 export { BROADCAST_BITRATES, defaultBroadcastProfile } from "./remote";
 
+export interface BroadcastNowPlaying {
+  id: string;
+  artist: string;
+  title: string;
+  album: string;
+  bpm: number | null;
+}
+
+/**
+ * Live broadcasting for the engine running in this process: a host (the
+ * desktop app's Rust side) that takes the master mix and streams it. The
+ * engine mirrors the host's state while no playerd renders the mix.
+ */
+export interface BroadcastHost {
+  /** Calls `listener` now and on every change. */
+  subscribe(listener: (state: BroadcastState) => void): () => void;
+  setEnabled(on: boolean, sampleRate: number): void;
+  setProfiles(profiles: BroadcastProfile[]): void;
+  /** Interleaved stereo frames of the master mix at the engine's rate. */
+  pushAudio(frames: Float32Array, sampleRate: number): void;
+  setNowPlaying(now: BroadcastNowPlaying | null): void;
+}
+
+const NOW_PLAYING_POLL_MS = 1000;
+
 /** A playerd rendering the mix instead of this browser. */
 export interface RemoteEngineState {
   name: string;
@@ -1010,6 +1035,11 @@ export class DjEngine {
   private readyHooks: (() => void)[] = [];
   private fadeTimer: number | null = null;
   private masterPeak = 0;
+  private broadcastHost: BroadcastHost | null = null;
+  private hostBroadcast: BroadcastState | null = null;
+  private unsubscribeHost: (() => void) | null = null;
+  private nowPlayingTimer: number | null = null;
+  private lastNowPlaying = "";
   state: DjState = {
     ready: false,
     decks: { a: initialDeck(), b: initialDeck() },
@@ -1127,6 +1157,7 @@ export class DjEngine {
     const session = this.createSession(link.signaller);
     const resumed = this.remote !== null;
     this.remote = session;
+    this.syncBroadcastTap();
     let settled = false;
     session
       .on("welcome", (info) => {
@@ -1244,7 +1275,8 @@ export class DjEngine {
   private leaveRemote() {
     this.stopRtt();
     this.remote = null;
-    this.patchMixer({ broadcast: null });
+    this.patchMixer({ broadcast: this.hostBroadcast });
+    this.syncBroadcastTap();
     for (const deck of Object.values(this.decks)) {
       deck.peaks = null;
       this.patchDeck(deck.id, { ...deck.fresh(), loadedAt: 0 });
@@ -1353,6 +1385,8 @@ export class DjEngine {
       });
       this.master.port.onmessage = (e) => {
         if (e.data?.type === "levels") this.masterPeak = e.data.level;
+        else if (e.data?.type === "pcm")
+          this.broadcastHost?.pushAudio(e.data.frames, ctx.sampleRate);
       };
       this.master.connect(ctx.destination);
       this.cueBus = ctx.createGain();
@@ -1364,6 +1398,7 @@ export class DjEngine {
       for (const deck of Object.values(this.decks))
         deck.build(ctx, this.master, this.cueBus, dsp);
       this.applyCrossfader(this.state.mixer.crossfader);
+      this.syncBroadcastTap();
       window.setInterval(() => this.autoDjTick(), 500);
       this.state = { ...this.state, ready: true };
       this.emit();
@@ -1867,14 +1902,82 @@ export class DjEngine {
       void this.mixInto(otherId, nextIndex, Math.max(2, remaining - 2));
   }
 
+  /** Installs (or removes) the host that broadcasts this process's mix. */
+  setBroadcastHost(host: BroadcastHost | null) {
+    this.unsubscribeHost?.();
+    this.unsubscribeHost = null;
+    this.broadcastHost = host;
+    this.hostBroadcast = null;
+    if (host) {
+      this.unsubscribeHost = host.subscribe((state) => {
+        this.hostBroadcast = state;
+        if (!this.remote) this.patchMixer({ broadcast: state });
+        this.syncBroadcastTap();
+      });
+    } else if (!this.remote) {
+      this.patchMixer({ broadcast: null });
+    }
+    this.syncBroadcastTap();
+  }
+
   /** Live broadcasting on or off; the engine answers with its state. */
   setBroadcasting(on: boolean) {
-    this.remote?.send({ t: "broadcast", on });
+    if (this.remote) {
+      this.remote.send({ t: "broadcast", on });
+      return;
+    }
+    const host = this.broadcastHost;
+    if (!host) return;
+    const start = () => host.setEnabled(on, this.ctx?.sampleRate ?? 44100);
+    // The tap needs the graph; the click that turns broadcasting on may run it.
+    if (on && !this.state.ready) this.init().then(start, start);
+    else start();
   }
 
   /** Replaces the source connections the engine keeps. */
   setBroadcastProfiles(profiles: BroadcastProfile[]) {
-    this.remote?.send({ t: "broadcast_profiles", profiles });
+    if (this.remote) this.remote.send({ t: "broadcast_profiles", profiles });
+    else this.broadcastHost?.setProfiles(profiles);
+  }
+
+  /** The master posts its mix only while a local broadcast is on. */
+  private syncBroadcastTap() {
+    const on = !this.remote && !!this.hostBroadcast?.enabled;
+    if (this.state.ready) this.master.port.postMessage({ type: "tap", on });
+    if (on && this.nowPlayingTimer === null) {
+      this.lastNowPlaying = "";
+      this.pollNowPlaying();
+      this.nowPlayingTimer = window.setInterval(
+        () => this.pollNowPlaying(),
+        NOW_PLAYING_POLL_MS,
+      );
+    } else if (!on && this.nowPlayingTimer !== null) {
+      window.clearInterval(this.nowPlayingTimer);
+      this.nowPlayingTimer = null;
+    }
+  }
+
+  /** Tells the host which track the listeners hear, when it changes. */
+  private pollNowPlaying() {
+    const host = this.broadcastHost;
+    if (!host) return;
+    const lead = leadDeckOf(this.state);
+    const deck = lead ? this.state.decks[lead] : null;
+    const track = deck?.playing && deck.fader > 0 ? deck.track : null;
+    const key = track ? track.id : "";
+    if (key === this.lastNowPlaying) return;
+    this.lastNowPlaying = key;
+    host.setNowPlaying(
+      track
+        ? {
+            id: track.id,
+            artist: track.artist,
+            title: track.title,
+            album: track.album ?? "",
+            bpm: deck?.bpm ?? track.bpm ?? null,
+          }
+        : null,
+    );
   }
 
   async refreshHeadphoneDevices() {

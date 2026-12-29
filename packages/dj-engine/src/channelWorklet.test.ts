@@ -6,6 +6,7 @@ import {
   CHANNEL_WORKLET_SOURCE,
   MASTER_PROCESSOR_NAME,
   REPORT_BLOCKS,
+  TAP_FRAMES,
 } from "./channelWorklet";
 import { DSP_WASM_URL } from "./dsp";
 
@@ -212,6 +213,22 @@ describe("channel worklet processor", () => {
 });
 
 describe("master worklet processor", () => {
+  it("posts the mix in blocks only while tapped", () => {
+    const proc = make(MASTER_PROCESSOR_NAME, { gain: 1 });
+    runMaster(proc, 0.5, 40);
+    expect(posted(proc, "pcm")).toHaveLength(0);
+    send(proc, { type: "tap", on: true });
+    runMaster(proc, 0.5, 40);
+    const blocks = posted(proc, "pcm");
+    expect(blocks).toHaveLength(1);
+    const frames = blocks[0].frames as Float32Array;
+    expect(frames).toHaveLength(TAP_FRAMES * 2);
+    expect(frames[frames.length - 1]).toBeCloseTo(0.5, 2);
+    send(proc, { type: "tap", on: false });
+    runMaster(proc, 0.5, 80);
+    expect(posted(proc, "pcm")).toHaveLength(1);
+  });
+
   it("applies the gain and limits a hot mix", () => {
     const proc = make(MASTER_PROCESSOR_NAME, { gain: 1 });
     expect(runMaster(proc, 2, 40)).toBeLessThanOrEqual(0.9501);

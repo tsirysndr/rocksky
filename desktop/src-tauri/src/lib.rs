@@ -1,3 +1,4 @@
+mod broadcast;
 mod artists;
 mod cache;
 mod cards;
@@ -49,6 +50,7 @@ pub fn run() {
             let cache_dir = app.path().app_cache_dir()?;
             let config_dir = app.path().app_config_dir()?;
             app.manage(MediaCache::new(cache_dir, config_dir.clone()));
+            app.manage(broadcast::DjBroadcast::new(app.handle().clone(), config_dir.clone()));
             app.manage(std::sync::Arc::new(libraries::Libraries::new(config_dir)));
             local::init(app.handle())?;
             artists::init(app.handle())?;
@@ -129,6 +131,11 @@ pub fn run() {
             nfc::nfc_write,
             nfc::nfc_cancel_write,
             nfc::nfc_rescan,
+            broadcast::dj_broadcast_state,
+            broadcast::dj_broadcast_set_profiles,
+            broadcast::dj_broadcast_set_enabled,
+            broadcast::dj_broadcast_audio,
+            broadcast::dj_broadcast_now_playing,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
