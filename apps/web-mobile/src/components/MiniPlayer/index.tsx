@@ -52,6 +52,7 @@ import PlayerScreen from "../PlayerScreen";
 import axios from "axios";
 import { API_URL } from "../../consts";
 import _ from "lodash";
+import { dispatchDjSignal, registerDjRelay } from "@rocksky/dj-engine/signal";
 import {
   RemoteController,
   type RemoteNowPlaying as SdkNowPlaying,
@@ -488,8 +489,11 @@ export default function MiniPlayer() {
       url: `${API_URL.replace("https", "wss").replace("http", "ws")}/ws`,
     });
     controllerRef.current = controller;
+    registerDjRelay(controller);
 
     controller
+      // The DJ console's WebRTC signalling rides on this socket.
+      .on("custom", dispatchDjSignal)
       // Snapshot of the players already streaming when we connected.
       .on("devices", ({ primaryDevice, devices }) => {
         const map: Record<string, RemoteDevice> = {};

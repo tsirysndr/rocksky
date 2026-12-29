@@ -14,7 +14,6 @@
     "build-storybook": "storybook build"
   },
   "dependencies": {
-    "@rocksky/actor-profile": "workspace:*",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/lang-css": "^6.3.1",
     "@codemirror/state": "^6.7.6",
@@ -22,6 +21,8 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
     "@hookform/resolvers": "^4.0.0",
+    "@rocksky/actor-profile": "workspace:*",
+    "@rocksky/dj-engine": "workspace:*",
     "@rocksky/sdk": "workspace:*",
     "@rocksky/themes": "workspace:*",
     "@styled-icons/evaicons-solid": "^10.46.0",

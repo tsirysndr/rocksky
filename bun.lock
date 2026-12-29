@@ -299,6 +299,7 @@
         "@emotion/styled": "^11.14.0",
         "@hookform/resolvers": "^4.0.0",
         "@rocksky/actor-profile": "workspace:*",
+        "@rocksky/dj-engine": "workspace:*",
         "@rocksky/sdk": "workspace:*",
         "@rocksky/themes": "workspace:*",
         "@styled-icons/evaicons-solid": "^10.46.0",

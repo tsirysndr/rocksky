@@ -50,6 +50,8 @@ import { useUploadPlayer } from "../../hooks/useUploadPlayer";
 import AddToPlaylistSheet from "../../components/AddToPlaylistSheet";
 import Main from "../../layouts/Main";
 import { CoverFlowButton } from "./CoverFlow";
+import { DjConsoleButton } from "../../components/DjConsole/DjConsoleButton";
+import { DjDeckMenuItems } from "../../components/DjConsole/DjDeckMenuItems";
 import { useInfiniteScrollSentinel } from "../../hooks/useInfiniteScrollSentinel";
 
 // ---------------------------------------------------------------------------
@@ -340,6 +342,7 @@ export default function LibraryPage() {
           My Library
         </h1>
         <div className="flex items-center gap-2">
+          <DjConsoleButton />
           <CoverFlowButton />
           <Link
             to="/library/upload"
@@ -802,6 +805,7 @@ export default function LibraryPage() {
             />
             <SheetItem label="Play next" onClick={() => { playNext(songToQueueTrack(sheetSong, creds, coverUrl(sheetSong))); setSheetSong(null); }} />
             <SheetItem label="Add to queue" onClick={() => { playLast(songToQueueTrack(sheetSong, creds, coverUrl(sheetSong))); setSheetSong(null); }} />
+            <DjDeckMenuItems track={songToQueueTrack(sheetSong, creds, coverUrl(sheetSong))} onDone={() => setSheetSong(null)} />
             <SheetItem icon={<IconPlaylist size={16} />} label="Add to playlist" onClick={() => { setAddToPlaylistSongId(sheetSong.id); setSheetSong(null); }} />
             <SheetItem icon={<IconDownload size={16} />} label="Download" onClick={() => { downloadFromNavidrome(creds, sheetSong.id); setSheetSong(null); }} />
             {sheetSong.albumId && (

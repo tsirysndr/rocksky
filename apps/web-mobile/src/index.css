@@ -1,6 +1,24 @@
 @import "tailwindcss";
 
 @font-face {
+  font-family: "SpaceMono";
+  font-weight: 400;
+  font-display: swap;
+  src:
+    local("Space Mono"),
+    url(./assets/fonts/SpaceMono-Regular.woff2) format("woff2");
+}
+
+@font-face {
+  font-family: "SpaceMono";
+  font-weight: 700;
+  font-display: swap;
+  src:
+    local("Space Mono Bold"),
+    url(./assets/fonts/SpaceMono-Bold.woff2) format("woff2");
+}
+
+@font-face {
   font-family: "RockfordSansLight";
   src: local("RockfordSansLight"),
     url(./assets/fonts/RockfordSans-Light.otf) format("opentype");
@@ -117,6 +135,32 @@ body {
   -webkit-font-smoothing: antialiased;
   background-color: var(--color-background);
   color: var(--color-text);
+  overscroll-behavior: none;
+}
+
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* Only the page scrolls. Keep the tab row inside the visible viewport
+   as mobile browser controls expand and collapse. */
+.mobile-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.mobile-shell > main {
+  flex: 1;
+  min-height: 0;
+  padding-top: 56px;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: none;
 }
 

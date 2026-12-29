@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
+import DjConsoleScreen from "./components/DjConsole/DjConsoleScreen";
 import GlobalCoverFlow from "./components/GlobalCoverFlow";
 import MiniPlayer from "./components/MiniPlayer";
 import AccessTokensPage from "./pages/access-tokens";
@@ -75,6 +76,7 @@ function App() {
       </Routes>
       <MiniPlayer />
       <GlobalCoverFlow />
+      <DjConsoleScreen />
     </BrowserRouter>
   );
 }

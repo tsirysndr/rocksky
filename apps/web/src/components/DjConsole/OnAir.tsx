@@ -8,7 +8,7 @@ import {
 } from "@rocksky/dj-engine/engine";
 import { midi } from "@rocksky/dj-engine/midi";
 import { IconChevronDown, IconX } from "@tabler/icons-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Mini, Popover, PopoverTitle } from "./styles";
 import { useDjState, useMidiState } from "./useDj";
 
@@ -407,7 +407,8 @@ function BroadcastSettings({
   broadcast: BroadcastState | null;
   onClose: () => void;
 }) {
-  const engineProfiles = broadcast?.profiles ?? [];
+  const profiles = broadcast?.profiles;
+  const engineProfiles = useMemo(() => profiles ?? [], [profiles]);
   const [draft, setDraft] = useState<BroadcastProfile[]>(engineProfiles);
   const [dirty, setDirty] = useState(false);
   const [selected, setSelected] = useState(0);
