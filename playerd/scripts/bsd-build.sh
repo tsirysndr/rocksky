@@ -71,8 +71,11 @@ if [ "$guest" = openbsd ]; then
   # compiler. The same release also publishes a terminal edition: a kernel
   # booting from a disk image that carries the base and comp sets, pkg_add
   # and the agent. It boots through the generic kernel command, PVH style.
-  cache=${XDG_CACHE_HOME:-$HOME/.cache}/bsdkrun/openbsd-terminal
-  release=https://github.com/tsirysndr/bsdkrun/releases/download/openbsd-amd64
+  # The assets of the installed bsdkrun release, so kernel, image, agent and
+  # CLI always come from the same build.
+  version=$("$bsdkrun" --version | awk '{print $2}')
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/bsdkrun/openbsd-terminal-$version
+  release=https://github.com/tsirysndr/bsdkrun/releases/download/v$version
   mkdir -p "$cache"
   if [ ! -s "$cache/terminal.elf" ]; then
     log "fetching the OpenBSD terminal kernel"
