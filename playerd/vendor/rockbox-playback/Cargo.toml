@@ -14,7 +14,7 @@ edition = "2021"
 name = "rockbox-playback"
 version = "0.9.1"
 authors = ["Tsiry Sandratraina <tsiry.sndr@rocksky.app"]
-build = false
+build = "build.rs"
 autolib = false
 autobins = false
 autoexamples = false
@@ -35,6 +35,7 @@ repository = "https://github.com/tsirysndr/rockboxd"
 
 [features]
 cpal = ["dep:cpal"]
+sndio = []
 default = [
     "http",
     "cpal",

@@ -12,7 +12,10 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{anyhow, Result};
+#[cfg(not(sndio))]
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+#[cfg(sndio)]
+use rockbox_playback::sndio::Sndio;
 
 use super::broadcast::Broadcast;
 use super::prefs::MixerPrefs;
@@ -123,6 +126,7 @@ pub struct Engine {
 }
 
 /// Names of every output the host offers, for the headphone picker.
+#[cfg(not(sndio))]
 pub fn output_device_names() -> Vec<String> {
     let host = cpal::default_host();
     host.output_devices()
@@ -130,18 +134,21 @@ pub fn output_device_names() -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// sndio cannot enumerate devices; the first few `snd/N` names cover a
+/// machine with a second card or a USB headset.
+#[cfg(sndio)]
+pub fn output_device_names() -> Vec<String> {
+    (0..4).map(|i| format!("snd/{i}")).collect()
+}
+
 impl Engine {
     /// Opens the default output and starts rendering silence until a deck plays.
     /// The mix takes the air bus (`tap` at `rate`) over whenever a deck plays.
     /// Saved mixer settings are in place before the first callback.
     pub fn start(air: (Arc<PcmTap>, u32), prefs: Option<MixerPrefs>) -> Result<Self> {
-        let host = cpal::default_host();
-        let device = host
-            .default_output_device()
-            .ok_or_else(|| anyhow!("no audio output device"))?;
-        let default = device.default_output_config()?;
-        let sample_rate = default.sample_rate().0;
-        let channels = default.channels() as usize;
+        let output = MasterOutput::open()?;
+        let sample_rate = output.sample_rate();
+        let channels = output.channels();
         let state = Arc::new(Mutex::new(State::default()));
         let telemetry = Arc::new(Telemetry::new());
         let (tx, rx) = mpsc::channel();
@@ -156,7 +163,7 @@ impl Engine {
         state.lock().unwrap().mixer.headphone_devices = output_device_names();
         std::thread::Builder::new()
             .name("dj-audio".into())
-            .spawn(move || run_audio_thread(device, default, channels, mixer, ready_tx))?;
+            .spawn(move || output.run(channels, mixer, ready_tx))?;
         ready_rx
             .recv()
             .map_err(|_| anyhow!("audio thread died"))?
@@ -181,22 +188,15 @@ impl Engine {
         let result = match &name {
             None => Ok(()),
             Some(name) => {
-                let host = cpal::default_host();
-                let device = host
-                    .output_devices()?
-                    .find(|d| d.name().ok().as_deref() == Some(name.as_str()))
-                    .ok_or_else(|| anyhow!("no output named {name}"))?;
+                let cue = CueOutput::open(name, self.sample_rate)?;
                 let ring = Arc::new(CueRing::new(self.sample_rate));
                 let stop = Arc::new(AtomicBool::new(false));
                 let (ready_tx, ready_rx) = mpsc::channel::<Result<(), String>>();
-                let engine_rate = self.sample_rate;
                 let thread_ring = ring.clone();
                 let thread_stop = stop.clone();
                 std::thread::Builder::new()
                     .name("dj-cue".into())
-                    .spawn(move || {
-                        run_cue_thread(device, engine_rate, thread_ring, thread_stop, ready_tx)
-                    })?;
+                    .spawn(move || cue.run(thread_ring, thread_stop, ready_tx))?;
                 ready_rx
                     .recv()
                     .map_err(|_| anyhow!("cue thread died"))?
@@ -232,8 +232,151 @@ impl Drop for Engine {
     }
 }
 
+/// The master output: the default device, rendered in the audio callback.
+#[cfg(not(sndio))]
+struct MasterOutput {
+    device: cpal::Device,
+    default: cpal::SupportedStreamConfig,
+}
+
+#[cfg(not(sndio))]
+impl MasterOutput {
+    fn open() -> Result<Self> {
+        let host = cpal::default_host();
+        let device = host
+            .default_output_device()
+            .ok_or_else(|| anyhow!("no audio output device"))?;
+        let default = device.default_output_config()?;
+        Ok(MasterOutput { device, default })
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.default.sample_rate().0
+    }
+
+    fn channels(&self) -> usize {
+        self.default.channels() as usize
+    }
+
+    fn run(self, channels: usize, mixer: Mixer, ready: Sender<Result<(), String>>) {
+        run_audio_thread(self.device, self.default, channels, mixer, ready)
+    }
+}
+
+/// The headphone output: a second device picked by name.
+#[cfg(not(sndio))]
+struct CueOutput {
+    device: cpal::Device,
+    engine_rate: u32,
+}
+
+#[cfg(not(sndio))]
+impl CueOutput {
+    fn open(name: &str, engine_rate: u32) -> Result<Self> {
+        let host = cpal::default_host();
+        let device = host
+            .output_devices()?
+            .find(|d| d.name().ok().as_deref() == Some(name))
+            .ok_or_else(|| anyhow!("no output named {name}"))?;
+        Ok(CueOutput {
+            device,
+            engine_rate,
+        })
+    }
+
+    fn run(self, ring: Arc<CueRing>, stop: Arc<AtomicBool>, ready: Sender<Result<(), String>>) {
+        run_cue_thread(self.device, self.engine_rate, ring, stop, ready)
+    }
+}
+
+/// sndiod mixes at this rate by default, so the server resamples nothing.
+#[cfg(sndio)]
+const SNDIO_RATE: u32 = 48000;
+#[cfg(sndio)]
+const SNDIO_BLOCK_FRAMES: usize = 512;
+
+/// The master output on OpenBSD: the default sndio device, written block by
+/// block from a thread the device clock paces.
+#[cfg(sndio)]
+struct MasterOutput {
+    out: Sndio,
+}
+
+#[cfg(sndio)]
+impl MasterOutput {
+    fn open() -> Result<Self> {
+        Ok(MasterOutput {
+            out: Sndio::open(None, SNDIO_RATE, 2)?,
+        })
+    }
+
+    fn sample_rate(&self) -> u32 {
+        self.out.rate()
+    }
+
+    fn channels(&self) -> usize {
+        self.out.channels() as usize
+    }
+
+    fn run(mut self, channels: usize, mut mixer: Mixer, ready: Sender<Result<(), String>>) {
+        let _ = ready.send(Ok(()));
+        let mut frames = vec![0f32; SNDIO_BLOCK_FRAMES * channels];
+        let mut bytes = vec![0u8; SNDIO_BLOCK_FRAMES * channels * 2];
+        while !mixer.stopped {
+            mixer.render(&mut frames, channels);
+            pack_s16le(&frames, &mut bytes);
+            if let Err(e) = self.out.write_frames(&bytes) {
+                tracing::warn!(error = %e, "dj output stopped");
+                break;
+            }
+        }
+    }
+}
+
+/// The headphone output on OpenBSD: another sndio device at the engine rate.
+#[cfg(sndio)]
+struct CueOutput {
+    out: Sndio,
+}
+
+#[cfg(sndio)]
+impl CueOutput {
+    fn open(name: &str, engine_rate: u32) -> Result<Self> {
+        Ok(CueOutput {
+            out: Sndio::open(Some(name), engine_rate, 2)?,
+        })
+    }
+
+    fn run(mut self, ring: Arc<CueRing>, stop: Arc<AtomicBool>, ready: Sender<Result<(), String>>) {
+        let _ = ready.send(Ok(()));
+        let mut frames = vec![0f32; SNDIO_BLOCK_FRAMES * 2];
+        let mut bytes = vec![0u8; SNDIO_BLOCK_FRAMES * 4];
+        while !stop.load(Ordering::Relaxed) {
+            for frame in frames.chunks_exact_mut(2) {
+                let [l, r] = ring.pop().unwrap_or([0.0, 0.0]);
+                frame[0] = l;
+                frame[1] = r;
+            }
+            pack_s16le(&frames, &mut bytes);
+            if let Err(e) = self.out.write_frames(&bytes) {
+                tracing::warn!(error = %e, "dj cue output stopped");
+                break;
+            }
+        }
+    }
+}
+
+#[cfg(sndio)]
+fn pack_s16le(frames: &[f32], bytes: &mut [u8]) {
+    for (sample, out) in frames.iter().zip(bytes.chunks_exact_mut(2)) {
+        let v = (sample.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        out.copy_from_slice(&v.to_le_bytes());
+    }
+}
+
 /// Drains the cue ring into a second output, resampling linearly when that
 /// device runs at another rate. Underruns play silence rather than block.
+#[cfg(not(sndio))]
 fn run_cue_thread(
     device: cpal::Device,
     engine_rate: u32,
@@ -294,6 +437,7 @@ fn run_cue_thread(
     drop(stream);
 }
 
+#[cfg(not(sndio))]
 fn run_audio_thread(
     device: cpal::Device,
     default: cpal::SupportedStreamConfig,

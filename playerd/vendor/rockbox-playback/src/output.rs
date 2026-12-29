@@ -7,6 +7,7 @@
 //! | Backend                | What it does                                              |
 //! | ---------------------- | -------------------------------------------------------- |
 //! | [`OutputConfig::Cpal`] | System audio device via `cpal` (default; needs `cpal`).  |
+//! | `Sndio`                | A sndio device (OpenBSD's audio API; the default there). |
 //! | `Stdout`               | Raw **S16LE** stereo on stdout — pipe to a player.        |
 //! | `Fifo`                 | Raw S16LE into a named FIFO (e.g. a Snapcast pipe).       |
 //! | `Unix`                 | Raw S16LE over a Unix-domain socket (listen or connect). |
@@ -28,6 +29,7 @@
 //!
 //! ```text
 //! cpal
+//! sndio             (or sndio:snd/1 for a specific device)
 //! stdout            (or "-")
 //! fifo:/tmp/snapfifo
 //! unix:/tmp/rb.sock            (listen)   unix-connect:/tmp/rb.sock
@@ -55,8 +57,12 @@ pub enum SocketMode {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OutputConfig {
     /// System audio device via `cpal`. Requires the `cpal` feature (on by
-    /// default). This is the [`Default`].
+    /// default). This is the [`Default`] everywhere but OpenBSD.
     Cpal,
+    /// A sndio playback device, by name (`None` is sndio's default). Only
+    /// opens on OpenBSD, where it is the [`Default`]; cpal has no backend
+    /// there. The device clock paces the stream.
+    Sndio(Option<String>),
     /// Raw interleaved **S16LE** stereo on stdout (fd 1). Pipe to any
     /// player that reads raw PCM. The host program must not write anything
     /// else to stdout.
@@ -88,12 +94,13 @@ impl OutputConfig {
     /// For a *listening* socket ([`SocketMode::Listen`]) this **blocks**
     /// until a client connects; for a *connecting* one the receiver must
     /// already be up.
-    pub(crate) fn open_writer(&self) -> io::Result<Box<dyn Write + Send>> {
+    pub(crate) fn open_writer(&self, rate: u32) -> io::Result<Box<dyn Write + Send>> {
         match self {
             OutputConfig::Cpal => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "cpal backend has no byte-stream writer",
             )),
+            OutputConfig::Sndio(device) => open_sndio(device.as_deref(), rate),
             // fd 1. The host program must keep stdout otherwise clean —
             // logs go to stderr — so the raw PCM is pipeable to a player.
             OutputConfig::Stdout => Ok(Box::new(io::stdout())),
@@ -102,6 +109,25 @@ impl OutputConfig {
             OutputConfig::Tcp { addr, mode } => open_tcp(addr, *mode),
         }
     }
+
+    /// Whether writes block on a device clock, so the writer thread must not
+    /// pace itself as well.
+    pub(crate) fn device_paced(&self) -> bool {
+        matches!(self, OutputConfig::Sndio(_))
+    }
+}
+
+#[cfg(sndio)]
+fn open_sndio(device: Option<&str>, rate: u32) -> io::Result<Box<dyn Write + Send>> {
+    Ok(Box::new(crate::sndio::Sndio::open(device, rate, 2)?))
+}
+
+#[cfg(not(sndio))]
+fn open_sndio(_device: Option<&str>, _rate: u32) -> io::Result<Box<dyn Write + Send>> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "sndio output is only available on OpenBSD",
+    ))
 }
 
 /// Open a named FIFO for writing. Opened **read+write** so a permanent
@@ -167,13 +193,18 @@ impl Default for OutputConfig {
     // `#[derive(Default)]`, but the chosen variant differs per feature).
     #[allow(clippy::derivable_impls)]
     fn default() -> Self {
-        // When `cpal` is compiled out there is no device to open, so the
-        // sensible zero-config default becomes the raw stdout stream.
-        #[cfg(feature = "cpal")]
+        // OpenBSD's device is reached through sndio. Elsewhere, when `cpal`
+        // is compiled out there is no device to open, so the sensible
+        // zero-config default becomes the raw stdout stream.
+        #[cfg(target_os = "openbsd")]
+        {
+            OutputConfig::Sndio(None)
+        }
+        #[cfg(all(not(target_os = "openbsd"), feature = "cpal"))]
         {
             OutputConfig::Cpal
         }
-        #[cfg(not(feature = "cpal"))]
+        #[cfg(all(not(target_os = "openbsd"), not(feature = "cpal")))]
         {
             OutputConfig::Stdout
         }
@@ -211,6 +242,11 @@ impl std::str::FromStr for OutputConfig {
         };
         match scheme {
             "cpal" => Ok(OutputConfig::Cpal),
+            "sndio" => Ok(OutputConfig::Sndio(
+                rest.map(str::trim)
+                    .filter(|r| !r.is_empty())
+                    .map(String::from),
+            )),
             "stdout" | "-" => Ok(OutputConfig::Stdout),
             "fifo" => Ok(OutputConfig::Fifo(PathBuf::from(arg(rest)?))),
             "unix" | "unix-listen" => Ok(OutputConfig::Unix {
@@ -241,6 +277,14 @@ mod tests {
     #[test]
     fn parses_every_backend() {
         assert_eq!("cpal".parse::<OutputConfig>().unwrap(), OutputConfig::Cpal);
+        assert_eq!(
+            "sndio".parse::<OutputConfig>().unwrap(),
+            OutputConfig::Sndio(None)
+        );
+        assert_eq!(
+            "sndio:snd/1".parse::<OutputConfig>().unwrap(),
+            OutputConfig::Sndio(Some("snd/1".into()))
+        );
         assert_eq!("-".parse::<OutputConfig>().unwrap(), OutputConfig::Stdout);
         assert_eq!(
             "stdout".parse::<OutputConfig>().unwrap(),

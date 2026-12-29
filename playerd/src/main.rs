@@ -57,7 +57,7 @@ struct Cli {
     /// Access token (default: ~/.rocksky/token.json from `rocksky login`)
     #[arg(long, env = "ROCKSKY_TOKEN", hide_env_values = true, global = true)]
     token: Option<String>,
-    /// Audio output backend: cpal | stdout | fifo:PATH | unix:PATH | tcp:ADDR
+    /// Audio output backend: cpal | sndio[:DEV] | stdout | fifo:PATH | unix:PATH | tcp:ADDR
     #[arg(short, long, env = "PLAYERD_OUTPUT")]
     output: Option<String>,
 }

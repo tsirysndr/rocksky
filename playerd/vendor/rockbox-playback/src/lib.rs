@@ -41,6 +41,8 @@ pub mod output;
 #[cfg(feature = "http")]
 mod prefetch;
 mod resume;
+#[cfg(sndio)]
+pub mod sndio;
 pub mod source;
 pub mod tap;
 
@@ -1034,14 +1036,18 @@ impl Player {
         }
 
         // Byte-stream backends (stdout / FIFO / Unix / TCP): no device to
-        // query, so an unset sample rate falls back to CD quality.
-        let rate = config.sample_rate.unwrap_or(44100);
+        // query, so an unset sample rate falls back to CD quality. sndio
+        // defaults to the rate its server mixes at.
+        let device_paced = config.output.device_paced();
+        let rate = config
+            .sample_rate
+            .unwrap_or(if device_paced { 48000 } else { 44100 });
         let writer = config
             .output
-            .open_writer()
+            .open_writer(rate)
             .map_err(|e| Error::Stream(e.to_string()))?;
         let shared = make_shared(&config, rate);
-        let sink = spawn_stream_writer(writer, rate, Arc::clone(&shared));
+        let sink = spawn_stream_writer(writer, rate, Arc::clone(&shared), !device_paced);
         Ok(assemble(config, rate, shared, OutputHandle::Stream(sink)))
     }
 
@@ -1559,6 +1565,7 @@ fn spawn_stream_writer(
     mut writer: Box<dyn Write + Send>,
     rate: u32,
     shared: Arc<Shared>,
+    paced: bool,
 ) -> StreamSink {
     let stop = Arc::new(AtomicBool::new(false));
     let stop_thread = Arc::clone(&stop);
@@ -1648,7 +1655,10 @@ fn spawn_stream_writer(
 
                 // Pace to real time. If we fell behind (scheduling hiccup),
                 // resync the deadline instead of trying to "catch up" in a
-                // burst.
+                // burst. A device-paced writer blocked in write_all instead.
+                if !paced {
+                    continue;
+                }
                 let now = Instant::now();
                 if next > now {
                     std::thread::sleep(next - now);
@@ -4057,7 +4067,7 @@ mod pcm_tap_tests {
                 .lock()
                 .unwrap()
                 .extend((0..100).flat_map(|_| [12000, -6000]));
-            let sink = spawn_stream_writer(Box::new(std::io::sink()), 1000, shared.clone());
+            let sink = spawn_stream_writer(Box::new(std::io::sink()), 1000, shared.clone(), true);
             let mut bytes = [0u8; 80];
             reader.read_exact(&mut bytes).unwrap();
             drop(sink);
@@ -4085,7 +4095,7 @@ mod pcm_tap_tests {
         let shared = make_shared(&config, 1000);
         shared.state.store(ST_PAUSED, Ordering::Relaxed);
         shared.ring.lock().unwrap().extend([12000, -6000]);
-        let sink = spawn_stream_writer(Box::new(std::io::sink()), 1000, shared.clone());
+        let sink = spawn_stream_writer(Box::new(std::io::sink()), 1000, shared.clone(), true);
         let mut bytes = [1u8; 80];
         reader.read_exact(&mut bytes).unwrap();
         drop(sink);

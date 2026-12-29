@@ -56,8 +56,9 @@ pub struct Config {
     /// Inline access token; usually left unset in favor of `token_path`.
     pub token: Option<String>,
     pub token_path: String,
-    /// rockbox-playback output backend: "cpal" | "stdout" | "fifo:PATH" |
-    /// "unix:PATH" | "tcp:ADDR". Empty means cpal.
+    /// rockbox-playback output backend: "cpal" | "sndio[:DEV]" | "stdout" |
+    /// "fifo:PATH" | "unix:PATH" | "tcp:ADDR". Empty means the system
+    /// device: cpal, or sndio on OpenBSD.
     pub output: String,
     #[serde(deserialize_with = "lenient_f32")]
     pub volume: f32,
@@ -327,7 +328,7 @@ impl Config {
 
     pub fn player_config(&self) -> Result<PlayerConfig> {
         let output = if self.output.trim().is_empty() {
-            OutputConfig::Cpal
+            OutputConfig::default()
         } else {
             self.output
                 .parse::<OutputConfig>()

@@ -52,3 +52,6 @@ rmpv = { version = "1", features = ["with-serde"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = { version = "4.4", default-features = false, features = ["tokio"] }
+
+[features]
+sndio = ["rockbox-playback/sndio"]
