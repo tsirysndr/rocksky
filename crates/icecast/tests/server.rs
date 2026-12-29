@@ -336,3 +336,30 @@ async fn status_json_and_killsource() {
     let tail = read_some(&mut l, 1 << 20).await;
     assert!(tail.is_empty(), "the listener was hung up on");
 }
+
+#[tokio::test]
+async fn a_public_url_replaces_host_and_port_in_listen_urls() {
+    let server = Server::start(Config {
+        enabled: true,
+        bind: "127.0.0.1".into(),
+        port: 0,
+        source_password: "hackme".into(),
+        public_url: "https://radio.example.com/".into(),
+        ..Default::default()
+    })
+    .await
+    .unwrap();
+    assert_eq!(server.listen_url("/live"), "https://radio.example.com/live");
+    let mut src = source(&server, "/live", "hackme").await;
+    read_head(&mut src).await;
+    let mut st = connect(&server).await;
+    st.write_all(b"GET /status-json.xsl HTTP/1.0\r\n\r\n")
+        .await
+        .unwrap();
+    let (_, body) = read_head(&mut st).await;
+    let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(
+        json["icestats"]["source"][0]["listenurl"],
+        "https://radio.example.com/live"
+    );
+}

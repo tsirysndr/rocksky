@@ -148,8 +148,9 @@ pub async fn respond(
         head.push_str(&format!("{k}: {v}\r\n"));
     }
     head.push_str("\r\n");
-    let _ = stream.write_all(head.as_bytes()).await;
-    let _ = stream.write_all(body).await;
+    let mut out = head.into_bytes();
+    out.extend_from_slice(body);
+    let _ = stream.write_all(&out).await;
     let _ = stream.flush().await;
 }
 

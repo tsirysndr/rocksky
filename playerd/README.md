@@ -708,6 +708,7 @@ burst_size = 65536              # bytes a new listener gets at once
 metaint = 16000                 # bytes between ICY title blocks
 server_name = "Rocksky playerd"
 hostname = ""                   # used in listen URLs; empty picks the bind address
+public_url = ""                 # e.g. "https://radio.example.com" behind a tunnel or proxy
 ```
 
 What it speaks:
@@ -722,6 +723,12 @@ What it speaks:
 - Admin: `GET /admin/metadata?mode=updinfo&mount=/live&song=…` (source or
   admin password), `/admin/stats` and `/admin/killsource?mount=` (admin
   password), the public `/status-json.xsl`, and a status page at `/`.
+
+Behind a Cloudflare Tunnel or a reverse proxy, set `public_url` to the
+public address: listen URLs in the console and in `status-json.xsl` are
+built on it. Proxies pass `PUT` sources and listeners through; the
+non-standard `SOURCE` method only works directly, which is what the DJ
+console's own connection uses on the local machine.
 
 On the first start with the server enabled, the DJ console gets a source
 connection named "This playerd" pointing at it, already enabled, so the ON

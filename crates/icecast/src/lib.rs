@@ -47,6 +47,10 @@ pub struct Config {
     pub admin_email: String,
     /// Host name used in listen URLs; empty picks the bind address or the machine's name.
     pub hostname: String,
+    /// Where listeners reach the server from outside, e.g. behind a tunnel
+    /// or reverse proxy (`https://radio.example.com`); listen URLs are built
+    /// on it instead of the host and port.
+    pub public_url: String,
 }
 
 impl Default for Config {
@@ -64,6 +68,7 @@ impl Default for Config {
             location: String::new(),
             admin_email: String::new(),
             hostname: String::new(),
+            public_url: String::new(),
         }
     }
 }
@@ -87,6 +92,10 @@ impl Shared {
     }
 
     fn listen_url(&self, mount: &str) -> String {
+        let public = self.config.public_url.trim().trim_end_matches('/');
+        if !public.is_empty() {
+            return format!("{public}{mount}");
+        }
         format!("http://{}:{}{}", self.host(), self.port, mount)
     }
 }
