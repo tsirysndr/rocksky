@@ -97,7 +97,7 @@ jobs:
       if: matrix.guest
       env:
         BSD_CPUS: 4
-        BSD_MEM: ${{ matrix.guest == 'openbsd' && '11264' || '8192' }}
+        BSD_MEM: 8192
       run: playerd/scripts/bsd-build.sh ${{ matrix.guest }} playerd/target/release/playerd
     - uses: dtolnay/rust-toolchain@stable
       if: runner.os != 'Linux'

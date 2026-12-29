@@ -10,8 +10,7 @@
 #
 #   BSDKRUN       the bsdkrun binary (default: bsdkrun on PATH)
 #   BSD_CPUS      guest vCPUs (default 4)
-#   BSD_MEM       guest RAM in MiB (default 8192; OpenBSD builds in RAM, so
-#                 it gets 16384)
+#   BSD_MEM       guest RAM in MiB (default 8192)
 #   BSD_VERSION   guest release for freebsd/netbsd (default: bsdkrun's)
 #   BSD_KEEP      set to keep the machine running afterwards
 set -eu
@@ -48,8 +47,14 @@ case $guest in
     toolchain='export PKG_PATH="http://cdn.NetBSD.org/pub/pkgsrc/packages/NetBSD/$(uname -m)/$(uname -r | cut -d_ -f1)/All"; pkg_add -U mozilla-rootcerts-openssl rust alsa-lib alsa-plugins-oss pkgconf'
     ;;
   openbsd)
-    mem=${BSD_MEM:-16384}
-    prepare='mkdir -p /build'
+    mem=${BSD_MEM:-8192}
+    # The attached disk is sd1: one partition over the whole disk, then
+    # packages move onto it the way they do on FreeBSD (rust is 1.5 GiB).
+    prepare='fdisk -iy sd1 >/dev/null && printf "/build 1G-* 100%%\n" > /tmp/layout &&
+      disklabel -Aw -T /tmp/layout sd1 >/dev/null && newfs /dev/rsd1a >/dev/null &&
+      mkdir -p /build && mount /dev/sd1a /build &&
+      mkdir -p /build/usr-local && cp -a /usr/local/. /build/usr-local/ &&
+      rm -rf /usr/local && ln -s /build/usr-local /usr/local'
     toolchain='export PKG_PATH="https://cdn.openbsd.org/pub/OpenBSD/snapshots/packages/$(uname -m)/"; pkg_add -I rust'
     ;;
   *) echo "unknown guest $guest" >&2; exit 2 ;;
@@ -60,23 +65,28 @@ log "packing the working tree"
   && COPYFILE_DISABLE=1 tar --no-xattrs -czf "$work/src.tgz" -T "$work/files" )
 
 name="rocksky-$guest-build-$$"
-tmux_socket="bsd-build-$$"
+truncate -s 32G "$work/build.img"
 if [ "$guest" = openbsd ]; then
-  # The OpenBSD command has no detach flag and wants a terminal for its
-  # console, so it runs inside a tmux session and the machine is found in
-  # `ps` afterwards. Building there needs a guest with pkg_add and the comp
-  # set, which bsdkrun's RAM-disk console does not carry yet.
-  tmux -L "$tmux_socket" new-session -d -s console \
-    "$bsdkrun openbsd --cpus $cpus --mem $mem 2>&1 | tee '$work/console.log'"
-  id=""
-  for _ in $(seq 1 60); do
-    id=$("$bsdkrun" ps 2>/dev/null | awk 'NR>1 && tolower($0) ~ /openbsd/ && $0 ~ /Up/ {print $1; exit}')
-    [ -n "$id" ] && break
-    sleep 5
-  done
-  [ -n "$id" ] || { log "the OpenBSD machine did not come up"; tail -20 "$work/console.log" >&2; exit 1; }
+  # bsdkrun's `openbsd` command is the installer RAM disk, which has no
+  # compiler. The same release also publishes a terminal edition: a kernel
+  # booting from a disk image that carries the base and comp sets, pkg_add
+  # and the agent. It boots through the generic kernel command, PVH style.
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/bsdkrun/openbsd-terminal
+  release=https://github.com/tsirysndr/bsdkrun/releases/download/openbsd-amd64
+  mkdir -p "$cache"
+  if [ ! -s "$cache/terminal.elf" ]; then
+    log "fetching the OpenBSD terminal kernel"
+    curl -fsSL "$release/openbsd-amd64-terminal-pvh.elf.gz" | gzip -dc > "$cache/terminal.elf.part"
+    mv "$cache/terminal.elf.part" "$cache/terminal.elf"
+  fi
+  if [ ! -s "$cache/terminal.img" ]; then
+    log "fetching the OpenBSD terminal disk image"
+    curl -fsSL "$release/openbsd-amd64-terminal.img.gz" | gzip -dc | dd of="$cache/terminal.img.part" bs=1M conv=sparse status=none
+    mv "$cache/terminal.img.part" "$cache/terminal.img"
+  fi
+  id=$(KRUN_PVH=1 "$bsdkrun" kernel --kernel "$cache/terminal.elf" --disk "$cache/terminal.img" \
+    -d --cpus "$cpus" --mem "$mem" --name "$name" --attach-disk "$work/build.img" | tail -1)
 else
-  truncate -s 32G "$work/build.img"
   set -- -d --cpus "$cpus" --mem "$mem" --name "$name" --attach-disk "$work/build.img"
   [ -n "${BSD_VERSION:-}" ] && set -- "$@" --version "$BSD_VERSION"
   id=$("$bsdkrun" "$guest" "$@" | tail -1)
@@ -87,7 +97,6 @@ cleanup() {
   if [ -z "${BSD_KEEP:-}" ]; then
     "$bsdkrun" stop "$id" >/dev/null 2>&1 || true
     "$bsdkrun" rm -f "$id" >/dev/null 2>&1 || true
-    tmux -L "$tmux_socket" kill-server >/dev/null 2>&1 || true
   fi
   rm -rf "$work"
 }
@@ -105,11 +114,7 @@ for _ in $(seq 1 60); do
 done
 if [ -z "$ready" ]; then
   log "the guest agent never answered; the console ends with:"
-  if [ -s "$work/console.log" ]; then
-    tail -30 "$work/console.log" >&2
-  else
-    "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2
-  fi
+  "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2
   exit 1
 fi
 "$bsdkrun" exec "$id" uname -a

@@ -54,7 +54,7 @@ jobs:
     - name: Build playerd in a ${{ matrix.guest }} microVM
       env:
         BSD_CPUS: 4
-        BSD_MEM: ${{ matrix.guest == 'openbsd' && '11264' || '8192' }}
+        BSD_MEM: 8192
       run: playerd/scripts/bsd-build.sh ${{ matrix.guest }} "$RUNNER_TEMP/playerd"
     - uses: actions/upload-artifact@v4
       with:
