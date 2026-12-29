@@ -14,6 +14,7 @@ import Hono as Hono
 import Hono.Cors as Cors
 import Hono.NodeServer as NodeServer
 import OpenTelemetry.Api as OtelApi
+import Rocksky.ActorProfile as ActorProfile
 import Rocksky.PersonalSpaces as Spaces
 import Rocksky.Context (Context, createContext)
 import Rocksky.Lib.Outbound (installOutboundAgent)
@@ -63,6 +64,7 @@ app ctx = do
     pure Nothing
   Cors.cors a
   Session.app ctx >>= Hono.route a "/session"
+  ActorProfile.app ctx >>= Hono.route a "/actor-profile"
   Spaces.app ctx >>= Hono.route a "/personal-spaces"
   Bsky.app ctx >>= Hono.route a "/"
   Spotify.app ctx >>= Hono.route a "/spotify"

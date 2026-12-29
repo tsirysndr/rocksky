@@ -249,7 +249,7 @@ change the database schema only when the new API contract needs storage changes.
 
    `test:xrpc` builds and registers handlers against the real JSON lexicons.
    When adding/removing endpoints, update its explicit expected handler count
-   (currently 146) to the reviewed total. Registration tests do not replace
+   (currently 148) to the reviewed total. Registration tests do not replace
    assertions about input validation and response shapes.
 6. Commit the PKL source, generated JSON/TypeScript bindings, PureScript changes,
    registration files and tests together. Restart the API to load changed JSON.
@@ -274,7 +274,7 @@ Effect-TS is not ported: pipelines are plain `Aff` with the helpers in
 ## Port status
 
 All current non-generated source modules are mapped, including both entrypoints,
-all REST applications, operational scripts, and 146 XRPC handlers across 21 groups.
+all REST applications, operational scripts, and 148 XRPC handlers across 22 groups.
 `bun run audit:port` regenerates the source inventory. The inventory measures
 coverage; behavioral checks are maintained separately in `bin/test-*.js`.
 

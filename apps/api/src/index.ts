@@ -30,6 +30,7 @@ import {
 import { enqueueSubmission, SubmissionUnavailable } from "lib/durableSubmission";
 import { env } from "lib/env";
 import navidromePlaylists from "./schema/navidrome-playlists";
+import { actorProfile } from "@rocksky/actor-profile/app.mjs";
 import { personalSpaces } from "./personal-spaces/app";
 import submissionsApp from "./submissions/app";
 import { rateLimiter } from "ratelimiter";
@@ -111,6 +112,12 @@ app.route(
     restoreSession: (did) => createAgent(ctx.oauthClient, did),
   }),
 );
+
+app.route("/actor-profile", actorProfile({
+  resolver: ctx.baseIdResolver,
+  verify: verifyToken,
+  agent: (did: string) => createAgent(ctx.oauthClient, did),
+}));
 
 app.route("/personal-spaces", personalSpaces({
   db: ctx.sqliteDb,

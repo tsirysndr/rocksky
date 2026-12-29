@@ -70,6 +70,8 @@ function pascal(s: string): string {
 }
 
 function nsidNs(nsid: string): string {
+  // Keep the existing ProfileRecord SDK name for app.bsky.actor.profile.
+  if (nsid === "app.rocksky.actor.profile") return "RockskyActorProfile";
   const segs = nsid.split(".");
   let last = segs[segs.length - 1];
   if ((last === "defs" || last === "def") && segs.length >= 2) {

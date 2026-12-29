@@ -1,6 +1,8 @@
 import styled from "@emotion/styled";
 import { ExternalLink } from "@styled-icons/evaicons-solid";
 import { useParams, useSearch } from "@tanstack/react-router";
+import ProfileRadio from "../../../../shared/ProfileRadio";
+import { API_URL } from "../../consts";
 import Avatar from "../../components/UserAvatar";
 import { Tab, Tabs } from "baseui/tabs-motion";
 import { HeadingMedium, LabelLarge } from "baseui/typography";
@@ -453,6 +455,14 @@ function Profile(props: ProfileProps) {
               </ProfileInfo>
               {followButtons("12px")}
             </Group>
+          )}
+          {profile.data?.did && (
+            <ProfileRadio
+              key={profile.data.did}
+              did={profile.data.did}
+              owner={isOwnProfile}
+              apiUrl={API_URL}
+            />
           )}
           {tags.length > 0 && (
             <div className="mt-[30px] mb-[35px] flex flex-wrap">

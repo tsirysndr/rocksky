@@ -35,6 +35,8 @@ class Blob extends BaseType {
 }
 
 class Array extends BaseType {
+  minLength: Int?
+  maxLength: Int?
   type: "array"
   items: StringType | IntegerType | BooleanType | UnknownType | Blob | Ref | Union
 }

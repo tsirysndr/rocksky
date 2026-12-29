@@ -27,6 +27,7 @@ import Rocksky.Xrpc.Groups.Shout as Shout
 import Rocksky.Xrpc.Groups.Song as Song
 import Rocksky.Xrpc.Groups.Spotify as Spotify
 import Rocksky.Xrpc.Groups.Stats as Stats
+import Rocksky.Xrpc.Groups.Theme as Theme
 
 register :: Server -> Context -> Effect Unit
 register server ctx = do
@@ -51,3 +52,4 @@ register server ctx = do
   Song.register server ctx
   Spotify.register server ctx
   Stats.register server ctx
+  Theme.register server ctx

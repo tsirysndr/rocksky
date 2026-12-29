@@ -1,3 +1,4 @@
+import type { DjEq } from "@rocksky/actor-profile/schema.mjs";
 import { type DeckId, type DjState, dj } from "@rocksky/dj-engine/engine";
 import { getDefaultStore } from "jotai";
 import {
@@ -67,6 +68,25 @@ function restore(settings: DjMixerSettings) {
     deck.setFilter(s.filter ?? 0);
   }
   dj.setMaster(settings.master);
+}
+
+// Restore only the EQ of the selected engine. Never move controls in a live set.
+export function restoreProfileEq(eq: DjEq) {
+  const store = getDefaultStore();
+  const key = djEngineKey(store.get(djEngineAtom));
+  if (dj.state.decks.a.playing || dj.state.decks.b.playing) return;
+  const all = store.get(djMixerByEngineAtom);
+  const base = settingsFor(key, all, store.get(djMixerSettingsAtom));
+  store.set(djMixerByEngineAtom, {
+    ...all,
+    [key]: { ...base, a: { ...base.a, ...eq.a }, b: { ...base.b, ...eq.b } },
+  });
+  if (settledEngineKey(dj.state, key) !== key) return;
+  for (const id of ["a", "b"] as const) {
+    const deck = dj.deck(id);
+    eq[id].eq.forEach((v, i) => deck.setEq(i as 0 | 1 | 2, v));
+    eq[id].kills.forEach((v, i) => deck.setKill(i as 0 | 1 | 2, v));
+  }
 }
 
 export function currentProgramme(state: DjState = dj.state): DjProgramme {

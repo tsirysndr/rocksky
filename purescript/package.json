@@ -108,6 +108,7 @@
     "bundle:feeds": "bun run build:feeds && esbuild feeds/index.js --bundle --format=esm --platform=node --packages=external --outfile=feeds/dist/index.js"
   },
   "dependencies": {
+    "@rocksky/actor-profile": "file:../packages/actor-profile",
     "@rocksky/personal-spaces": "file:../packages/personal-spaces",
     "@atproto/api": "^0.13.31",
     "@atproto/common": "^0.4.6",

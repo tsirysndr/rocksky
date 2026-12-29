@@ -47,7 +47,7 @@ for (const entry of await readdir(originalDir, { recursive: true })) {
   const source = await readFile(new URL(entry, originalDir), "utf8");
   for (const [, nsid] of source.matchAll(/server\.(app\.rocksky\.\w+\.\w+)\s*\(/g)) originalNsids.push(nsid);
 }
-assert.equal(originalNsids.length, 146);
+assert.equal(originalNsids.length, 148);
 assert.deepEqual([...methods.keys()].sort(), originalNsids.sort(), "Every original TypeScript XRPC handler is registered");
 
 for (const [nsid, config] of methods) {
@@ -133,3 +133,42 @@ assert.equal(notificationSubject("user.name:with/slashes"), "rocksky.notificatio
 const { app: notificationApp } = await import("../output/Rocksky.Notifications.Sse/index.js");
 assert.equal((await notificationApp(ctx)().request("http://localhost/stream")).status, 401);
 console.log("Verified notification anonymous fallbacks, NATS subject isolation, and SSE token guard.");
+
+// The profile shares its PDS collection with the active theme and the DJ EQ.
+const { appImpl } = await import("../output/Rocksky.ActorProfile/foreign.js");
+const { default: jwt } = await import("jsonwebtoken");
+const { scopes } = await import("../output/Rocksky.Auth.Client/index.js");
+assert.ok(scopes.includes("repo:app.rocksky.actor.profile"));
+assert.ok(docs.some(doc => doc.id === "app.rocksky.actor.profile" && doc.defs.main.key === "literal:self"));
+for (const name of ["getThemeSettings", "putThemeSettings"]) {
+  const response = await methods.get("app.rocksky.theme." + name).handler({params: {}});
+  assert.equal(response.status, 401);
+}
+{
+  const did = "did:plc:listener";
+  const secret = "profile-test-secret";
+  const collection = "app.rocksky.actor.profile";
+  const liveRadio = { title: "Night Shift", url: "https://radio.example.org/live" };
+  const channel = {eq: [0, 100, -750], kills: [false, true, false]};
+  const djEq = {a: channel, b: channel};
+  let written;
+  const repo = {
+    async getRecord(params) {
+      assert.deepEqual(params, {repo: did, collection, rkey: "self"});
+      return {data: {cid: "before", value: {$type: collection, liveRadio}}};
+    },
+    async putRecord(input) { written = input; },
+  };
+  const routes = appImpl({})(secret)(owner => async () => ({assertDid: owner, com: {atproto: {repo}}}))();
+  const result = await routes.request("/" + encodeURIComponent(did), {
+    method: "PUT",
+    headers: {authorization: "Bearer " + jwt.sign({did}, secret, {expiresIn: 60})},
+    body: JSON.stringify({theme: "dark", djEq}),
+  });
+  assert.equal(result.status, 200);
+  assert.deepEqual(written, {
+    repo: did, collection, rkey: "self", swapRecord: "before",
+    record: {$type: collection, liveRadio, theme: "dark", djEq},
+  });
+}
+console.log("Verified actor profile scope, lexicon, PDS update and theme authentication.");

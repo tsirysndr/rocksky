@@ -36,6 +36,7 @@ isApiRoute path = elem path [ "/login", "/profile", "/token", "/now-playing", "/
   || any (\prefix -> startsWith prefix path)
     [ "/oauth/callback"
     , "/personal-spaces/"
+    , "/actor-profile/"
     , "/users"
     , "/albums"
     , "/artists"

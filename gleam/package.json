@@ -55,6 +55,7 @@
     "test:feeds": "bun run build:feeds && node --test feeds/test/*.test.mjs"
   },
   "dependencies": {
+    "@rocksky/actor-profile": "workspace:*",
     "@rocksky/personal-spaces": "workspace:*",
     "@atproto/api": "^0.13.31",
     "@atproto/common": "^0.4.6",

@@ -29,7 +29,7 @@ test('serves OAuth metadata, public keys and associations before proxying', asyn
   assert.deepEqual(metadata.redirect_uris, ['https://rocksky.app/oauth/callback']);
   assert.equal(metadata.token_endpoint_auth_method, 'private_key_jwt');
   assert.equal(metadata.dpop_bound_access_tokens, true);
-  for (const scope of ['repo:app.rocksky.equalizer', 'repo:community.lexicon.calendar.rsvp', 'repo:app.rocksky.rockbox.audio.settings']) {
+  for (const scope of ['repo:app.rocksky.actor.profile', 'repo:app.rocksky.equalizer', 'repo:community.lexicon.calendar.rsvp', 'repo:app.rocksky.rockbox.audio.settings']) {
     assert.ok(metadata.scope.split(' ').includes(scope));
   }
   const jwks = await (await call('/jwks.json')).json();
@@ -46,7 +46,7 @@ test('serves OAuth metadata, public keys and associations before proxying', asyn
 });
 
 test('all API routes preserve queries, credentials and bodies while disabling caches', async () => {
-  const paths = ['/login', '/profile', '/token', '/now-playing', '/ws', '/oauth/callback', '/users/alice', '/albums/1', '/artists/1', '/tracks/1', '/scrobbles/1', '/likes/1', '/spotify/play', '/dropbox/oauth/callback', '/googledrive/oauth/callback', '/dropbox/files', '/dropbox/file', '/googledrive/files', '/dropbox/login', '/googledrive/login', '/dropbox/join', '/googledrive/join', '/search', '/public/scrobbles', '/notifications', '/uploads'];
+  const paths = ['/actor-profile/did:plc:alice', '/login', '/profile', '/token', '/now-playing', '/ws', '/oauth/callback', '/users/alice', '/albums/1', '/artists/1', '/tracks/1', '/scrobbles/1', '/likes/1', '/spotify/play', '/dropbox/oauth/callback', '/googledrive/oauth/callback', '/dropbox/files', '/dropbox/file', '/googledrive/files', '/dropbox/login', '/googledrive/login', '/dropbox/join', '/googledrive/join', '/search', '/public/scrobbles', '/notifications', '/uploads'];
   for (const path of paths) {
     globalThis.fetch = async (request, options) => {
       assert.ok(request instanceof Request);
@@ -103,7 +103,11 @@ test('rewrites social metadata with escaping and defaults for both app deploymen
     globalThis.HTMLRewriter = class {
       on(selector, handler) {
         selectors.push(selector);
-        if (selector === 'head') handler.element({append: (value, options) => {
+        if (selector === 'head') handler.element({prepend: (value, options) => {
+          assert.equal(agent, 'iPhone');
+          assert.ok(value.includes('openMobileApp'));
+          assert.deepEqual(options, {html: true});
+        }, append: (value, options) => {
           tags = value;
           assert.deepEqual(options, {html: true});
         }});
@@ -121,12 +125,12 @@ test('rewrites social metadata with escaping and defaults for both app deploymen
       return new Response('<html><head></head></html>', {headers: {'Content-Type': 'text/html', 'X-Origin': 'preserved'}});
     };
     const response = await call('/did%3Aplc%3Aabc/song/123?x=1', {headers: {'User-Agent': agent}});
-    assert.deepEqual(selectors, ['meta[property^="og:"]', 'meta[name^="twitter:"]', 'head']);
+    assert.deepEqual(selectors, ['meta[property^="og:"]', 'meta[name^="twitter:"]', 'head', ...(agent === 'iPhone' ? ['head'] : [])]);
     assert.ok(tags.includes('<title>&lt;hello&gt; &amp; &quot;world&quot;</title>'));
     assert.ok(tags.includes('property="og:type" content="website"'));
     assert.ok(tags.includes('name="twitter:card" content="summary_large_image"'));
     assert.ok(tags.includes('property="og:url" content="https://rocksky.app/did%3Aplc%3Aabc/song/123?x=1"'));
-    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=300');
+    assert.equal(response.headers.get('Cache-Control'), agent === 'iPhone' ? 'private, no-store' : 'public, max-age=300');
     assert.equal(response.headers.get('X-Origin'), 'preserved');
   }
 });

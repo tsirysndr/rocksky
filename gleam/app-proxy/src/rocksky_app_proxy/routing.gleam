@@ -70,6 +70,7 @@ pub fn api(path: String) -> Bool {
     [
       "/oauth/callback",
       "/personal-spaces/",
+      "/actor-profile/",
       "/users",
       "/albums",
       "/artists",

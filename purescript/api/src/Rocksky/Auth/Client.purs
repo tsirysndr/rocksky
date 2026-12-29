@@ -43,6 +43,7 @@ scopes =
   , "repo:fm.teal.alpha.feed.play"
   , "repo:fm.teal.alpha.actor.status"
   , "repo:app.rocksky.actor.status"
+  , "repo:app.rocksky.actor.profile"
   , "repo:app.rocksky.rockbox.audio.settings"
   , "repo:app.rocksky.equalizer"
   , "repo:community.lexicon.calendar.rsvp"

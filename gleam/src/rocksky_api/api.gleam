@@ -29,6 +29,7 @@ import gleam/list
 import gleam/option.{type Option, None, Some}
 import gleam/string
 import rocksky_api/atproto/personal_spaces
+import rocksky_api/actor_profile
 import rocksky_api/context.{type Context}
 import rocksky_api/db/row
 import rocksky_api/drizzle/orm.{
@@ -120,6 +121,7 @@ pub fn app(ctx: Context) -> App {
   })
   |> hono.cors()
   |> hono.route("/session", session.app(ctx))
+  |> hono.route("/actor-profile", actor_profile.app(ctx))
   |> hono.route("/personal-spaces", personal_spaces.app(ctx))
   |> hono.route("/", bsky.app(ctx))
   |> hono.route("/apikeys", apikeys.app(ctx))

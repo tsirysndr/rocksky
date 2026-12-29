@@ -1,4 +1,6 @@
-import { useAtomValue, useSetAtom } from "jotai";
+import { actorEndpoint, syncActorSettings } from "../../../shared/actorProfile";
+import { API_URL } from "../consts";
+import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useRef } from "react";
 import {
 	fromRecord,
@@ -17,12 +19,8 @@ import { findTheme, type Theme } from "../themes";
 
 // Keeps the account's theme settings and this browser in step.
 //
-// On sign-in the account wins: its custom themes replace the local list and
-// its current theme is selected. A browser that has themes but no record yet
-// uploads them once. After that every change made here (selecting, cycling,
-// saving or deleting a theme) is written back, debounced, so another device
-// opening the app picks it up. Writes are skipped while nothing changed since
-// the last one, which is what stops the record and the atoms echoing.
+// Custom palettes stay in the theme service. The public PDS record holds
+// the selection, falling back to the account setting on older profiles.
 
 const DEBOUNCE_MS = 600;
 
@@ -40,6 +38,7 @@ function same(a: Snapshot | null, b: Snapshot): boolean {
 }
 
 export function useThemeSync() {
+	const store = useStore();
 	const profile = useAtomValue(profileAtom);
 	const { themeId } = useAtomValue(themeAtom);
 	const customThemes = useAtomValue(customThemesAtom);
@@ -57,29 +56,30 @@ export function useThemeSync() {
 	useEffect(() => {
 		synced.current = null;
 		if (!did) return;
-		let cancelled = false;
-		(async () => {
-			try {
+		return syncActorSettings(
+			actorEndpoint(API_URL, did),
+			{
+				theme: () => store.get(themeAtom).themeId,
+				select: (id) => {
+					if (findTheme(id)) select(id);
+				},
+				subscribe: (changed) => store.sub(themeAtom, changed),
+			},
+			async () => {
 				const remote = await getThemeSettings();
-				if (cancelled) return;
-				if (remote) {
+				return () => {
+					if (!remote) {
+						synced.current = { currentTheme: "", themes: "" };
+						return undefined;
+					}
 					const themes = remote.themes.map(fromRecord);
 					replace(themes);
-					const current = remote.currentTheme;
-					if (current && findTheme(current)) select(current);
-					synced.current = snapshot(current ?? themeId, themes);
-				} else {
-					// First device: whatever is here becomes the record.
-					synced.current = { currentTheme: "", themes: "" };
-				}
-			} catch (e) {
-				console.warn("[themes] could not load the account's theme settings", e);
-			}
-		})();
-		return () => {
-			cancelled = true;
-		};
-	}, [did, replace, select]);
+					synced.current = snapshot(remote.currentTheme ?? themeId, themes);
+					return remote.currentTheme;
+				};
+			},
+		);
+	}, [did, replace, select, store]);
 
 	useEffect(() => {
 		if (!did || !synced.current) return;

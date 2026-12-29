@@ -8638,6 +8638,104 @@ pub fn encode_rockbox_tone_settings(value: RockboxToneSettings) -> json.Json {
   ]))
 }
 
+pub type RockskyActorProfileChannelEq {
+  RockskyActorProfileChannelEq(eq: List(Int), kills: List(Bool))
+}
+
+/// Construct with required fields; optional fields default to None.
+pub fn new_rocksky_actor_profile_channel_eq(eq: List(Int), kills: List(Bool)) -> RockskyActorProfileChannelEq {
+  RockskyActorProfileChannelEq(eq: eq, kills: kills)
+}
+
+pub fn rocksky_actor_profile_channel_eq_decoder() -> decode.Decoder(RockskyActorProfileChannelEq) {
+  use <- decode.recursive
+  use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
+  use eq <- decode.field("eq", decode.list(decode.int))
+  use kills <- decode.field("kills", decode.list(decode.bool))
+  decode.success(RockskyActorProfileChannelEq(eq: eq, kills: kills))
+}
+
+pub fn encode_rocksky_actor_profile_channel_eq(value: RockskyActorProfileChannelEq) -> json.Json {
+  json.object(list.flatten([
+    [#("eq", json.array(value.eq, fn(item) { json.int(item) }))],
+    [#("kills", json.array(value.kills, fn(item) { json.bool(item) }))],
+  ]))
+}
+
+pub type RockskyActorProfileDjEq {
+  RockskyActorProfileDjEq(a: RockskyActorProfileChannelEq, b: RockskyActorProfileChannelEq)
+}
+
+/// Construct with required fields; optional fields default to None.
+pub fn new_rocksky_actor_profile_dj_eq(a: RockskyActorProfileChannelEq, b: RockskyActorProfileChannelEq) -> RockskyActorProfileDjEq {
+  RockskyActorProfileDjEq(a: a, b: b)
+}
+
+pub fn rocksky_actor_profile_dj_eq_decoder() -> decode.Decoder(RockskyActorProfileDjEq) {
+  use <- decode.recursive
+  use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
+  use a <- decode.field("a", rocksky_actor_profile_channel_eq_decoder())
+  use b <- decode.field("b", rocksky_actor_profile_channel_eq_decoder())
+  decode.success(RockskyActorProfileDjEq(a: a, b: b))
+}
+
+pub fn encode_rocksky_actor_profile_dj_eq(value: RockskyActorProfileDjEq) -> json.Json {
+  json.object(list.flatten([
+    [#("a", encode_rocksky_actor_profile_channel_eq(value.a))],
+    [#("b", encode_rocksky_actor_profile_channel_eq(value.b))],
+  ]))
+}
+
+pub type RockskyActorProfileLiveRadio {
+  RockskyActorProfileLiveRadio(title: String, url: String)
+}
+
+/// Construct with required fields; optional fields default to None.
+pub fn new_rocksky_actor_profile_live_radio(title: String, url: String) -> RockskyActorProfileLiveRadio {
+  RockskyActorProfileLiveRadio(title: title, url: url)
+}
+
+pub fn rocksky_actor_profile_live_radio_decoder() -> decode.Decoder(RockskyActorProfileLiveRadio) {
+  use <- decode.recursive
+  use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
+  use title <- decode.field("title", decode.string)
+  use url <- decode.field("url", decode.string)
+  decode.success(RockskyActorProfileLiveRadio(title: title, url: url))
+}
+
+pub fn encode_rocksky_actor_profile_live_radio(value: RockskyActorProfileLiveRadio) -> json.Json {
+  json.object(list.flatten([
+    [#("title", json.string(value.title))],
+    [#("url", json.string(value.url))],
+  ]))
+}
+
+pub type RockskyActorProfileRecord {
+  RockskyActorProfileRecord(live_radio: Option(RockskyActorProfileLiveRadio), theme: Option(String), dj_eq: Option(RockskyActorProfileDjEq))
+}
+
+/// Construct with required fields; optional fields default to None.
+pub fn new_rocksky_actor_profile_record() -> RockskyActorProfileRecord {
+  RockskyActorProfileRecord(live_radio: None, theme: None, dj_eq: None)
+}
+
+pub fn rocksky_actor_profile_record_decoder() -> decode.Decoder(RockskyActorProfileRecord) {
+  use <- decode.recursive
+  use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
+  use live_radio <- decode.optional_field("liveRadio", None, decode.optional(rocksky_actor_profile_live_radio_decoder()))
+  use theme <- decode.optional_field("theme", None, decode.optional(decode.string))
+  use dj_eq <- decode.optional_field("djEq", None, decode.optional(rocksky_actor_profile_dj_eq_decoder()))
+  decode.success(RockskyActorProfileRecord(live_radio: live_radio, theme: theme, dj_eq: dj_eq))
+}
+
+pub fn encode_rocksky_actor_profile_record(value: RockskyActorProfileRecord) -> json.Json {
+  json.object(list.flatten([
+    case value.live_radio { Some(v) -> [#("liveRadio", encode_rocksky_actor_profile_live_radio(v))] None -> [] },
+    case value.theme { Some(v) -> [#("theme", json.string(v))] None -> [] },
+    case value.dj_eq { Some(v) -> [#("djEq", encode_rocksky_actor_profile_dj_eq(v))] None -> [] },
+  ]))
+}
+
 pub type RsvpRecord {
   RsvpRecord(subject: StrongRef, status: String)
 }

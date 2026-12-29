@@ -40,7 +40,8 @@ import ShareOnBluesky from "../../components/ShareOnBluesky";
 import FloatingShoutBar from "../../components/FloatingShoutBar";
 import ExportTopButton from "../../components/ExportTopButton";
 import { NewUserGuide, OnboardingSheet } from "../../components/Onboarding";
-import { ALL_TIME, LAST_7_DAYS, RANGE_LABELS, RANGE_OPTIONS } from "../../consts";
+import ProfileRadio from "../../../../shared/ProfileRadio";
+import { API_URL, ALL_TIME, LAST_7_DAYS, RANGE_LABELS, RANGE_OPTIONS } from "../../consts";
 import { getLastDays } from "../../lib/date";
 
 dayjs.extend(relativeTime);
@@ -1257,6 +1258,10 @@ export default function Profile() {
                   text={`Check out ${profile?.displayName || profile?.handle}'s music taste on Rocksky 🎵\n${window.location.href}`}
                 />
               </div>
+
+              {profile?.did && (
+                <ProfileRadio key={profile.did} did={profile.did} owner={isOwnProfile} apiUrl={API_URL} />
+              )}
 
               {/* Genres */}
               {genres.length > 0 && (

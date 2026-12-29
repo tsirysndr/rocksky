@@ -1,50 +1,83 @@
-amends  "../../schema/lexicon.pkl"
+amends "../../schema/lexicon.pkl"
 
 lexicon = 1
-id = "app.bsky.actor.profile"
-defs = new Mapping<String, Record> {
-  ["main"] {
+id = "app.rocksky.actor.profile"
+defs = new Mapping<String, BaseType> {
+  ["main"] = new Record {
     type = "record"
-    description = "A declaration of a Bluesky account profile."
     key = "literal:self"
+    description = "The actor's public Rocksky profile."
     `record` {
       type = "object"
       properties {
-        ["displayName"] = new StringType {
-          type = "string"
-          maxGraphemes = 64
-          maxLength = 640
-        }
-        ["description"] = new StringType {
-          type = "string"
-          description = "Free-form profile description text."
-          maxGraphemes = 256
-          maxLength = 2560
-        }
-        ["avatar"] = new Blob {
-          type = "blob"
-          description = "Small image to be displayed next to posts from account. AKA, 'profile picture'"
-          accept = List("image/png", "image/jpeg")
-          maxSize = 1000000
-        }
-        ["banner"] = new Blob {
-          type = "blob"
-          description = "Larger horizontal image to display behind profile view."
-          accept = List("image/png", "image/jpeg")
-          maxSize = 10000000
-        }
-        ["labels"] = new Union {
-          type = "union"
-          description = "Self-label values, specific to the Bluesky application, on the overall account."
-          refs = List("com.atproto.label.defs#selfLabels")
-        }
-        ["joinedViaStarterPack"] = new Ref {
+        ["liveRadio"] = new Ref {
           type = "ref"
-          ref = "com.atproto.repo.strongRef"
+          ref = "#liveRadio"
         }
-        ["createdAt"] = new StringType {
+        ["theme"] = new StringType {
           type = "string"
-          format = "datetime"
+          description = "Selected built-in or custom theme identifier."
+          minLength = 1
+          maxLength = 64
+        }
+        ["djEq"] = new Ref {
+          type = "ref"
+          ref = "#djEq"
+        }
+      }
+    }
+  }
+  ["liveRadio"] = new ObjectType {
+    type = "object"
+    description = "A live radio station linked from the actor's profile."
+    required = List("title", "url")
+    properties {
+      ["title"] = new StringType {
+        type = "string"
+        minLength = 1
+        maxGraphemes = 80
+        maxLength = 320
+      }
+      ["url"] = new StringType {
+        type = "string"
+        format = "uri"
+        maxLength = 2048
+      }
+    }
+  }
+  ["djEq"] = new ObjectType {
+    type = "object"
+    required = List("a", "b")
+    properties {
+      for (deck in List("a", "b")) {
+        [deck] = new Ref {
+          type = "ref"
+          ref = "#channelEq"
+        }
+      }
+    }
+  }
+  ["channelEq"] = new ObjectType {
+    type = "object"
+    description = "High, mid and low bands in order. EQ values are thousandths of normalized knob travel."
+    required = List("eq", "kills")
+    properties {
+      ["eq"] = new Array {
+        type = "array"
+        minLength = 3
+        maxLength = 3
+        items = new IntegerType {
+          type = "integer"
+          minimum = -1000
+          maximum = 1000
+        }
+      }
+      ["kills"] = new Array {
+        type = "array"
+        minLength = 3
+        maxLength = 3
+        items = new BooleanType {
+          type = "boolean"
         }
       }
     }

@@ -728,6 +728,94 @@ export const schemaDict = {
       },
     },
   },
+  AppRockskyActorProfile: {
+    lexicon: 1,
+    id: "app.rocksky.actor.profile",
+    defs: {
+      main: {
+        type: "record",
+        description: "The actor's public Rocksky profile.",
+        key: "literal:self",
+        record: {
+          type: "object",
+          properties: {
+            liveRadio: {
+              type: "ref",
+              ref: "lex:app.rocksky.actor.profile#liveRadio",
+            },
+            theme: {
+              type: "string",
+              description: "Selected built-in or custom theme identifier.",
+              minLength: 1,
+              maxLength: 64,
+            },
+            djEq: {
+              type: "ref",
+              ref: "lex:app.rocksky.actor.profile#djEq",
+            },
+          },
+        },
+      },
+      liveRadio: {
+        type: "object",
+        description: "A live radio station linked from the actor's profile.",
+        required: ["title", "url"],
+        properties: {
+          title: {
+            type: "string",
+            maxGraphemes: 80,
+            minLength: 1,
+            maxLength: 320,
+          },
+          url: {
+            type: "string",
+            maxLength: 2048,
+            format: "uri",
+          },
+        },
+      },
+      djEq: {
+        type: "object",
+        required: ["a", "b"],
+        properties: {
+          a: {
+            type: "ref",
+            ref: "lex:app.rocksky.actor.profile#channelEq",
+          },
+          b: {
+            type: "ref",
+            ref: "lex:app.rocksky.actor.profile#channelEq",
+          },
+        },
+      },
+      channelEq: {
+        type: "object",
+        description:
+          "High, mid and low bands in order. EQ values are thousandths of normalized knob travel.",
+        required: ["eq", "kills"],
+        properties: {
+          eq: {
+            type: "array",
+            minLength: 3,
+            maxLength: 3,
+            items: {
+              type: "integer",
+              maximum: 1000,
+              minimum: -1000,
+            },
+          },
+          kills: {
+            type: "array",
+            minLength: 3,
+            maxLength: 3,
+            items: {
+              type: "boolean",
+            },
+          },
+        },
+      },
+    },
+  },
   AppRockskyActorStatus: {
     lexicon: 1,
     id: "app.rocksky.actor.status",
@@ -13324,6 +13412,7 @@ export const ids = {
   AppRockskyActorGetActorSongs: "app.rocksky.actor.getActorSongs",
   AppRockskyActorGetProfile: "app.rocksky.actor.getProfile",
   AppBskyActorProfile: "app.bsky.actor.profile",
+  AppRockskyActorProfile: "app.rocksky.actor.profile",
   AppRockskyActorStatus: "app.rocksky.actor.status",
   AppRockskyAlbum: "app.rocksky.album",
   AppRockskyAlbumDefs: "app.rocksky.album.defs",
