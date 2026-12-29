@@ -83,6 +83,14 @@ pub async fn authenticate(
     headers: &HeaderMap,
 ) -> Result<Caller, ApiError> {
     let token = bearer(headers).ok_or_else(|| ApiError::unauthorized("Unauthorized"))?;
+    authenticate_token(store, secret, token).await
+}
+
+pub(crate) async fn authenticate_token(
+    store: &dyn Store,
+    secret: &str,
+    token: String,
+) -> Result<Caller, ApiError> {
     let claims = decode(secret, &token).map_err(|err| ApiError::unauthorized(err.to_string()))?;
     if claims.is_access_token() {
         if let Some(jti) = claims.jti.as_deref() {

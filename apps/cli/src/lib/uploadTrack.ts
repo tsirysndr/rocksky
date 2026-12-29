@@ -1,3 +1,4 @@
+import { finishUpload, type UploadReceipt } from "../../../shared/upload-job";
 import axios from "axios";
 import { ROCKSKY_API_URL } from "client";
 import FormData from "form-data";
@@ -74,7 +75,7 @@ export async function uploadTrack(
     form.append("storage_provider_id", storageProviderId);
   }
 
-  const response = await axios.post<UploadResult>(
+  const response = await axios.post<UploadResult | UploadReceipt>(
     `${ROCKSKY_API_URL}/uploads/track`,
     form,
     {
@@ -91,7 +92,13 @@ export async function uploadTrack(
     },
   );
 
-  return response.data;
+  return finishUpload<UploadResult>(
+    response.data,
+    (id) => axios.get(`${ROCKSKY_API_URL}/uploads/jobs/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      timeout: 15000,
+    }),
+  );
 }
 
 export interface StorageProvider {

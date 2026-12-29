@@ -3,7 +3,7 @@
 //!
 //! `POST /uploads/track` and `GET /uploads/:id/stream` move whole audio files,
 //! so they run on the host with the fast link to object storage rather than
-//! behind the main API. Everything else under `/uploads` stays with the API.
+//! behind the main API. Route `GET /uploads/jobs/:id` to the same instance.
 //!
 //! The catalogue (the `tracks`/`albums`/`artists` rows and the records on the
 //! user's PDS) is still written by the API: it owns the OAuth sessions, and a
@@ -21,6 +21,7 @@ pub mod config;
 pub mod crypto;
 pub mod error;
 pub mod ingest;
+mod queue;
 pub mod state;
 pub mod storage;
 pub mod store;
@@ -33,13 +34,16 @@ use axum::routing::{get, post};
 use axum::Router;
 use state::AppState;
 
-pub fn router(state: AppState) -> Router {
+pub async fn router(state: AppState) -> anyhow::Result<Router> {
+    let queue = queue::Queue::start(state.clone()).await?;
     // Multipart framing and the other form fields need a little room beyond
     // the file itself.
     let body_limit = state.config.max_file_bytes + 1024 * 1024;
-    Router::new()
+    Ok(Router::new()
         .route("/health", get(|| async { "ok" }))
         .route("/uploads/track", post(ingest::upload_track))
+        .route("/uploads/jobs/{id}", get(queue::status))
+        .layer(axum::Extension(queue))
         .route("/uploads/stream-token", get(stream::token))
         .route(
             "/uploads/{id}/stream",
@@ -47,5 +51,5 @@ pub fn router(state: AppState) -> Router {
         )
         .layer(DefaultBodyLimit::max(body_limit))
         .layer(tower_http::trace::TraceLayer::new_for_http())
-        .with_state(state)
+        .with_state(state))
 }

@@ -16,6 +16,8 @@ pub struct Analysis {
 
 #[derive(Default, Debug)]
 pub struct State {
+    pub lose_insert_reply: bool,
+    pub fail_lookup: bool,
     pub tokens: Vec<String>,
     /// did → user id
     pub users: HashMap<String, String>,
@@ -69,7 +71,11 @@ impl Store for MemoryStore {
     }
 
     async fn user_id_by_did(&self, did: &str) -> Result<Option<String>> {
-        Ok(self.state.lock().unwrap().users.get(did).cloned())
+        let mut state = self.state.lock().unwrap();
+        if std::mem::take(&mut state.fail_lookup) {
+            anyhow::bail!("connection failed");
+        }
+        Ok(state.users.get(did).cloned())
     }
 
     async fn user_exists(&self, user_id: &str) -> Result<bool> {
@@ -82,7 +88,7 @@ impl Store for MemoryStore {
             .any(|id| id == user_id))
     }
 
-    async fn duplicate_upload(&self, user_id: &str, r2_key: &str) -> Result<Option<String>> {
+    async fn duplicate_upload(&self, user_id: &str, r2_key: &str) -> Result<Option<UploadRow>> {
         Ok(self
             .state
             .lock()
@@ -90,7 +96,10 @@ impl Store for MemoryStore {
             .uploads
             .iter()
             .find(|(_, u)| u.user_id == user_id && u.r2_key == r2_key)
-            .map(|(id, _)| id.clone()))
+            .map(|(id, _)| UploadRow {
+                id: id.clone(),
+                uploaded_at: Utc::now(),
+            }))
     }
 
     async fn storage_provider(&self, user_id: &str, id: &str) -> Result<Option<ProviderRow>> {
@@ -108,6 +117,9 @@ impl Store for MemoryStore {
         let mut state = self.state.lock().unwrap();
         let id = format!("upload_{}", state.uploads.len() + 1);
         state.uploads.push((id.clone(), upload.clone()));
+        if std::mem::take(&mut state.lose_insert_reply) {
+            anyhow::bail!("connection lost after commit");
+        }
         Ok(UploadRow {
             id,
             uploaded_at: Utc::now(),

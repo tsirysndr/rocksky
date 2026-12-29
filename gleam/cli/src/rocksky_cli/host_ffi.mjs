@@ -41,7 +41,21 @@ export const upload=async(url,token,file,mime,storage,progress)=>{
   const size=fs.statSync(file).size,form=new FormData();
   form.append('file',fs.createReadStream(file),{filename:path.basename(file),contentType:mime,knownLength:size});
   if(storage)form.append('storage_provider_id',storage);
-  const response=await axios.post(url,form,{headers:{...form.getHeaders(),Authorization:`Bearer ${token}`},maxBodyLength:Infinity,maxContentLength:Infinity,onUploadProgress:e=>progress(Math.min(100,Math.round(e.loaded*100/(e.total||size))))});
+  let response=await axios.post(url,form,{headers:{...form.getHeaders(),Authorization:`Bearer ${token}`},maxBodyLength:Infinity,maxContentLength:Infinity,onUploadProgress:e=>progress(Math.min(100,Math.round(e.loaded*100/(e.total||size))))});
+  if (response.data.jobId) {
+    const job = new URL("jobs/" + encodeURIComponent(response.data.jobId), url).href;
+    let failures = 0;
+    do {
+      await new Promise(resolve => setTimeout(resolve, Math.min(15000, 1000 * 2 ** failures)));
+      try {
+        response = await axios.get(job, { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 });
+        failures = 0;
+      } catch (error) {
+        const reply = error.response;
+        if (reply?.data?.status === "failed" || (reply && reply.status < 500 && ![408, 429].includes(reply.status)) || ++failures >= 8) throw error;
+      }
+    } while (failures || response.status === 202);
+  }
   return new Ok(response.data);
  }catch(e){return new GleamError(`${e.response?.status??''} ${e.response?.data?.message??e.message}`);}
 };

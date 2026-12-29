@@ -26,6 +26,8 @@ pub enum ObjectError {
     },
     #[error("{0}")]
     S3(String),
+    #[error("{0}")]
+    Rejected(String),
 }
 
 #[async_trait]

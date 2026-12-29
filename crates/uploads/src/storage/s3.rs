@@ -146,7 +146,14 @@ impl Objects for S3Objects {
         bucket
             .put_object_with_content_type(key, bytes, mime)
             .await
-            .map_err(|e| ObjectError::S3(describe_failure(&e)))?;
+            .map_err(|e| match &e {
+                s3::error::S3Error::HttpFailWithBody(status, _)
+                    if *status < 500 && !matches!(*status, 408 | 429) =>
+                {
+                    ObjectError::Rejected(describe_failure(&e))
+                }
+                _ => ObjectError::S3(describe_failure(&e)),
+            })?;
         Ok(())
     }
 

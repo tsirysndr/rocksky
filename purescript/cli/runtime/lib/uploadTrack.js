@@ -42,7 +42,7 @@ async function uploadTrack(token, filePath, onProgress, storageProviderId) {
   if (storageProviderId) {
     form.append("storage_provider_id", storageProviderId);
   }
-  const response = await axios.post(
+  let response = await axios.post(
     `${ROCKSKY_API_URL}/uploads/track`,
     form,
     {
@@ -58,6 +58,20 @@ async function uploadTrack(token, filePath, onProgress, storageProviderId) {
       }
     }
   );
+  if (response.data.jobId) {
+    const job = ROCKSKY_API_URL + "/uploads/jobs/" + encodeURIComponent(response.data.jobId);
+    let failures = 0;
+    do {
+      await new Promise(resolve => setTimeout(resolve, Math.min(15000, 1000 * 2 ** failures)));
+      try {
+        response = await axios.get(job, { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 });
+        failures = 0;
+      } catch (error) {
+        const reply = error.response;
+        if (reply?.data?.status === "failed" || (reply && reply.status < 500 && ![408, 429].includes(reply.status)) || ++failures >= 8) throw error;
+      }
+    } while (failures || response.status === 202);
+  }
   return response.data;
 }
 async function resolveStorageProvider(token, ref) {

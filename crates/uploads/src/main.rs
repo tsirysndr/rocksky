@@ -42,7 +42,7 @@ async fn main() -> Result<()> {
 
     let listener = tokio::net::TcpListener::bind(config.bind).await?;
     tracing::info!(bind = %config.bind, api = %config.api_url, "rocksky-uploads listening");
-    axum::serve(listener, rocksky_uploads::router(state))
+    axum::serve(listener, rocksky_uploads::router(state).await?)
         .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())

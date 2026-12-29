@@ -55,14 +55,18 @@ impl Store for PgStore {
         Ok(exists)
     }
 
-    async fn duplicate_upload(&self, user_id: &str, r2_key: &str) -> Result<Option<String>> {
-        Ok(sqlx::query_scalar(
-            "select xata_id from user_uploads where user_id = $1 and r2_key = $2 limit 1",
+    async fn duplicate_upload(&self, user_id: &str, r2_key: &str) -> Result<Option<UploadRow>> {
+        let row: Option<(String, NaiveDateTime)> = sqlx::query_as(
+            "select xata_id, uploaded_at from user_uploads where user_id = $1 and r2_key = $2 limit 1",
         )
         .bind(user_id)
         .bind(r2_key)
         .fetch_optional(&self.pool)
-        .await?)
+        .await?;
+        Ok(row.map(|(id, uploaded_at)| UploadRow {
+            id,
+            uploaded_at: uploaded_at.and_utc(),
+        }))
     }
 
     async fn storage_provider(&self, user_id: &str, id: &str) -> Result<Option<ProviderRow>> {

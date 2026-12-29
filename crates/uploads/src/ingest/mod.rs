@@ -15,17 +15,20 @@ pub mod validate;
 use crate::auth::{self, Caller};
 use crate::catalogue::{CatalogueError, TrackInput};
 use crate::error::ApiError;
+use crate::queue::{Job, Queue};
 use crate::state::AppState;
 use crate::storage::{Destination, ObjectError};
 use crate::store::NewUpload;
 use crate::typesense::LibraryTrackDocument;
 use axum::extract::{FromRequest, Multipart, Request, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::Json;
+use axum::{Extension, Json};
 use rocksky_audio::Tags;
 use serde::Serialize;
 use serde_json::json;
 use std::path::Path;
+use std::sync::Arc;
+use tokio::io::AsyncWriteExt;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -44,52 +47,85 @@ pub struct TrackSummary {
     pub genre: Option<String>,
 }
 
-struct Submitted {
-    bytes: Vec<u8>,
-    filename: String,
-    storage_provider_id: Option<String>,
+fn invalid_form(_: axum::extract::multipart::MultipartError) -> ApiError {
+    ApiError::bad_request("INVALID_FORM", "Invalid or interrupted multipart form")
 }
 
-async fn read_multipart(mut multipart: Multipart) -> Result<Submitted, ApiError> {
-    let mut bytes = None;
-    let mut filename = String::from("upload");
-    let mut storage_provider_id = None;
-    loop {
-        let field = match multipart.next_field().await {
-            Ok(Some(field)) => field,
-            Ok(None) => break,
-            Err(_) => {
-                return Err(ApiError::bad_request(
-                    "INVALID_FORM",
-                    "Invalid multipart form data",
-                ))
+pub(crate) async fn upload_track(
+    State(state): State<AppState>,
+    Extension(queue): Extension<Arc<Queue>>,
+    headers: HeaderMap,
+    request: Request,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let mut retries = 0;
+    let caller = loop {
+        match auth::authenticate(state.store.as_ref(), &state.config.jwt_secret, &headers).await {
+            Err(e) if e.status.is_server_error() && retries < 3 => {
+                tokio::time::sleep(std::time::Duration::from_millis(250 << retries)).await;
+                retries += 1;
             }
-        };
+            result => break result?,
+        }
+    };
+    let mut multipart = Multipart::from_request(request, &state)
+        .await
+        .map_err(|_| ApiError::bad_request("INVALID_FORM", "Invalid multipart form data"))?;
+    let mut staged = None;
+    let mut filename = String::from("upload");
+    let mut provider = None;
+    while let Some(mut field) = multipart.next_field().await.map_err(invalid_form)? {
         match field.name().unwrap_or_default() {
             "file" => {
-                if let Some(name) = field.file_name() {
-                    filename = name.to_string();
+                if staged.is_some() {
+                    return Err(ApiError::bad_request("INVALID_FORM", "Expected one file"));
                 }
-                let data = field
-                    .bytes()
-                    .await
-                    .map_err(|_| ApiError::bad_request("INVALID_FORM", "Upload interrupted"))?;
-                bytes = Some(data.to_vec());
+                if let Some(name) = field.file_name() {
+                    filename = name.to_owned();
+                }
+                let (file, path) = tempfile::Builder::new()
+                    .prefix("incoming-")
+                    .rand_bytes(32)
+                    .tempfile_in(&state.config.queue_dir)
+                    .map_err(ApiError::internal)?
+                    .into_parts();
+                let mut file = tokio::fs::File::from_std(file);
+                let mut size = 0;
+                let mut prefix = Vec::new();
+                while let Some(chunk) = field.chunk().await.map_err(invalid_form)? {
+                    size += chunk.len();
+                    if size > state.config.max_file_bytes {
+                        return Err(ApiError::new(
+                            StatusCode::PAYLOAD_TOO_LARGE,
+                            "FILE_TOO_LARGE",
+                            "File exceeds upload limit",
+                        ));
+                    }
+                    prefix.extend_from_slice(&chunk[..chunk.len().min(16 - prefix.len())]);
+                    file.write_all(&chunk).await.map_err(ApiError::internal)?;
+                }
+                if rocksky_audio::detect_mime(&prefix).is_none() {
+                    return Err(ApiError::bad_request(
+                        "INVALID_FORMAT",
+                        "Only audio files are accepted (MP3, FLAC, M4A, OGG, WAV, AIFF)",
+                    ));
+                }
+                file.flush().await.map_err(ApiError::internal)?;
+                file.sync_all().await.map_err(ApiError::internal)?;
+                staged = Some(path);
             }
             "storage_provider_id" => {
-                let value = field.text().await.unwrap_or_default();
+                let value = field.text().await.map_err(invalid_form)?;
                 let value = value.trim();
-                storage_provider_id =
-                    (!value.is_empty() && value != "null").then(|| value.to_string());
+                provider = (!value.is_empty() && value != "null").then(|| value.to_owned());
             }
             _ => {}
         }
     }
-    Ok(Submitted {
-        bytes: bytes.ok_or_else(|| ApiError::bad_request("NO_FILE", "No file provided"))?,
-        filename,
-        storage_provider_id,
-    })
+    let path = staged.ok_or_else(|| ApiError::bad_request("NO_FILE", "No file provided"))?;
+    let id = queue.enqueue(caller, path, filename, provider).await?;
+    Ok(Json(
+        json!({"jobId": id, "status": "queued", "statusUrl": format!("/uploads/jobs/{id}")}),
+    ))
 }
 
 /// Everything that happens to the bytes on disk before they are stored:
@@ -99,10 +135,10 @@ struct Prepared {
     stored: Vec<u8>,
 }
 
-fn prepare(bytes: &[u8], extension: &str) -> Result<Prepared, ApiError> {
+fn prepare(source: &Path, extension: &str) -> Result<Prepared, ApiError> {
     let scratch = tempfile::tempdir().map_err(ApiError::internal)?;
     let path: &Path = &scratch.path().join(format!("audio.{extension}"));
-    std::fs::write(path, bytes).map_err(ApiError::internal)?;
+    std::fs::copy(source, path).map_err(ApiError::internal)?;
 
     let tags = rocksky_audio::read_tags(path).map_err(|err| {
         tracing::info!(error = %err, "could not read tags from an upload");
@@ -181,47 +217,45 @@ fn catalogue_error(err: CatalogueError) -> ApiError {
     }
 }
 
-pub async fn upload_track(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    request: Request,
+pub(crate) async fn process(
+    state: &AppState,
+    queue: &Queue,
+    job: &Job,
+    caller: Caller,
 ) -> Result<Json<UploadAccepted>, ApiError> {
-    // Auth before the body is touched, so an anonymous caller gets a 401
-    // whatever they sent.
-    let caller: Caller =
-        auth::authenticate(state.store.as_ref(), &state.config.jwt_secret, &headers).await?;
-    let multipart = Multipart::from_request(request, &state)
-        .await
-        .map_err(|_| ApiError::bad_request("INVALID_FORM", "Invalid multipart form data"))?;
-    let submitted = read_multipart(multipart).await?;
-
-    let mime = rocksky_audio::detect_mime(&submitted.bytes).ok_or_else(|| {
-        ApiError::bad_request(
-            "INVALID_FORMAT",
-            "Only audio files are accepted (MP3, FLAC, M4A, OGG, WAV, AIFF)",
-        )
-    })?;
+    let source = state.config.queue_dir.join(&job.id);
+    let (prepared, mime) = tokio::task::spawn_blocking(move || {
+        use std::io::Read;
+        let mut prefix = [0; 16];
+        let n = std::fs::File::open(&source)
+            .and_then(|mut f| f.read(&mut prefix))
+            .map_err(ApiError::internal)?;
+        let mime = rocksky_audio::detect_mime(&prefix[..n])
+            .ok_or_else(|| ApiError::bad_request("INVALID_FORMAT", "Invalid staged audio"))?;
+        prepare(&source, rocksky_audio::extension_for(mime)).map(|p| (p, mime))
+    })
+    .await
+    .map_err(ApiError::internal)??;
     let extension = rocksky_audio::extension_for(mime);
-
-    let bytes = submitted.bytes;
-    let prepared = tokio::task::spawn_blocking(move || prepare(&bytes, extension))
-        .await
-        .map_err(ApiError::internal)??;
     let Prepared { tags, stored } = prepared;
 
     let key = storage_key(&caller.user_id, &stored, extension);
-    if let Some(upload_id) = state.store.duplicate_upload(&caller.user_id, &key).await? {
+    let existing = state.store.duplicate_upload(&caller.user_id, &key).await?;
+    // After the S3 checkpoint, a row can already exist if the connection
+    // dropped after COMMIT. Resume indexing in that case.
+    let stored_already = job.inserting_key.as_deref() == Some(&key);
+    if let Some(row) = existing.as_ref().filter(|_| !stored_already) {
         return Err(ApiError::new(
             StatusCode::CONFLICT,
             "DUPLICATE_FILE",
             "This exact file is already in your library",
         )
-        .with("uploadId", json!(upload_id)));
+        .with("uploadId", json!(row.id)));
     }
 
     // Storage is resolved before the catalogue is touched, so a missing
     // provider fails without publishing anything.
-    let provider = match submitted.storage_provider_id.as_deref() {
+    let provider = match job.provider.as_deref() {
         None => None,
         Some(id) => Some(
             state
@@ -234,50 +268,71 @@ pub async fn upload_track(
         ),
     };
 
-    let art = store_cover(&state, &tags).await;
-    let track = state
-        .catalogue
-        .ensure(&caller.token, &TrackInput::from_tags(&tags, art))
-        .await
-        .map_err(catalogue_error)?;
-
-    let destination = match &provider {
-        Some(row) => Destination::Provider(row),
-        None => Destination::Managed,
+    let track = match &job.track {
+        Some(track) => serde_json::from_str(track).map_err(ApiError::internal)?,
+        None => {
+            let art = store_cover(state, &tags).await;
+            let track = state
+                .catalogue
+                .ensure(&caller.token, &TrackInput::from_tags(&tags, art))
+                .await
+                .map_err(catalogue_error)?;
+            queue.catalogued(&job.id, &track).await?;
+            track
+        }
     };
-    let metadata = [
-        ("userId", caller.user_id.clone()),
-        ("trackId", track.id.clone()),
-        (
-            "originalFilename",
-            crate::catalogue::percent_encode(&submitted.filename),
-        ),
-    ];
-    state
-        .objects
-        .put_audio(destination, &key, &stored, mime, &metadata)
-        .await
-        .map_err(|err| match err {
-            ObjectError::Credentials { .. } => ApiError::internal(err),
-            ObjectError::S3(message) => {
-                tracing::error!(error = %message, key, "could not store the audio");
-                ApiError::upstream(message)
-            }
-        })?;
 
-    let upload = state
-        .store
-        .insert_upload(&NewUpload {
-            user_id: caller.user_id.clone(),
-            track_id: track.id.clone(),
-            r2_key: key.clone(),
-            mime_type: mime.to_string(),
-            file_size: stored.len() as i64,
-            original_filename: submitted.filename.clone(),
-            storage_provider_id: provider.as_ref().map(|p| p.id.clone()),
-            sample_rate: tags.sample_rate,
-        })
-        .await?;
+    if !stored_already {
+        let destination = match &provider {
+            Some(row) => Destination::Provider(row),
+            None => Destination::Managed,
+        };
+        let metadata = [
+            ("userId", caller.user_id.clone()),
+            ("trackId", track.id.clone()),
+            (
+                "originalFilename",
+                crate::catalogue::percent_encode(&job.filename),
+            ),
+        ];
+        state
+            .objects
+            .put_audio(destination, &key, &stored, mime, &metadata)
+            .await
+            .map_err(|err| match err {
+                ObjectError::Credentials { .. } => ApiError::unprocessable(
+                    "INVALID_STORAGE_CREDENTIALS",
+                    "Cannot read storage credentials",
+                ),
+                ObjectError::Rejected(message) => {
+                    ApiError::unprocessable("STORAGE_REJECTED", message)
+                }
+                ObjectError::S3(message) => {
+                    tracing::error!(error = %message, key, "could not store the audio");
+                    ApiError::upstream(message)
+                }
+            })?;
+
+        queue.inserting(&job.id, &key).await?;
+    }
+    let upload = match existing {
+        Some(row) => row,
+        None => {
+            state
+                .store
+                .insert_upload(&NewUpload {
+                    user_id: caller.user_id.clone(),
+                    track_id: track.id.clone(),
+                    r2_key: key.clone(),
+                    mime_type: mime.to_string(),
+                    file_size: stored.len() as i64,
+                    original_filename: job.filename.clone(),
+                    storage_provider_id: provider.as_ref().map(|p| p.id.clone()),
+                    sample_rate: tags.sample_rate,
+                })
+                .await?
+        }
+    };
 
     tracing::info!(
         did = %caller.did,
@@ -312,7 +367,7 @@ pub async fn upload_track(
         r2_key: key,
         mime_type: mime.to_string(),
         file_size: stored.len() as i64,
-        original_filename: Some(submitted.filename),
+        original_filename: Some(job.filename.clone()),
         uploaded_at: upload.uploaded_at.timestamp_millis(),
         mb_id: track.mb_id.clone(),
         track_number: track.track_number,
@@ -325,8 +380,12 @@ pub async fn upload_track(
         }
     });
 
-    Ok(Json(UploadAccepted {
-        upload_id: upload.id,
+    Ok(accepted(upload.id, track))
+}
+
+fn accepted(upload_id: String, track: crate::catalogue::CatalogueTrack) -> Json<UploadAccepted> {
+    Json(UploadAccepted {
+        upload_id,
         track_id: track.id,
         track: TrackSummary {
             title: track.title,
@@ -335,7 +394,7 @@ pub async fn upload_track(
             duration: track.duration,
             genre: track.genre,
         },
-    }))
+    })
 }
 
 #[cfg(test)]

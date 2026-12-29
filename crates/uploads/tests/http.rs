@@ -25,6 +25,8 @@ const USER: &str = "user_alice";
 
 struct Harness {
     app: Router,
+    dir: tempfile::TempDir,
+    state: AppState,
     store: Arc<MemoryStore>,
     objects: Arc<MemoryObjects>,
     catalogue: Arc<MemoryCatalogue>,
@@ -36,7 +38,10 @@ fn config() -> Config {
     let env = HashMap::from([
         ("XATA_POSTGRES_URL", "postgres://x@127.0.0.1/xata"),
         ("JWT_SECRET", SECRET),
-        ("STORAGE_ENCRYPTION_KEY", "k"),
+        (
+            "STORAGE_ENCRYPTION_KEY",
+            "abababababababababababababababababababababababababababababababab",
+        ),
         ("S3_ENDPOINT", "https://r2.example"),
         ("S3_ACCESS_KEY_ID", "a"),
         ("S3_SECRET_ACCESS_KEY", "b"),
@@ -56,14 +61,18 @@ fn indexed_track() -> CatalogueTrack {
     .unwrap()
 }
 
-fn harness() -> Harness {
+async fn harness() -> Harness {
+    let dir = tempfile::tempdir().unwrap();
+    let mut config = config();
+    config.max_attempts = 2;
+    config.queue_dir = dir.path().into();
     let store = Arc::new(MemoryStore::with_user(DID, USER));
     let objects = Arc::new(MemoryObjects::default());
     let catalogue = Arc::new(MemoryCatalogue::returning(indexed_track()));
     let tokens = Arc::new(MemoryTokens::default());
     let index = Arc::new(MemoryIndex::default());
     let state = AppState {
-        config: Arc::new(config()),
+        config: Arc::new(config),
         store: store.clone(),
         objects: objects.clone(),
         catalogue: catalogue.clone(),
@@ -72,7 +81,9 @@ fn harness() -> Harness {
         http: reqwest::Client::new(),
     };
     Harness {
-        app: rocksky_uploads::router(state),
+        app: rocksky_uploads::router(state.clone()).await.unwrap(),
+        dir,
+        state,
         store,
         objects,
         catalogue,
@@ -128,6 +139,50 @@ async fn post_upload(
     token: Option<&str>,
     parts: &[(&str, Option<&str>, &[u8])],
 ) -> (StatusCode, serde_json::Value) {
+    let (status, body) = submit(app, token, parts).await;
+    if !status.is_success() {
+        return (status, body);
+    }
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(body["status"], "queued");
+    wait_for_job(app, token.unwrap(), body["statusUrl"].as_str().unwrap()).await
+}
+
+async fn get_job(app: &Router, token: &str, url: &str) -> (StatusCode, serde_json::Value) {
+    let response = app
+        .clone()
+        .oneshot(
+            Request::get(url)
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, serde_json::from_slice(&bytes).unwrap())
+}
+
+async fn wait_for_job(app: &Router, token: &str, url: &str) -> (StatusCode, serde_json::Value) {
+    tokio::time::timeout(std::time::Duration::from_secs(20), async {
+        loop {
+            let result = get_job(app, token, url).await;
+            if result.0 != StatusCode::ACCEPTED {
+                return result;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("job timed out")
+}
+
+async fn submit(
+    app: &Router,
+    token: Option<&str>,
+    parts: &[(&str, Option<&str>, &[u8])],
+) -> (StatusCode, serde_json::Value) {
     let (content_type, body) = multipart(parts);
     let mut request = Request::post("/uploads/track").header(header::CONTENT_TYPE, content_type);
     if let Some(token) = token {
@@ -146,7 +201,7 @@ async fn post_upload(
 
 #[tokio::test]
 async fn uploading_requires_authentication() {
-    let h = harness();
+    let h = harness().await;
     let (status, body) = post_upload(&h.app, None, &[("file", Some("a.mp3"), b"ID3\x04")]).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "Unauthorized");
@@ -154,7 +209,7 @@ async fn uploading_requires_authentication() {
 
 #[tokio::test]
 async fn an_anonymous_post_without_a_body_is_still_a_401() {
-    let h = harness();
+    let h = harness().await;
     let response = h
         .app
         .clone()
@@ -166,7 +221,7 @@ async fn an_anonymous_post_without_a_body_is_still_a_401() {
 
 #[tokio::test]
 async fn a_signed_in_post_without_multipart_is_a_400() {
-    let h = harness();
+    let h = harness().await;
     let response = h
         .app
         .clone()
@@ -186,7 +241,7 @@ async fn a_signed_in_post_without_multipart_is_a_400() {
 
 #[tokio::test]
 async fn a_revoked_access_token_is_refused_but_a_live_one_works() {
-    let h = harness();
+    let h = harness().await;
     let claims = Claims {
         did: Some(DID.into()),
         jti: Some("jti_1".into()),
@@ -206,7 +261,7 @@ async fn a_revoked_access_token_is_refused_but_a_live_one_works() {
 
 #[tokio::test]
 async fn an_unknown_account_cannot_upload() {
-    let h = harness();
+    let h = harness().await;
     let token = auth::mint(
         SECRET,
         &Claims {
@@ -220,7 +275,7 @@ async fn an_unknown_account_cannot_upload() {
 
 #[tokio::test]
 async fn a_request_with_no_file_is_rejected() {
-    let h = harness();
+    let h = harness().await;
     let (status, body) =
         post_upload(&h.app, Some(&session_token()), &[("other", None, b"x")]).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -230,7 +285,7 @@ async fn a_request_with_no_file_is_rejected() {
 
 #[tokio::test]
 async fn a_non_audio_file_is_refused_whatever_its_name() {
-    let h = harness();
+    let h = harness().await;
     let (status, body) = post_upload(
         &h.app,
         Some(&session_token()),
@@ -249,7 +304,7 @@ async fn a_non_audio_file_is_refused_whatever_its_name() {
 
 #[tokio::test]
 async fn audio_shaped_rubbish_reports_a_parse_failure() {
-    let h = harness();
+    let h = harness().await;
     let (status, body) = post_upload(
         &h.app,
         Some(&session_token()),
@@ -273,7 +328,7 @@ async fn audio_shaped_rubbish_reports_a_parse_failure() {
 
 #[tokio::test]
 async fn an_untagged_file_is_told_to_tag_first() {
-    let h = harness();
+    let h = harness().await;
     let (status, body) = post_upload(
         &h.app,
         Some(&session_token()),
@@ -290,7 +345,7 @@ async fn an_untagged_file_is_told_to_tag_first() {
 
 #[tokio::test]
 async fn a_partially_tagged_file_names_the_missing_fields() {
-    let h = harness();
+    let h = harness().await;
     let (status, body) = post_upload(
         &h.app,
         Some(&session_token()),
@@ -309,7 +364,7 @@ async fn a_partially_tagged_file_names_the_missing_fields() {
 
 #[tokio::test]
 async fn a_tagged_file_is_stored_catalogued_and_indexed() {
-    let h = harness();
+    let h = harness().await;
     let file = fixture("tagged.mp3");
     let (status, body) = post_upload(
         &h.app,
@@ -384,7 +439,7 @@ async fn a_tagged_file_is_stored_catalogued_and_indexed() {
 
 #[tokio::test]
 async fn the_same_bytes_twice_is_a_conflict_that_names_the_first_upload() {
-    let h = harness();
+    let h = harness().await;
     let file = fixture("tagged.mp3");
     let (first, _) = post_upload(
         &h.app,
@@ -412,7 +467,7 @@ async fn the_same_bytes_twice_is_a_conflict_that_names_the_first_upload() {
 
 #[tokio::test]
 async fn a_bring_your_own_bucket_is_used_when_named() {
-    let h = harness();
+    let h = harness().await;
     h.store.add_provider(
         USER,
         ProviderRow {
@@ -445,7 +500,7 @@ async fn a_bring_your_own_bucket_is_used_when_named() {
 
 #[tokio::test]
 async fn an_unknown_provider_fails_before_anything_is_written() {
-    let h = harness();
+    let h = harness().await;
     let file = fixture("tagged.mp3");
     let (status, body) = post_upload(
         &h.app,
@@ -464,9 +519,8 @@ async fn an_unknown_provider_fails_before_anything_is_written() {
 
 #[tokio::test]
 async fn a_storage_failure_is_reported_and_leaves_no_row() {
-    let h = harness();
-    *h.objects.fail_audio.lock().unwrap() =
-        Some("The bucket refused these credentials (403).".into());
+    let h = harness().await;
+    *h.objects.fail_audio.lock().unwrap() = Some("Storage unavailable".into());
     let file = fixture("tagged.mp3");
     let (status, body) = post_upload(
         &h.app,
@@ -476,13 +530,15 @@ async fn a_storage_failure_is_reported_and_leaves_no_row() {
     .await;
     assert_eq!(status, StatusCode::BAD_GATEWAY, "{body}");
     assert_eq!(body["error"], "UPSTREAM_FAILURE");
-    assert!(body["message"].as_str().unwrap().contains("403"));
+    assert_eq!(body["message"], "Storage unavailable");
+    assert_eq!(body["attempts"], 2);
+    assert_eq!(h.catalogue.calls().len(), 1);
     assert!(h.store.uploads().is_empty());
 }
 
 #[tokio::test]
 async fn a_catalogue_rejection_is_passed_through() {
-    let h = harness();
+    let h = harness().await;
     *h.catalogue.fail.lock().unwrap() =
         Some(rocksky_uploads::catalogue::CatalogueError::Rejected {
             status: 422,
@@ -496,6 +552,7 @@ async fn a_catalogue_rejection_is_passed_through() {
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+    assert_eq!(body["attempts"], 1);
     assert_eq!(body["error"], "PdsSessionExpired");
     assert_eq!(body["message"], "Please sign in again");
     assert_eq!(h.objects.puts().len(), 1, "only the cover was stored");
@@ -570,7 +627,7 @@ async fn seed_upload(store: &MemoryStore) -> String {
 
 #[tokio::test]
 async fn streaming_proxies_the_object_with_range_support() {
-    let h = harness();
+    let h = harness().await;
     let base = object_server(b"0123456789").await;
     *h.objects.presign_base.lock().unwrap() = base;
     let id = seed_upload(&h.store).await;
@@ -613,7 +670,7 @@ async fn streaming_proxies_the_object_with_range_support() {
 
 #[tokio::test]
 async fn a_stream_token_stands_in_for_the_bearer() {
-    let h = harness();
+    let h = harness().await;
     let base = object_server(b"abc").await;
     *h.objects.presign_base.lock().unwrap() = base;
     let id = seed_upload(&h.store).await;
@@ -663,7 +720,7 @@ async fn a_stream_token_stands_in_for_the_bearer() {
 
 #[tokio::test]
 async fn another_users_upload_is_not_found() {
-    let h = harness();
+    let h = harness().await;
     let id = seed_upload(&h.store).await;
     let other = auth::mint(
         SECRET,
@@ -694,7 +751,7 @@ async fn another_users_upload_is_not_found() {
 
 #[tokio::test]
 async fn preflight_allows_range_requests() {
-    let h = harness();
+    let h = harness().await;
     let response = h
         .app
         .clone()
@@ -716,4 +773,115 @@ async fn preflight_allows_range_requests() {
         .to_str()
         .unwrap()
         .contains("Range"));
+}
+
+#[tokio::test]
+async fn an_interrupted_job_resumes_from_disk_and_only_the_owner_can_read_it() {
+    let h = harness().await;
+    let token = session_token();
+    let db = sqlx::SqlitePool::connect_with(
+        sqlx::sqlite::SqliteConnectOptions::new().filename(h.dir.path().join("jobs.sqlite3")),
+    )
+    .await
+    .unwrap();
+    // Simulate a process exit in the middle of an attempt.
+    drop(h.app);
+    // Let the previous worker finish its last idle query and release the spool.
+    let lock = std::fs::File::open(h.dir.path().join("worker.lock")).unwrap();
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while lock.try_lock().is_err() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let id = format!("incoming-{}", "a".repeat(32));
+    std::fs::write(h.dir.path().join(&id), fixture("tagged.mp3")).unwrap();
+    let encrypted =
+        rocksky_uploads::crypto::encrypt_credential(&h.state.config.storage_encryption_key, &token)
+            .unwrap();
+    sqlx::query("INSERT INTO jobs(id,owner,token,filename,status,attempts) VALUES (?,?,?,'song.mp3','processing',1)")
+        .bind(&id).bind(USER).bind(encrypted).execute(&db).await.unwrap();
+    drop(lock);
+    let app = rocksky_uploads::router(h.state.clone()).await.unwrap();
+    assert!(rocksky_uploads::router(h.state.clone()).await.is_err());
+    let url = format!("/uploads/jobs/{id}");
+    let (code, body) = wait_for_job(&app, &token, &url).await;
+    assert_eq!(code, StatusCode::OK, "{body}");
+    assert_eq!(body["attempts"], 2);
+    assert_eq!(body["status"], "completed");
+    assert_eq!(h.store.uploads().len(), 1);
+    tokio::time::timeout(std::time::Duration::from_secs(3), async {
+        while h.dir.path().join(&id).exists() {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(token) FROM jobs")
+        .fetch_one(&db)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 0);
+    h.store
+        .state
+        .lock()
+        .unwrap()
+        .users
+        .insert("did:plc:bob".into(), "bob".into());
+    let other = auth::mint(
+        SECRET,
+        &Claims {
+            did: Some("did:plc:bob".into()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(get_job(&app, &other, &url).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn brief_database_outages_do_not_drop_or_duplicate_a_track() {
+    let h = harness().await;
+    h.store.state.lock().unwrap().fail_lookup = true;
+    h.store.state.lock().unwrap().lose_insert_reply = true;
+    let (status, body) = post_upload(
+        &h.app,
+        Some(&session_token()),
+        &[("file", Some("a.mp3"), &fixture("tagged.mp3"))],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["attempts"], 2);
+    assert_eq!(body["uploadId"], "upload_1");
+    assert_eq!(h.store.uploads().len(), 1);
+    assert_eq!(h.catalogue.calls().len(), 1);
+    assert_eq!(h.objects.puts().len(), 2);
+}
+
+#[tokio::test]
+async fn receipt_precedes_catalogue_recovery() {
+    let h = harness().await;
+    *h.catalogue.fail.lock().unwrap() = Some(
+        rocksky_uploads::catalogue::CatalogueError::Unavailable("offline".into()),
+    );
+    let token = session_token();
+    let (status, receipt) = submit(
+        &h.app,
+        Some(&token),
+        &[("file", Some("a.mp3"), &fixture("tagged.mp3"))],
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(receipt.get("uploadId").is_none());
+    assert!(h
+        .dir
+        .path()
+        .join(receipt["jobId"].as_str().unwrap())
+        .exists());
+    let url = receipt["statusUrl"].as_str().unwrap();
+    assert_eq!(get_job(&h.app, &token, url).await.0, StatusCode::ACCEPTED);
+    let (code, result) = wait_for_job(&h.app, &token, url).await;
+    assert_eq!(code, StatusCode::OK, "{result}");
+    assert_eq!(result["attempts"], 2);
+    assert_eq!(h.store.uploads().len(), 1);
 }

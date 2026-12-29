@@ -51,8 +51,8 @@ pub trait Store: Send + Sync {
     async fn access_token_exists(&self, jti: &str) -> Result<bool>;
     async fn user_id_by_did(&self, did: &str) -> Result<Option<String>>;
     async fn user_exists(&self, user_id: &str) -> Result<bool>;
-    /// The id of an upload this user already made of exactly these bytes.
-    async fn duplicate_upload(&self, user_id: &str, r2_key: &str) -> Result<Option<String>>;
+    /// An upload this user already made of exactly these bytes.
+    async fn duplicate_upload(&self, user_id: &str, r2_key: &str) -> Result<Option<UploadRow>>;
     async fn storage_provider(&self, user_id: &str, id: &str) -> Result<Option<ProviderRow>>;
     async fn insert_upload(&self, upload: &NewUpload) -> Result<UploadRow>;
     async fn upload_object(&self, id: &str, user_id: &str) -> Result<Option<StoredObject>>;

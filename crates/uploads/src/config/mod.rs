@@ -40,6 +40,8 @@ pub struct Config {
     pub typesense: TypesenseConfig,
     /// Base URL of the Gleam API that owns the catalogue.
     pub api_url: String,
+    pub max_attempts: i64,
+    pub queue_dir: std::path::PathBuf,
     pub max_file_bytes: usize,
 }
 
@@ -72,7 +74,12 @@ impl Config {
             .parse()
             .context("TYPESENSE_PORT is not a number")?;
 
+        let max_attempts = or("UPLOADS_MAX_ATTEMPTS", "8")
+            .parse()
+            .context("UPLOADS_MAX_ATTEMPTS must be a positive integer")?;
+        anyhow::ensure!(max_attempts > 0, "UPLOADS_MAX_ATTEMPTS must be positive");
         Ok(Self {
+            max_attempts,
             bind,
             database_url,
             redis_url: or("REDIS_URL", "redis://localhost:6379"),
@@ -98,6 +105,7 @@ impl Config {
             api_url: or("ROCKSKY_API_URL", "https://api.rocksky.app")
                 .trim_end_matches('/')
                 .to_string(),
+            queue_dir: or("UPLOADS_QUEUE_DIR", "rocksky-upload-queue").into(),
             max_file_bytes,
         })
     }

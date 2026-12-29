@@ -1,12 +1,6 @@
-export type UploadReceipt = { jobId: string; status: "queued" };
-
 // Older servers return a finished track directly. Never replay a multipart
 // POST on a polling failure. The server already owns the file.
-export async function finishUpload<T extends { uploadId: string }>(
-  receipt: T | UploadReceipt,
-  read: (id: string) => Promise<{ status: number; data: T | { status: string } }>,
-  signal?: AbortSignal,
-): Promise<T> {
+export async function finishUpload(receipt, read, signal) {
   if ("uploadId" in receipt) return receipt;
   const id = encodeURIComponent(receipt.jobId);
   let failures = 0;
@@ -23,13 +17,17 @@ export async function finishUpload<T extends { uploadId: string }>(
       failures = 0;
       delay = Math.min(3000, delay + 500);
     } catch (error) {
-      const { response } = error as {
-        response?: { status: number; data?: { status?: string } };
-      };
+      const response = error?.response;
       // A terminal job error retains the original HTTP error and message.
-      if (signal?.aborted || response?.data?.status === "failed" ||
-          (response && response.status < 500 && ![408, 429].includes(response.status)) ||
-          ++failures >= 8) throw error;
+      if (
+        signal?.aborted ||
+        response?.data?.status === "failed" ||
+        (response &&
+          response.status < 500 &&
+          ![408, 429].includes(response.status)) ||
+        ++failures >= 8
+      )
+        throw error;
       delay = Math.min(15000, delay * 2);
     }
   }
