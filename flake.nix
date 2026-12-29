@@ -311,8 +311,8 @@
         # and copy the hash from the mismatch error.
         bunNodeModulesHash =
           {
-            aarch64-darwin = "sha256-eG3SR0kgVIZvgaF4b58Lf1iA3fZt6wWzlZaG0mJh3VM=";
-            x86_64-linux = "sha256-YiF9mTl90UIGZwhFFEiuKUTI37HysMz1GF++DOtjQVM=";
+            aarch64-darwin = lib.fakeHash;
+            x86_64-linux = "sha256-zo4q8JUcGzHYc+alZcHAuyWzs99AIIoOJXhcouDbo7Y=";
             aarch64-linux = "sha256-t4r8fE3scUf/Y1lzUojpiLIK5zYGgzZ/E6PCbn6uwJE=";
           }
           .${system} or lib.fakeHash;
@@ -368,6 +368,7 @@
               # node_modules/@rocksky/* relative to the repository root.
               (fs.difference ./packages/themes (fs.maybeMissing ./packages/themes/node_modules))
               (fs.difference ./packages/dj-engine (fs.maybeMissing ./packages/dj-engine/node_modules))
+              (fs.difference ./packages/actor-profile (fs.maybeMissing ./packages/actor-profile/node_modules))
               # The Gleam protocol ships its bundled dist/, so gleam is not needed here.
               (fs.difference ./packages/dj-protocol (fs.unions [
                 (fs.maybeMissing ./packages/dj-protocol/node_modules)
