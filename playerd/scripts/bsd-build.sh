@@ -105,6 +105,9 @@ for _ in $(seq 1 60); do
 done
 [ -n "$ready" ] || { log "the guest agent never answered"; "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2; exit 1; }
 "$bsdkrun" exec "$id" uname -a
+# A microVM has no real-time clock worth trusting; TLS certificates look
+# "not yet valid" until the guest is told the time.
+"$bsdkrun" exec "$id" date -u "$(date -u +%Y%m%d%H%M.%S)" >/dev/null
 
 log "preparing the build disk and the toolchain"
 "$bsdkrun" exec "$id" sh -c "$prepare"
