@@ -20488,15 +20488,14 @@ pub fn encode_rocksky_actor_profile_dj_eq(
 }
 
 pub type RockskyActorProfileLiveRadio {
-  RockskyActorProfileLiveRadio(title: String, url: String)
+  RockskyActorProfileLiveRadio(title: Option(String), url: String)
 }
 
 /// Construct with required fields; optional fields default to None.
 pub fn new_rocksky_actor_profile_live_radio(
-  title: String,
   url: String,
 ) -> RockskyActorProfileLiveRadio {
-  RockskyActorProfileLiveRadio(title: title, url: url)
+  RockskyActorProfileLiveRadio(title: None, url: url)
 }
 
 pub fn rocksky_actor_profile_live_radio_decoder() -> decode.Decoder(
@@ -20504,7 +20503,11 @@ pub fn rocksky_actor_profile_live_radio_decoder() -> decode.Decoder(
 ) {
   use <- decode.recursive
   use _ <- decode.then(decode.dict(decode.string, decode.dynamic))
-  use title <- decode.field("title", decode.string)
+  use title <- decode.optional_field(
+    "title",
+    None,
+    decode.optional(decode.string),
+  )
   use url <- decode.field("url", decode.string)
   decode.success(RockskyActorProfileLiveRadio(title: title, url: url))
 }
@@ -20514,7 +20517,10 @@ pub fn encode_rocksky_actor_profile_live_radio(
 ) -> json.Json {
   json.object(
     list.flatten([
-      [#("title", json.string(value.title))],
+      case value.title {
+        Some(v) -> [#("title", json.string(v))]
+        None -> []
+      },
       [#("url", json.string(value.url))],
     ]),
   )

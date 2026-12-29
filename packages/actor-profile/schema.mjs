@@ -21,10 +21,12 @@ export const streamUrl = z
     }
   }, "Enter a public HTTP or HTTPS stream URL without credentials.");
 
-export const stationSchema = z.object({
-  url: streamUrl,
-  title: z.string().trim().min(1, "Enter a station title.").max(80),
-});
+export const stationSchema = z
+  .object({
+    url: streamUrl,
+    title: z.string().trim().max(80).optional(),
+  })
+  .transform(({ url, title }) => (title ? { url, title } : { url }));
 
 const band = z.number().int().min(-1000).max(1000);
 const channel = z.object({

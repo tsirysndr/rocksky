@@ -1,6 +1,6 @@
 import type { z } from "zod";
 
-export type Station = { url: string; title: string };
+export type Station = { url: string; title?: string };
 export const stationSchema: z.ZodType<Station>;
 export const streamUrl: z.ZodType<string>;
 

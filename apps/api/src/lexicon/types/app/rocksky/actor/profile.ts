@@ -29,7 +29,7 @@ export function validateRecord(v: unknown): ValidationResult {
 
 /** A live radio station linked from the actor's profile. */
 export interface LiveRadio {
-  title: string;
+  title?: string;
   url: string;
   [k: string]: unknown;
 }

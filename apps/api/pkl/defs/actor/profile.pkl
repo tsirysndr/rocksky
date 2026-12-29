@@ -30,7 +30,7 @@ defs = new Mapping<String, BaseType> {
   ["liveRadio"] = new ObjectType {
     type = "object"
     description = "A live radio station linked from the actor's profile."
-    required = List("title", "url")
+    required = List("url")
     properties {
       ["title"] = new StringType {
         type = "string"

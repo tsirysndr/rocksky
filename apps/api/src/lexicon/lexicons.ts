@@ -759,7 +759,7 @@ export const schemaDict = {
       liveRadio: {
         type: "object",
         description: "A live radio station linked from the actor's profile.",
-        required: ["title", "url"],
+        required: ["url"],
         properties: {
           title: {
             type: "string",

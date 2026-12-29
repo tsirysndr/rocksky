@@ -13,7 +13,7 @@ function reply(body, type = "text/plain", headers = {}, statusCode = 200) {
   });
 }
 
-test("station requires a title and a public HTTP(S) link", () => {
+test("station requires a public HTTP(S) link and accepts an optional title", () => {
   assert.deepEqual(
     stationSchema.parse({ title: " Night Shift ", url }),
     station,
@@ -29,8 +29,10 @@ test("station requires a title and a public HTTP(S) link", () => {
       false,
     );
   }
+  assert.deepEqual(stationSchema.parse({ url }), { url });
+  assert.deepEqual(stationSchema.parse({ url, title: " " }), { url });
   assert.equal(
-    stationSchema.safeParse({ ...station, title: " " }).success,
+    stationSchema.safeParse({ url, title: "x".repeat(81) }).success,
     false,
   );
 });
@@ -163,10 +165,8 @@ test("PDS profile mutations require ownership and preserve sibling fields across
   assert.deepEqual(await read(), {});
   assert.equal((await write({ liveRadio: station }, "bad")).status, 401);
   assert.equal((await write({ theme: "light" }, "someone")).status, 403);
-  assert.equal(
-    (await write({ liveRadio: { ...station, title: " " } })).status,
-    400,
-  );
+  assert.equal((await write({ liveRadio: { url } })).status, 200);
+  assert.deepEqual(await read(), { liveRadio: { url } });
   assert.equal((await write({ liveRadio: station })).status, 200);
   assert.deepEqual(await read(), { liveRadio: station });
   assert.equal(
@@ -178,6 +178,9 @@ test("PDS profile mutations require ownership and preserve sibling fields across
   assert.equal((await write({ djEq: { a: channel } })).status, 400);
   assert.equal((await write({ theme: "dark", djEq })).status, 200);
   assert.deepEqual(await read(), { liveRadio: station, theme: "dark", djEq });
+  assert.equal((await write({ liveRadio: { url, title: " " } })).status, 200);
+  assert.deepEqual(value.liveRadio, { url });
+  assert.deepEqual(await read(), { liveRadio: { url }, theme: "dark", djEq });
   conflict = true;
   assert.equal((await write({ liveRadio: null })).status, 200);
   assert.deepEqual(await read(), { theme: "light", djEq });

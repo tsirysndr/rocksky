@@ -7,7 +7,11 @@ import {
 import styled from "@emotion/styled";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { stationSchema, type Station } from "@rocksky/actor-profile/schema.mjs";
-import { IconArrowUpRight, IconBroadcast, IconPencil } from "@tabler/icons-react";
+import {
+  IconArrowUpRight,
+  IconBroadcast,
+  IconPencil,
+} from "@tabler/icons-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -197,7 +201,7 @@ export default function ProfileRadio({ apiUrl, did, owner }: Props) {
           rel="noopener noreferrer"
         >
           <IconBroadcast size={16} />
-          <span>{station.title}</span>
+          <span>{station.title ?? "Live radio"}</span>
           <IconArrowUpRight size={14} />
         </a>
       )}
@@ -295,8 +299,8 @@ function Editor({
         <h2 id="radio-heading">{station ? "Edit" : "Add"} live radio</h2>
         <p id="radio-help">
           Visitors can open your station from your profile. Use a public audio
-          stream, HLS (.m3u8) or MPEG-DASH (.mpd) link. Your station title and
-          full URL will be published on your PDS.
+          stream, HLS (.m3u8) or MPEG-DASH (.mpd) link. Your full URL and any
+          title you provide will be published on your PDS.
         </p>
         <label>
           Stream URL
@@ -310,7 +314,7 @@ function Editor({
         </label>
         {errors.url && <span role="alert">{errors.url.message}</span>}
         <label>
-          Station title
+          Station title (optional)
           <input
             placeholder="Midnight Radio"
             maxLength={80}
