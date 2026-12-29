@@ -123,9 +123,17 @@ npm install -g @rocksky/playerd
 ```
 
 Prebuilt targets: macOS arm64 (Apple Silicon), macOS x86_64 (Intel), Linux
-x86_64 and Linux aarch64. Anything else builds from source — see below. On Linux the
-binary needs ALSA at runtime (`sudo apt-get install libasound2` on
-Debian/Ubuntu).
+x86_64 and Linux aarch64, and x86_64 FreeBSD, NetBSD and OpenBSD. Anything
+else builds from source — see below. On Linux the binary needs ALSA at runtime
+(`sudo apt-get install libasound2` on Debian/Ubuntu). FreeBSD and NetBSD play
+through ALSA over OSS as well: `pkg install alsa-lib alsa-plugins` or `pkgin
+install alsa-lib alsa-plugins-oss`, with `pcm.!default { type oss; device
+/dev/dsp }` in `/usr/local/etc/asound.conf` if the default device is not
+found. OpenBSD plays through sndio from the base system, so nothing else is
+needed. The BSD binaries are built natively, each inside a
+[bsdkrun](https://github.com/tsirysndr/bsdkrun) microVM of its OS
+(`playerd/scripts/bsd-build.sh freebsd|netbsd|openbsd` does the same on a
+Linux/KVM or Apple Silicon machine).
 
 The script verifies the release's SHA-256 checksum and installs to
 `/usr/local/bin` when writable, else `~/.local/bin`. To customize:
@@ -435,6 +443,7 @@ goes:
 | Spec                           | Behavior                                            |
 | ------------------------------ | --------------------------------------------------- |
 | `cpal`                         | the system's default audio device (default)         |
+| `sndio` or `sndio:snd/1`       | a sndio device (OpenBSD; the default there)         |
 | `stdout`                       | raw interleaved S16LE stereo PCM on stdout          |
 | `fifo:/path/to/pipe`           | write PCM into an existing FIFO (`mkfifo` it first) |
 | `unix:/path/to.sock`           | Unix socket                                         |

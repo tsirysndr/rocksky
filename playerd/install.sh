@@ -12,7 +12,8 @@
 # Release assets are produced by .github/workflows/playerd-release.yml as
 # playerd-v<version>-<target>.tar.gz (+ .sha256), for:
 #   aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu,
-#   aarch64-unknown-linux-gnu
+#   aarch64-unknown-linux-gnu, x86_64-unknown-freebsd, x86_64-unknown-netbsd,
+#   x86_64-unknown-openbsd
 
 set -eu
 
@@ -44,8 +45,14 @@ case "$os" in
       *) fail "unsupported Linux architecture: $arch" ;;
     esac
     ;;
+  FreeBSD | NetBSD | OpenBSD)
+    case "$arch" in
+      x86_64 | amd64) target="x86_64-unknown-$(printf '%s' "$os" | tr '[:upper:]' '[:lower:]')" ;;
+      *) fail "unsupported $os architecture: $arch (playerd releases cover x86_64)" ;;
+    esac
+    ;;
   *)
-    fail "unsupported OS: $os (playerd releases cover macOS arm64/x86_64 and Linux x86_64/aarch64)"
+    fail "unsupported OS: $os (playerd releases cover macOS arm64/x86_64, Linux x86_64/aarch64 and x86_64 FreeBSD/NetBSD/OpenBSD)"
     ;;
 esac
 
@@ -112,7 +119,9 @@ case ":$PATH:" in
   *":$dir:"*) ;;
   *) say "note: $dir is not on your PATH — add it, e.g.: export PATH=\"$dir:\$PATH\"" ;;
 esac
-if [ "$os" = "Linux" ]; then
-  say "note: playerd needs ALSA at runtime — on Debian/Ubuntu: sudo apt-get install libasound2"
-fi
+case "$os" in
+  Linux) say "note: playerd needs ALSA at runtime — on Debian/Ubuntu: sudo apt-get install libasound2" ;;
+  FreeBSD) say "note: playerd needs ALSA over OSS at runtime: pkg install alsa-lib alsa-plugins" ;;
+  NetBSD) say "note: playerd needs ALSA over OSS at runtime: pkgin install alsa-lib alsa-plugins-oss" ;;
+esac
 say "next: rocksky login   # or drop a token at ~/.rocksky/token.json, then run: playerd"

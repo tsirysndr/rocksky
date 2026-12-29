@@ -63,12 +63,41 @@ jobs:
           os: ubuntu-latest
         - target: aarch64-unknown-linux-gnu
           os: ubuntu-24.04-arm
+        - target: x86_64-unknown-freebsd
+          os: ubuntu-latest
+          guest: freebsd
+        - target: x86_64-unknown-netbsd
+          os: ubuntu-latest
+          guest: netbsd
+        - target: x86_64-unknown-openbsd
+          os: ubuntu-latest
+          guest: openbsd
     env:
       CARGO_PROFILE_RELEASE_STRIP: symbols
     steps:
     - uses: actions/checkout@v4
     - name: Set up FluentCI
       uses: ./.github/actions/setup-fluentci
+    - name: Enable KVM for the runner user
+      if: matrix.guest
+      run: |
+        set -eu
+        test -e /dev/kvm
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        sudo chmod 0666 /dev/kvm
+    - name: Install bsdkrun
+      if: matrix.guest
+      run: |
+        curl -fsSL https://raw.githubusercontent.com/tsirysndr/bsdkrun/main/install.sh | sh
+        echo "$HOME/.bsdkrun/bin" >> "$GITHUB_PATH"
+    - name: Build playerd natively in a ${{ matrix.guest }} microVM
+      if: matrix.guest
+      env:
+        BSD_CPUS: 4
+        BSD_MEM: ${{ matrix.guest == 'openbsd' && '11264' || '8192' }}
+      run: playerd/scripts/bsd-build.sh ${{ matrix.guest }} playerd/target/release/playerd
     - uses: dtolnay/rust-toolchain@stable
       if: runner.os != 'Linux'
     - uses: Swatinem/rust-cache@v2
@@ -85,7 +114,7 @@ jobs:
         function: buildPlayerd
         arguments: '{}'
     - name: Build and test Linux playerd (PureScript FluentCI)
-      if: runner.os == 'Linux'
+      if: runner.os == 'Linux' && !matrix.guest
       env:
         RELEASE_TARGET: ${{ matrix.target }}
       uses: ./.github/actions/fluentci

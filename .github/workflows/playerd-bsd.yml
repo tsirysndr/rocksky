@@ -1,0 +1,59 @@
+name: playerd-bsd
+'on':
+  workflow_dispatch:
+    inputs:
+      guests:
+        description: Guests to build, space separated
+        type: string
+        required: false
+        default: freebsd netbsd openbsd
+permissions:
+  contents: read
+jobs:
+  build:
+    name: build (x86_64-unknown-${{ matrix.guest }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        guest:
+        - freebsd
+        - netbsd
+        - openbsd
+    steps:
+    - uses: actions/checkout@v4
+    - name: Skip guests not asked for
+      id: wanted
+      env:
+        GUESTS: ${{ inputs.guests }}
+      run: |
+        case " ${GUESTS:-freebsd netbsd openbsd} " in
+          *" ${{ matrix.guest }} "*) echo "build=true" >> "$GITHUB_OUTPUT" ;;
+          *) echo "build=false" >> "$GITHUB_OUTPUT" ;;
+        esac
+    - name: Enable KVM for the runner user
+      if: steps.wanted.outputs.build == 'true'
+      run: |
+        set -eu
+        test -e /dev/kvm
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+        sudo chmod 0666 /dev/kvm
+    - name: Install bsdkrun
+      if: steps.wanted.outputs.build == 'true'
+      run: |
+        curl -fsSL https://raw.githubusercontent.com/tsirysndr/bsdkrun/main/install.sh | sh
+        echo "$HOME/.bsdkrun/bin" >> "$GITHUB_PATH"
+    - name: Build playerd in a ${{ matrix.guest }} microVM
+      if: steps.wanted.outputs.build == 'true'
+      env:
+        BSD_CPUS: 4
+        BSD_MEM: ${{ matrix.guest == 'openbsd' && '11264' || '8192' }}
+      run: playerd/scripts/bsd-build.sh ${{ matrix.guest }} "$RUNNER_TEMP/playerd"
+    - uses: actions/upload-artifact@v4
+      if: steps.wanted.outputs.build == 'true'
+      with:
+        name: playerd-x86_64-unknown-${{ matrix.guest }}
+        path: ${{ runner.temp }}/playerd
