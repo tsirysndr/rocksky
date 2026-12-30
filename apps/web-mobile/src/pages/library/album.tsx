@@ -191,34 +191,34 @@ export default function LibraryAlbumPage() {
             <div className="flex gap-3 mt-3">
               <button
                 onClick={handlePlay}
-                className="flex items-center gap-2 px-5 py-2 rounded-full border-none cursor-pointer text-sm font-semibold"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold"
                 style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
               >
-                <IconPlayerPlay size={14} /> Play
+                <IconPlayerPlay size={15} /> Play
               </button>
               <button
                 onClick={handleShuffle}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                <IconArrowsShuffle size={14} /> Shuffle
+                <IconArrowsShuffle size={15} /> Shuffle
               </button>
               {djEnabled && (
                 <button
                   onClick={handleAutoDj}
-                  className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent"
                   style={{ color: "var(--color-text-muted)" }}
                 >
-                  <IconSparkles size={14} /> Auto DJ
+                  <IconSparkles size={15} /> Auto DJ
                 </button>
               )}
               <button
                 onClick={() => downloadFromNavidrome(creds, album.id)}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                <IconDownload size={14} /> Download
+                <IconDownload size={15} /> Download
               </button>
               <button
                 disabled={deleteAlbum.isPending || songs.length === 0}
@@ -226,10 +226,10 @@ export default function LibraryAlbumPage() {
                   if (!window.confirm(`Delete every track from "${album.name}" by ${album.artist}? This cannot be undone.`)) return;
                   deleteAlbum.mutate(album.id, { onSuccess: () => navigate("/library") });
                 }}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-danger)" }}
               >
-                <IconTrash size={14} /> Delete
+                <IconTrash size={15} /> Delete
               </button>
             </div>
           </div>

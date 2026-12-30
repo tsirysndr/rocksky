@@ -154,36 +154,36 @@ export default function LibraryPlaylistPage() {
               <button
                 onClick={handlePlay}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-5 py-2 rounded-full border-none cursor-pointer text-sm font-semibold disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold disabled:opacity-50"
                 style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
               >
-                <IconPlayerPlay size={14} /> Play
+                <IconPlayerPlay size={15} /> Play
               </button>
               <button
                 onClick={handleShuffle}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                <IconArrowsShuffle size={14} /> Shuffle
+                <IconArrowsShuffle size={15} /> Shuffle
               </button>
               {djEnabled && (
                 <button
                   onClick={handleAutoDj}
                   disabled={songs.length === 0}
-                  className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
                   style={{ color: "var(--color-text-muted)" }}
                 >
-                  <IconSparkles size={14} /> Auto DJ
+                  <IconSparkles size={15} /> Auto DJ
                 </button>
               )}
               <button
                 onClick={() => downloadFromNavidrome(creds, playlist.id)}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                <IconDownload size={14} /> Download
+                <IconDownload size={15} /> Download
               </button>
             </div>
           </div>
