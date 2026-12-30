@@ -5,7 +5,7 @@ defmodule RemoteWsWeb.WsController do
   # Mirrors Hono's `upgradeWebSocket(handleWebsocket)` mounted at GET /ws.
   def upgrade(conn, _params) do
     conn
-    |> WebSockAdapter.upgrade(RemoteWs.Ws.Connection, %{}, timeout: 60_000)
+    |> WebSockAdapter.upgrade(RemoteWs.Ws.Connection, %{}, timeout: 120_000)
     |> halt()
   end
 

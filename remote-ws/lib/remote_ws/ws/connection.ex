@@ -16,8 +16,17 @@ defmodule RemoteWs.Ws.Connection do
 
   alias RemoteWs.Ws.Handler
 
+  # Browsers throttle timers in background tabs, so the SDK's 10 s "ping" can
+  # arrive once a minute and race the idle timeout. A server ping keeps the
+  # socket alive on its own: pongs come from the browser's network stack, not
+  # from JavaScript.
+  @ping_every 30_000
+
   @impl true
-  def init(_opts), do: {:ok, %{device_id: nil, did: nil}}
+  def init(_opts) do
+    schedule_ping()
+    {:ok, %{device_id: nil, did: nil}}
+  end
 
   @impl true
   def handle_in({"ping", [opcode: :text]}, state) do
@@ -39,6 +48,11 @@ defmodule RemoteWs.Ws.Connection do
   def handle_in({_data, _opts}, state), do: {:ok, state}
 
   @impl true
+  def handle_info(:ping, state) do
+    schedule_ping()
+    {:push, {:ping, ""}, state}
+  end
+
   def handle_info({:push, frame}, state) do
     {:push, {:text, frame}, state}
   end
@@ -61,6 +75,8 @@ defmodule RemoteWs.Ws.Connection do
     Handler.on_disconnect(state)
     :ok
   end
+
+  defp schedule_ping, do: Process.send_after(self(), :ping, @ping_every)
 
   defp push([], state), do: {:ok, state}
   defp push(frames, state), do: {:push, Enum.map(frames, &{:text, &1}), state}
