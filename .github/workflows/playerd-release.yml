@@ -90,6 +90,8 @@ jobs:
         sudo chmod 0666 /dev/kvm
     - name: Install bsdkrun
       if: matrix.guest
+      env:
+        BSDKRUN_VERSION: ${{ matrix.guest == 'netbsd' && 'v0.12.5' || '' }}
       run: |
         curl -fsSL https://raw.githubusercontent.com/tsirysndr/bsdkrun/main/install.sh | sh
         echo "$HOME/.bsdkrun/bin" >> "$GITHUB_PATH"
