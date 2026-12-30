@@ -16,8 +16,13 @@ fn version_key(feed_uri: String) -> String {
 
 const scrobbles_version_key = "scrobbles:ver"
 
+/// Redis is reached over a tunnel that can stall for seconds; a cache that
+/// answers slower than the database it fronts is skipped.
+pub const redis_wait_ms = 300
+
 fn read_version(ctx: Context, key: String) -> Task(Int) {
   task.attempt_result(redis.get(ctx.redis, key))
+  |> task.timeout(redis_wait_ms, "feed version")
   |> task.map(fn(v) {
     case v {
       Some(s) -> int.parse(s) |> result_unwrap(0)

@@ -207,23 +207,28 @@ pub fn cached(ctx: Context, params: models.GetFeedParams, did: Option(String)) {
     <> option.unwrap(option.map(params.limit, int.to_string), "")
     <> ":"
     <> option.unwrap(params.cursor, "")
-  use cached <- task.then(redis.get(ctx.redis, key) |> task.attempt_result)
+  // A slow or unreachable Redis costs at most the wait, never the request:
+  // the feed is then served from the database, and the write is not awaited.
+  use cached <- task.then(
+    redis.get(ctx.redis, key)
+    |> task.attempt_result
+    |> task.timeout(feed_cache.redis_wait_ms, "feed cache")
+    |> task.rescue(fn(_) { task.ok(None) }),
+  )
   case cached {
     Some(cached) ->
       json.parse(cached, models.feed_view_decoder())
       |> result.map_error(fn(_) { error.Message("Invalid feed cache") })
       |> task.from_result
     None -> {
-      use view <- task.then(retrieve(ctx, params, did))
-      use _ <- task.map(
+      use view <- task.map(retrieve(ctx, params, did))
+      let _ =
         redis.set_ex(
           ctx.redis,
           key,
           30,
           models.encode_feed_view(view) |> json.to_string,
         )
-        |> task.attempt_result,
-      )
       view
     }
   }
