@@ -188,17 +188,17 @@ export default function LibraryAlbumPage() {
               {songs.length} track{songs.length !== 1 ? "s" : ""} · <span style={{ fontFamily: "var(--font-mono)" }}>{formatTotalDuration(totalDuration)}</span>
               {album.year ? ` · ${album.year}` : ""}
             </p>
-            <div className="flex gap-3 mt-3">
+            <div className="flex flex-wrap items-center gap-2 mt-3">
               <button
                 onClick={handlePlay}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap"
                 style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
               >
                 <IconPlayerPlay size={15} /> Play
               </button>
               <button
                 onClick={handleShuffle}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent"
                 style={{ color: "var(--color-text-muted)" }}
               >
                 <IconArrowsShuffle size={15} /> Shuffle
@@ -206,7 +206,7 @@ export default function LibraryAlbumPage() {
               {djEnabled && (
                 <button
                   onClick={handleAutoDj}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent"
                   style={{ color: "var(--color-text-muted)" }}
                 >
                   <IconSparkles size={15} /> Auto DJ
@@ -215,7 +215,7 @@ export default function LibraryAlbumPage() {
               <button
                 onClick={() => downloadFromNavidrome(creds, album.id)}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-text-muted)" }}
               >
                 <IconDownload size={15} /> Download
@@ -226,7 +226,7 @@ export default function LibraryAlbumPage() {
                   if (!window.confirm(`Delete every track from "${album.name}" by ${album.artist}? This cannot be undone.`)) return;
                   deleteAlbum.mutate(album.id, { onSuccess: () => navigate("/library") });
                 }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-danger)" }}
               >
                 <IconTrash size={15} /> Delete

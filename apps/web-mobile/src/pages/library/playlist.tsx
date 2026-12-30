@@ -150,11 +150,11 @@ export default function LibraryPlaylistPage() {
             <p className="text-xs m-0 mb-3" style={{ color: "var(--color-text-muted)" }}>
               {songs.length} track{songs.length !== 1 ? "s" : ""} · <span style={{ fontFamily: "var(--font-mono)" }}>{formatTotalDuration(totalDuration)}</span>
             </p>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={handlePlay}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap disabled:opacity-50"
                 style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
               >
                 <IconPlayerPlay size={15} /> Play
@@ -162,7 +162,7 @@ export default function LibraryPlaylistPage() {
               <button
                 onClick={handleShuffle}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-text-muted)" }}
               >
                 <IconArrowsShuffle size={15} /> Shuffle
@@ -171,7 +171,7 @@ export default function LibraryPlaylistPage() {
                 <button
                   onClick={handleAutoDj}
                   disabled={songs.length === 0}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
                   style={{ color: "var(--color-text-muted)" }}
                 >
                   <IconSparkles size={15} /> Auto DJ
@@ -180,7 +180,7 @@ export default function LibraryPlaylistPage() {
               <button
                 onClick={() => downloadFromNavidrome(creds, playlist.id)}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
                 style={{ color: "var(--color-text-muted)" }}
               >
                 <IconDownload size={15} /> Download
