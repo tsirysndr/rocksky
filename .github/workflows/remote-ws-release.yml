@@ -1,0 +1,52 @@
+name: remote-ws-release
+'on':
+  workflow_dispatch:
+  push:
+    branches:
+    - main
+    paths:
+    - remote-ws/**
+    - .github/workflows/remote-ws-release.yml
+permissions:
+  contents: read
+jobs:
+  fluentci-modules:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/fluentci-modules.yml
+  build:
+    needs:
+    - fluentci-modules
+    name: build (aarch64-unknown-linux-gnu)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: remote-ws
+    env:
+      MIX_ENV: prod
+    steps:
+    - uses: actions/checkout@v4
+    - uses: erlef/setup-beam@v1
+      with:
+        otp-version: '27.3'
+        elixir-version: '1.18.4'
+    - uses: actions/cache@v4
+      with:
+        path: |
+          remote-ws/deps
+          remote-ws/_build
+        key: remote-ws-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('remote-ws/mix.lock') }}
+    - name: Build the release
+      run: |
+        mix local.hex --force
+        mix local.rebar --force
+        mix deps.get --only prod
+        mix release --overwrite --path "$RUNNER_TEMP/remote_ws"
+        "$RUNNER_TEMP/remote_ws/bin/remote_ws" version
+        tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/remote-ws-aarch64-unknown-linux-gnu.tar.gz" remote_ws
+    - uses: actions/upload-artifact@v4
+      with:
+        name: remote-ws-aarch64-unknown-linux-gnu
+        path: ${{ runner.temp }}/remote-ws-aarch64-unknown-linux-gnu.tar.gz
+        if-no-files-found: error
