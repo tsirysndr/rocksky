@@ -142,7 +142,9 @@ case $guest in
   netbsd) rustflags='-C link-arg=-Wl,-rpath,/usr/pkg/lib' ;;
   *) rustflags='' ;;
 esac
-"$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && RUSTFLAGS='$rustflags' CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"
+# One HTTP/2 connection carrying every crate download stalls the guest's
+# virtio-net on FreeBSD; separate connections with retries get through.
+"$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 RUSTFLAGS='$rustflags' CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"
 "$bsdkrun" exec "$id" sh -c '/build/target/release/playerd --version && file /build/target/release/playerd'
 
 mkdir -p "$(dirname "$out")"
