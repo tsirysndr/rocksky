@@ -35,7 +35,7 @@ export const UPLOADS_URL =
   runtime.uploadsUrl ||
   import.meta.env.VITE_UPLOADS_URL ||
   (API_URL === "https://api.rocksky.app"
-    ? "https://uploads.rocksky.app"
+    ? "https://storage.rocksky.app"
     : API_URL);
 export const WS_URL =
   runtime.wsUrl || import.meta.env.VITE_WS_URL || "ws://localhost:8002";

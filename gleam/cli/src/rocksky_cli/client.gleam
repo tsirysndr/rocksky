@@ -16,7 +16,7 @@ pub fn base_url() -> String {
 
 pub fn uploads_url() -> String {
   case node.env("ROCKSKY_UPLOADS_URL"), node.env("ROCKSKY_API_URL") {
-    "", "" -> "https://uploads.rocksky.app"
+    "", "" -> "https://storage.rocksky.app"
     "", _ -> base_url()
     url, _ -> string.trim_end(url)
   }

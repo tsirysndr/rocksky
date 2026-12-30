@@ -3,7 +3,7 @@ import os from "os";
 import path from "path";
 
 export const ROCKSKY_API_URL = "https://api.rocksky.app";
-export const ROCKSKY_UPLOADS_URL = "https://uploads.rocksky.app";
+export const ROCKSKY_UPLOADS_URL = "https://storage.rocksky.app";
 
 interface ActorRangeOpts {
   skip?: number;

@@ -225,7 +225,7 @@ name = ""
 # Remote-control WebSocket and API endpoints.
 ws_url = "wss://api.rocksky.app/ws"
 api_url = "https://api.rocksky.app"
-uploads_url = "https://uploads.rocksky.app"
+uploads_url = "https://storage.rocksky.app"
 navidrome_url = "https://navidrome.rocksky.app"
 
 # Access token. Usually leave both as-is and use `rocksky login`.

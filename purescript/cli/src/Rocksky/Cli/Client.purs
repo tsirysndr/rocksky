@@ -20,7 +20,7 @@ apiUrl :: String
 apiUrl = "https://api.rocksky.app"
 
 uploadsUrl :: String
-uploadsUrl = "https://uploads.rocksky.app"
+uploadsUrl = "https://storage.rocksky.app"
 
 new :: String -> Client
 new token = { token }

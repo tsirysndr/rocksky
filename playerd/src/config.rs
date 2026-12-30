@@ -237,7 +237,7 @@ impl Default for Config {
             name: String::new(),
             ws_url: rocksky_sdk::DEFAULT_REMOTE_WS.to_string(),
             api_url: "https://api.rocksky.app".to_string(),
-            uploads_url: "https://uploads.rocksky.app".to_string(),
+            uploads_url: "https://storage.rocksky.app".to_string(),
             navidrome_url: "https://navidrome.rocksky.app".to_string(),
             token: None,
             token_path: "~/.rocksky/token.json".to_string(),

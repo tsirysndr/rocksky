@@ -3,7 +3,7 @@ export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 export const UPLOADS_URL =
   import.meta.env.VITE_UPLOADS_URL ||
   (API_URL === "https://api.rocksky.app"
-    ? "https://uploads.rocksky.app"
+    ? "https://storage.rocksky.app"
     : API_URL);
 export const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8002";
 export const NAVIDROME_URL =

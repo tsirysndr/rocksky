@@ -25,7 +25,7 @@ use crate::engine::EngineCmd;
 use crate::state::{AppState, RemoteHandle};
 
 pub const DEFAULT_API_URL: &str = "https://api.rocksky.app";
-pub const DEFAULT_UPLOADS_URL: &str = "https://uploads.rocksky.app";
+pub const DEFAULT_UPLOADS_URL: &str = "https://storage.rocksky.app";
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
