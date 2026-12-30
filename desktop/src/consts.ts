@@ -7,6 +7,7 @@ declare global {
 
 type RuntimeConfig = {
   apiUrl?: string;
+  uploadsUrl?: string;
   wsUrl?: string;
   cdnUrl?: string;
   mediaCdnUrl?: string;
@@ -29,6 +30,13 @@ const runtime: RuntimeConfig =
 
 export const API_URL =
   runtime.apiUrl || import.meta.env.VITE_API_URL || "http://localhost:8000";
+// A non-default API (self-hosted, local) serves its own upload bytes.
+export const UPLOADS_URL =
+  runtime.uploadsUrl ||
+  import.meta.env.VITE_UPLOADS_URL ||
+  (API_URL === "https://api.rocksky.app"
+    ? "https://uploads.rocksky.app"
+    : API_URL);
 export const WS_URL =
   runtime.wsUrl || import.meta.env.VITE_WS_URL || "ws://localhost:8002";
 export const ROCKBOX_URL =

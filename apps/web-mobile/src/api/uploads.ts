@@ -1,6 +1,6 @@
 import { finishUpload, submitUpload, type UploadReceipt } from "../../../shared/upload-job";
 import axios from "axios";
-import { API_URL } from "../consts";
+import { API_URL, UPLOADS_URL } from "../consts";
 
 const headers = () => ({
   authorization: `Bearer ${localStorage.getItem("token")}`,
@@ -66,7 +66,7 @@ export const uploadTrack = async (
     formData.append("file", file);
 
     return axios.post<UploadResult | UploadReceipt>(
-      `${API_URL}/uploads/track`,
+      `${UPLOADS_URL}/uploads/track`,
       formData,
       {
         headers: {
@@ -84,7 +84,7 @@ export const uploadTrack = async (
 
   return finishUpload<UploadResult>(
     response.data,
-    (id) => axios.get(`${API_URL}/uploads/jobs/${id}`, {
+    (id) => axios.get(`${UPLOADS_URL}/uploads/jobs/${id}`, {
       headers: headers(),
       timeout: 15000,
     }),
@@ -192,7 +192,7 @@ export const ensureStreamToken = async (): Promise<void> => {
 
   try {
     const response = await axios.get<{ token: string; expiresIn: number }>(
-      `${API_URL}/uploads/stream-token`,
+      `${UPLOADS_URL}/uploads/stream-token`,
       { headers: headers() },
     );
     const newExp = Date.now() + response.data.expiresIn * 1000;
@@ -211,7 +211,7 @@ export const getStreamUrl = (uploadId: string): string => {
   const streamToken = localStorage.getItem(STREAM_TOKEN_KEY);
   const exp = parseInt(localStorage.getItem(STREAM_TOKEN_EXP_KEY) ?? "0", 10);
   const token = (streamToken && Date.now() < exp) ? streamToken : localStorage.getItem("token");
-  return `${API_URL}/uploads/${uploadId}/stream?token=${token}`;
+  return `${UPLOADS_URL}/uploads/${uploadId}/stream?token=${token}`;
 };
 
 export const deleteUpload = async (uploadId: string): Promise<void> => {

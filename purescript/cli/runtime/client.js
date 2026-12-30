@@ -1,6 +1,7 @@
 import * as Client from '../../output/Rocksky.Cli.Client/index.js';
 import { fromAff } from '../../output/Control.Promise/index.js';
 export const ROCKSKY_API_URL = Client.apiUrl;
+export const ROCKSKY_UPLOADS_URL = Client.uploadsUrl;
 const run = action => fromAff(action)();
 export class RockskyClient {
   constructor(token = '') { this.client = Client.new(token); }

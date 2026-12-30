@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 
 export const ROCKSKY_API_URL = "https://api.rocksky.app";
+export const ROCKSKY_UPLOADS_URL = "https://uploads.rocksky.app";
 
 interface ActorRangeOpts {
   skip?: number;
@@ -453,7 +454,7 @@ export class RockskyClient {
   async getStreamToken(): Promise<{ token: string; expiresIn: number }> {
     // On the critical path for starting playback — time it out so a stalled
     // request can't hang play/resume forever.
-    const response = await fetch(`${ROCKSKY_API_URL}/uploads/stream-token`, {
+    const response = await fetch(`${ROCKSKY_UPLOADS_URL}/uploads/stream-token`, {
       method: "GET",
       headers: {
         Authorization: this.token ? `Bearer ${this.token}` : undefined,
@@ -469,7 +470,7 @@ export class RockskyClient {
 
   // A range-capable audio URL the rockbox player can stream directly.
   streamUrl(uploadId: string, streamToken: string) {
-    return `${ROCKSKY_API_URL}/uploads/${uploadId}/stream?token=${streamToken}`;
+    return `${ROCKSKY_UPLOADS_URL}/uploads/${uploadId}/stream?token=${streamToken}`;
   }
 
   // Submit a scrobble / now-playing update for the authenticated user. The

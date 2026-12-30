@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import axios from "axios";
-import { ROCKSKY_API_URL } from "../client.js";
+import { ROCKSKY_UPLOADS_URL } from "../client.js";
 import FormData from "form-data";
 import fs from "fs";
 import path from "path";
@@ -49,7 +49,7 @@ async function uploadTrack(token, filePath, onProgress, storageProviderId) {
         form.append("storage_provider_id", storageProviderId);
       }
       response = await axios.post(
-        `${ROCKSKY_API_URL}/uploads/track`,
+        `${ROCKSKY_UPLOADS_URL}/uploads/track`,
         form,
         {
           headers: {
@@ -76,7 +76,7 @@ async function uploadTrack(token, filePath, onProgress, storageProviderId) {
     }
   }
   if (response.data.jobId) {
-    const job = ROCKSKY_API_URL + "/uploads/jobs/" + encodeURIComponent(response.data.jobId);
+    const job = ROCKSKY_UPLOADS_URL + "/uploads/jobs/" + encodeURIComponent(response.data.jobId);
     let failures = 0;
     do {
       await new Promise(resolve => setTimeout(resolve, Math.min(15000, 1000 * 2 ** failures)));
@@ -93,7 +93,7 @@ async function uploadTrack(token, filePath, onProgress, storageProviderId) {
 }
 async function resolveStorageProvider(token, ref) {
   const { data: providers } = await axios.get(
-    `${ROCKSKY_API_URL}/storage/providers`,
+    `${ROCKSKY_UPLOADS_URL}/storage/providers`,
     { headers: { Authorization: `Bearer ${token}` } }
   );
   if (providers.length === 0) {

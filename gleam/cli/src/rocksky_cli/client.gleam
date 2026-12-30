@@ -14,6 +14,14 @@ pub fn base_url() -> String {
   }
 }
 
+pub fn uploads_url() -> String {
+  case node.env("ROCKSKY_UPLOADS_URL"), node.env("ROCKSKY_API_URL") {
+    "", "" -> "https://uploads.rocksky.app"
+    "", _ -> base_url()
+    url, _ -> string.trim_end(url)
+  }
+}
+
 pub fn token() -> String {
   node.read(node.state_path("token.json"))
   |> result.try(value.parse)
@@ -32,10 +40,16 @@ pub fn get(
   path: String,
   params: List(#(String, String)),
 ) -> promise.Promise(Result(Dynamic, String)) {
+  get_url(base_url() <> path, params)
+}
+
+pub fn get_url(
+  url: String,
+  params: List(#(String, String)),
+) -> promise.Promise(Result(Dynamic, String)) {
   let q = query(params)
   node.fetch_json(
-    base_url()
-      <> path
+    url
       <> case q {
       "" -> ""
       _ -> "?" <> q

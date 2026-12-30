@@ -1,6 +1,6 @@
 import { finishUpload, submitUpload, type UploadReceipt } from "../../../apps/shared/upload-job";
 import axios from "axios";
-import { API_URL } from "../consts";
+import { API_URL, UPLOADS_URL } from "../consts";
 import { castRequests } from "../../../apps/shared/castRequests";
 
 let castToken: { owner: string; token: string; expiresAt: number } | null =
@@ -17,7 +17,7 @@ export async function getCastStreamUrl(
     castToken.expiresAt < Date.now() + 300000
   ) {
     const response = await castRequests.fetch(
-      `${API_URL}/uploads/stream-token?purpose=cast`,
+      `${UPLOADS_URL}/uploads/stream-token?purpose=cast`,
       {
         headers: { authorization: `Bearer ${owner}` },
         signal,
@@ -39,7 +39,7 @@ export async function getCastStreamUrl(
       expiresAt: Date.now() + data.expiresIn * 1000,
     };
   }
-  return `${API_URL}/uploads/${encodeURIComponent(uploadId)}/stream?token=${encodeURIComponent(castToken.token)}`;
+  return `${UPLOADS_URL}/uploads/${encodeURIComponent(uploadId)}/stream?token=${encodeURIComponent(castToken.token)}`;
 }
 
 const headers = () => ({
@@ -80,7 +80,7 @@ export const uploadTrack = async (
     }
 
     return axios.post<UploadResult | UploadReceipt>(
-      `${API_URL}/uploads/track`,
+      `${UPLOADS_URL}/uploads/track`,
       formData,
       {
         headers: {
@@ -98,7 +98,7 @@ export const uploadTrack = async (
 
   return finishUpload<UploadResult>(
     response.data,
-    (id) => axios.get(`${API_URL}/uploads/jobs/${id}`, {
+    (id) => axios.get(`${UPLOADS_URL}/uploads/jobs/${id}`, {
       headers: headers(),
       timeout: 15000,
     }),
@@ -161,7 +161,7 @@ export const ensureStreamToken = async (): Promise<void> => {
 
   try {
     const response = await axios.get<{ token: string; expiresIn: number }>(
-      `${API_URL}/uploads/stream-token`,
+      `${UPLOADS_URL}/uploads/stream-token`,
       { headers: headers() },
     );
     const newExp = Date.now() + response.data.expiresIn * 1000;
@@ -181,7 +181,7 @@ export const getStreamUrl = (uploadId: string): string => {
     streamToken && Date.now() < exp
       ? streamToken
       : localStorage.getItem("token");
-  return `${API_URL}/uploads/${uploadId}/stream?token=${token}`;
+  return `${UPLOADS_URL}/uploads/${uploadId}/stream?token=${token}`;
 };
 
 export interface PersistedQueueTrack {

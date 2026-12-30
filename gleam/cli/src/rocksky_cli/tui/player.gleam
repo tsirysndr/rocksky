@@ -137,9 +137,9 @@ pub fn remote_stream(
       })
     }
     upload -> {
-      use response <- promise.map(client.get("/uploads/stream-token", []))
+      use response <- promise.map(client.get_url(client.uploads_url() <> "/uploads/stream-token", []))
       result.map(response, fn(data) {
-        client.base_url()
+        client.uploads_url()
         <> "/uploads/"
         <> node.encode(upload)
         <> "/stream?token="

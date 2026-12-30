@@ -19,6 +19,9 @@ type Client = { token :: String }
 apiUrl :: String
 apiUrl = "https://api.rocksky.app"
 
+uploadsUrl :: String
+uploadsUrl = "https://uploads.rocksky.app"
+
 new :: String -> Client
 new token = { token }
 
@@ -162,11 +165,11 @@ getUploadArtists client options = get client ("/uploads/artists?" <> page 200 op
 getStreamToken :: Client -> Aff Foreign
 getStreamToken client = do
   signal <- liftEffect $ Fetch.timeoutSignal 10000
-  response <- Fetch.fetchWith (apiUrl <> "/uploads/stream-token") (Fetch.defaultOptions { headers = headers client, signal = toNullable (Just signal) })
+  response <- Fetch.fetchWith (uploadsUrl <> "/uploads/stream-token") (Fetch.defaultOptions { headers = headers client, signal = toNullable (Just signal) })
   decodeResponse "Failed to get stream token" response
 
 streamUrl :: String -> String -> String
-streamUrl uploadId token = apiUrl <> "/uploads/" <> uploadId <> "/stream?" <> query (F.toForeign { token })
+streamUrl uploadId token = uploadsUrl <> "/uploads/" <> uploadId <> "/stream?" <> query (F.toForeign { token })
 
 scrobbleNowPlaying :: Client -> Foreign -> Aff Foreign
 scrobbleNowPlaying client track = request client "POST" "/now-playing" (Just track) "Failed to scrobble"

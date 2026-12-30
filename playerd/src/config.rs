@@ -52,6 +52,8 @@ pub struct Config {
     pub name: String,
     pub ws_url: String,
     pub api_url: String,
+    /// Host serving upload bytes (stream-token, stream).
+    pub uploads_url: String,
     pub navidrome_url: String,
     /// Inline access token; usually left unset in favor of `token_path`.
     pub token: Option<String>,
@@ -235,6 +237,7 @@ impl Default for Config {
             name: String::new(),
             ws_url: rocksky_sdk::DEFAULT_REMOTE_WS.to_string(),
             api_url: "https://api.rocksky.app".to_string(),
+            uploads_url: "https://uploads.rocksky.app".to_string(),
             navidrome_url: "https://navidrome.rocksky.app".to_string(),
             token: None,
             token_path: "~/.rocksky/token.json".to_string(),

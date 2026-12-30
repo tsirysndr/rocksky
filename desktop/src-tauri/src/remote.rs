@@ -25,6 +25,7 @@ use crate::engine::EngineCmd;
 use crate::state::{AppState, RemoteHandle};
 
 pub const DEFAULT_API_URL: &str = "https://api.rocksky.app";
+pub const DEFAULT_UPLOADS_URL: &str = "https://uploads.rocksky.app";
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -61,12 +62,12 @@ fn cache_id(item: &RemoteQueueItem) -> &str {
 /// are not resolvable from the desktop app yet. `stream_token` is the opaque
 /// short-lived token from `/uploads/stream-token` — the endpoint's `?token=`
 /// does a Redis lookup and rejects raw JWTs.
-fn stream_url(item: &RemoteQueueItem, api_url: &str, stream_token: &str) -> Option<String> {
+fn stream_url(item: &RemoteQueueItem, uploads_url: &str, stream_token: &str) -> Option<String> {
     if item.upload_id.is_empty() || stream_token.is_empty() {
         return None;
     }
     Some(format!(
-        "{api_url}/uploads/{}/stream?token={stream_token}",
+        "{uploads_url}/uploads/{}/stream?token={stream_token}",
         item.upload_id
     ))
 }
@@ -75,7 +76,7 @@ fn stream_url(item: &RemoteQueueItem, api_url: &str, stream_token: &str) -> Opti
 /// 50 min so in-flight enqueues never race expiry.
 async fn ensure_stream_token(
     http: &reqwest::Client,
-    api_url: &str,
+    uploads_url: &str,
     jwt: &str,
     cached: Option<(String, std::time::Instant)>,
 ) -> Option<(String, std::time::Instant)> {
@@ -89,7 +90,7 @@ async fn ensure_stream_token(
         token: String,
     }
     let res = http
-        .get(format!("{api_url}/uploads/stream-token"))
+        .get(format!("{uploads_url}/uploads/stream-token"))
         .bearer_auth(jwt)
         .send()
         .await;
@@ -118,7 +119,7 @@ async fn ensure_stream_token(
 fn resolve_uri(
     app: &AppHandle,
     item: &RemoteQueueItem,
-    api_url: &str,
+    uploads_url: &str,
     stream_token: &str,
 ) -> Option<String> {
     let cache = app.state::<MediaCache>();
@@ -126,7 +127,7 @@ fn resolve_uri(
     if let Some(path) = cache.lookup(id) {
         return Some(path.to_string_lossy().into_owned());
     }
-    let url = stream_url(item, api_url, stream_token)?;
+    let url = stream_url(item, uploads_url, stream_token)?;
     if cache.config().enabled {
         let app = app.clone();
         let id = id.to_string();
@@ -165,6 +166,12 @@ pub async fn remote_connect(
         .unwrap_or_else(|| DEFAULT_API_URL.to_string())
         .trim_end_matches('/')
         .to_string();
+    // A non-default API (self-hosted, local) serves its own upload bytes.
+    let uploads_url = if api_url == DEFAULT_API_URL {
+        DEFAULT_UPLOADS_URL.to_string()
+    } else {
+        api_url
+    };
 
     *state.remote.lock().unwrap() = Some(RemoteHandle {
         player: remote.clone(),
@@ -176,7 +183,7 @@ pub async fn remote_connect(
     {
         let app = app.clone();
         let remote = remote.clone();
-        let api_url = api_url.clone();
+        let uploads_url = uploads_url.clone();
         let token = token.clone();
         tauri::async_runtime::spawn(async move {
             let http = reqwest::Client::new();
@@ -185,10 +192,10 @@ pub async fn remote_connect(
                 if matches!(&cmd, RemoteCommand::Enqueue { tracks, .. } if tracks.iter().any(|t| t.url.is_empty() && !t.upload_id.is_empty()))
                 {
                     stream_token =
-                        ensure_stream_token(&http, &api_url, &token, stream_token.take()).await;
+                        ensure_stream_token(&http, &uploads_url, &token, stream_token.take()).await;
                 }
                 let st = stream_token.as_ref().map(|(t, _)| t.as_str()).unwrap_or("");
-                apply(&app, &remote, cmd, &api_url, st).await;
+                apply(&app, &remote, cmd, &uploads_url, st).await;
             }
             tracing::info!("remote command loop ended");
         });
@@ -256,7 +263,7 @@ async fn apply(
     app: &AppHandle,
     remote: &RemotePlayer,
     cmd: RemoteCommand,
-    api_url: &str,
+    uploads_url: &str,
     stream_token: &str,
 ) {
     let state = app.state::<AppState>();
@@ -306,7 +313,7 @@ async fn apply(
                             return;
                         }
                     }
-                } else if let Some(uri) = resolve_uri(app, &track, api_url, stream_token) {
+                } else if let Some(uri) = resolve_uri(app, &track, uploads_url, stream_token) {
                     playable.push((track, uri));
                 }
             }

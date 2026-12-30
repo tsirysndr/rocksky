@@ -1,6 +1,6 @@
 import { finishUpload, submitUpload, type UploadReceipt } from "../../../shared/upload-job";
 import axios from "axios";
-import { API_URL } from "../consts";
+import { API_URL, UPLOADS_URL } from "../consts";
 import { storage } from "../storage";
 import { castRequests } from "../lib/castRequests";
 
@@ -122,7 +122,7 @@ export const uploadTrack = async (
     } as unknown as Blob);
 
     return axios.post<UploadResult | UploadReceipt>(
-      `${API_URL}/uploads/track`,
+      `${UPLOADS_URL}/uploads/track`,
       formData,
       {
         headers: {
@@ -141,7 +141,7 @@ export const uploadTrack = async (
 
   return finishUpload<UploadResult>(
     response.data,
-    (id) => axios.get(`${API_URL}/uploads/jobs/${id}`, {
+    (id) => axios.get(`${UPLOADS_URL}/uploads/jobs/${id}`, {
       headers: authHeaders(),
       timeout: 15000,
       signal,
@@ -160,7 +160,7 @@ export const ensureStreamToken = async (): Promise<void> => {
   }
   try {
     const response = await axios.get<{ token: string; expiresIn: number }>(
-      `${API_URL}/uploads/stream-token`,
+      `${UPLOADS_URL}/uploads/stream-token`,
       { headers: authHeaders() },
     );
     streamToken = {
@@ -175,7 +175,7 @@ export const getStreamUrl = (uploadId: string): string => {
     streamToken && Date.now() < streamToken.expiresAt
       ? streamToken.token
       : storage.getToken();
-  return `${API_URL}/uploads/${uploadId}/stream?token=${token}`;
+  return `${UPLOADS_URL}/uploads/${uploadId}/stream?token=${token}`;
 };
 
 // A Cast queue is fetched directly by the receiver, often long after the sender sleeps.
@@ -199,7 +199,7 @@ export async function getCastStreamUrl(
       castTokenSignal = signal;
       castTokenRequest = (async () => {
         const response = await castRequests.fetch(
-          `${API_URL}/uploads/stream-token?purpose=cast`,
+          `${UPLOADS_URL}/uploads/stream-token?purpose=cast`,
           {
             headers: authHeaders(),
             signal,
@@ -242,7 +242,7 @@ export async function getCastStreamUrl(
   }
   if (signal?.aborted || storage.getToken() !== owner || !castToken)
     throw new Error("Could not authorize Chromecast playback.");
-  return `${API_URL}/uploads/${encodeURIComponent(uploadId)}/stream?token=${encodeURIComponent(castToken.token)}`;
+  return `${UPLOADS_URL}/uploads/${encodeURIComponent(uploadId)}/stream?token=${encodeURIComponent(castToken.token)}`;
 }
 
 export type ScrobbleInput = {

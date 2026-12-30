@@ -1,7 +1,7 @@
 //! Resolve remote queue items to playable URLs, and local paths to queue
 //! items.
 //!
-//! Uploads stream through `{api}/uploads/{id}/stream?token=…` — the `?token=`
+//! Uploads stream through `{uploads_url}/uploads/{id}/stream?token=…` — the `?token=`
 //! is an opaque short-lived token from `/uploads/stream-token`, not the JWT.
 //! Library tracks without an upload id stream from Navidrome with the
 //! Subsonic credentials cached in `~/.rocksky/navidrome.json` (handle + a
@@ -91,6 +91,7 @@ pub async fn navidrome_creds(
 pub struct Resolver {
     http: reqwest::Client,
     api_url: String,
+    uploads_url: String,
     navidrome_url: String,
     token: String,
     stream_token: Option<(String, Instant)>,
@@ -102,6 +103,7 @@ impl Resolver {
         Resolver {
             http: reqwest::Client::new(),
             api_url: config.api_url.trim_end_matches('/').to_string(),
+            uploads_url: config.uploads_url.trim_end_matches('/').to_string(),
             navidrome_url: config.navidrome_url.trim_end_matches('/').to_string(),
             token,
             stream_token: None,
@@ -120,7 +122,7 @@ impl Resolver {
             let token = self.stream_token().await?;
             return Some(format!(
                 "{}/uploads/{}/stream?token={token}",
-                self.api_url, item.upload_id
+                self.uploads_url, item.upload_id
             ));
         }
         if !item.track_id.is_empty() {
@@ -153,7 +155,7 @@ impl Resolver {
         }
         let res = self
             .http
-            .get(format!("{}/uploads/stream-token", self.api_url))
+            .get(format!("{}/uploads/stream-token", self.uploads_url))
             .bearer_auth(&self.token)
             .send()
             .await;

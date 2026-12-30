@@ -114,7 +114,7 @@ fn send(files: List(String), storage: String) -> promise.Promise(Nil) {
       node.print("Uploading " <> file)
       use response <- promise.await(
         host.upload(
-          client.base_url() <> "/uploads/track",
+          client.uploads_url() <> "/uploads/track",
           client.token(),
           file,
           mime(file),

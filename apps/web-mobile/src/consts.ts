@@ -1,4 +1,10 @@
 export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+// A non-default API (self-hosted, local) serves its own upload bytes.
+export const UPLOADS_URL =
+  import.meta.env.VITE_UPLOADS_URL ||
+  (API_URL === "https://api.rocksky.app"
+    ? "https://uploads.rocksky.app"
+    : API_URL);
 export const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:8002";
 export const NAVIDROME_URL =
   import.meta.env.VITE_NAVIDROME_URL || "https://navidrome.rocksky.app";

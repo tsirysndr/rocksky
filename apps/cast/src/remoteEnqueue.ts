@@ -56,7 +56,7 @@ export function createRemoteEnqueue(
       start = 0;
     }
     const response = await requests.fetch(
-      "https://api.rocksky.app/uploads/stream-token?purpose=cast",
+      "https://uploads.rocksky.app/uploads/stream-token?purpose=cast",
       {
         headers: { authorization: `Bearer ${accessToken()}` },
         signal,
@@ -67,7 +67,7 @@ export function createRemoteEnqueue(
     const result = (await response.json()) as { token?: string };
     if (!result.token) throw new Error("Missing Chromecast stream token.");
     async function prepare(track: RemoteQueueItem) {
-      const url = `https://api.rocksky.app/uploads/${encodeURIComponent(track.uploadId!)}/stream?token=${encodeURIComponent(result.token!)}`;
+      const url = `https://uploads.rocksky.app/uploads/${encodeURIComponent(track.uploadId!)}/stream?token=${encodeURIComponent(result.token!)}`;
       const head = await requests.fetch(url, { method: "HEAD", signal });
       const contentType = head.headers.get("content-type")?.split(";")[0];
       if (

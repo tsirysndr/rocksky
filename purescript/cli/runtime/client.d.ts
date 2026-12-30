@@ -1,4 +1,5 @@
 export declare const ROCKSKY_API_URL = "https://api.rocksky.app";
+export declare const ROCKSKY_UPLOADS_URL = "https://uploads.rocksky.app";
 interface ActorRangeOpts {
     skip?: number;
     limit?: number;
