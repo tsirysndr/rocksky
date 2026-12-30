@@ -67,6 +67,12 @@ jobs:
           }}
     steps:
     - uses: actions/checkout@v4
+    - name: Free runner disk for the Linux build
+      if: runner.os == 'Linux'
+      run: |
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/share/swift
+        sudo docker image prune -af >/dev/null 2>&1 || true
+        df -h / | tail -1
     - name: Set up FluentCI
       uses: ./.github/actions/setup-fluentci
     - name: Set up Bun through FluentCI
