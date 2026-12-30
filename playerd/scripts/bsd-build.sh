@@ -144,7 +144,13 @@ case $guest in
 esac
 # One HTTP/2 connection carrying every crate download stalls the guest's
 # virtio-net on FreeBSD; separate connections with retries get through.
-"$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 RUSTFLAGS='$rustflags' CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"
+# A guest that hangs mid-build would otherwise hold the job until its own
+# timeout; an hour is twice the slowest build seen.
+if ! timeout "${BSD_BUILD_TIMEOUT:-60m}" "$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 RUSTFLAGS='$rustflags' CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"; then
+  log "the build did not finish; the console ends with:"
+  "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2
+  exit 1
+fi
 "$bsdkrun" exec "$id" sh -c '/build/target/release/playerd --version && file /build/target/release/playerd'
 
 mkdir -p "$(dirname "$out")"

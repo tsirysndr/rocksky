@@ -51,6 +51,7 @@ jobs:
     - prepare-release
     name: build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
     continue-on-error: ${{ matrix.guest == 'openbsd' }}
     strategy:
       fail-fast: false
