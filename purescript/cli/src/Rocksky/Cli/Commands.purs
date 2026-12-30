@@ -5,7 +5,7 @@ type Option = { flags :: String, description :: String, defaultValue :: String }
 type CommandSpec = { path :: String, description :: String, arguments :: Array Argument, options :: Array Option }
 
 version :: String
-version = "0.11.6"
+version = "0.11.7"
 
 specs :: Array CommandSpec
 specs =
