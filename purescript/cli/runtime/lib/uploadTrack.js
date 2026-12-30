@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import axios from "axios";
 import { ROCKSKY_API_URL } from "../client.js";
 import FormData from "form-data";
@@ -33,31 +34,47 @@ function collectAudioFiles(paths) {
 }
 async function uploadTrack(token, filePath, onProgress, storageProviderId) {
   const size = fs.statSync(filePath).size;
-  const form = new FormData();
-  form.append("file", fs.createReadStream(filePath), {
-    filename: path.basename(filePath),
-    contentType: MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream",
-    knownLength: size
-  });
-  if (storageProviderId) {
-    form.append("storage_provider_id", storageProviderId);
-  }
-  let response = await axios.post(
-    `${ROCKSKY_API_URL}/uploads/track`,
-    form,
-    {
-      headers: {
-        ...form.getHeaders(),
-        Authorization: `Bearer ${token}`
-      },
-      maxBodyLength: Infinity,
-      maxContentLength: Infinity,
-      onUploadProgress: (e) => {
-        const total = e.total || size;
-        if (total) onProgress(Math.min(100, Math.round(e.loaded * 100 / total)));
+  const requestId = randomUUID();
+  let response;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const form = new FormData();
+      form.append("request_id", requestId);
+      form.append("file", fs.createReadStream(filePath), {
+        filename: path.basename(filePath),
+        contentType: MIME[path.extname(filePath).toLowerCase()] || "application/octet-stream",
+        knownLength: size
+      });
+      if (storageProviderId) {
+        form.append("storage_provider_id", storageProviderId);
       }
+      response = await axios.post(
+        `${ROCKSKY_API_URL}/uploads/track`,
+        form,
+        {
+          headers: {
+            ...form.getHeaders(),
+            Authorization: `Bearer ${token}`
+          },
+          maxBodyLength: Infinity,
+          maxContentLength: Infinity,
+          onUploadProgress: (e) => {
+            const total = e.total || size;
+            if (total) onProgress(Math.min(100, Math.round(e.loaded * 100 / total)));
+          }
+        }
+      );
+      break;
+    } catch (error) {
+      const reply = error.response;
+      const transient = reply
+        ? reply.status >= 500 || [408, 429].includes(reply.status) ||
+          (reply.status === 400 && reply.data?.error === "INVALID_FORM")
+        : error.isAxiosError && error.code !== "ERR_CANCELED";
+      if (!transient || attempt >= 3) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
     }
-  );
+  }
   if (response.data.jobId) {
     const job = ROCKSKY_API_URL + "/uploads/jobs/" + encodeURIComponent(response.data.jobId);
     let failures = 0;

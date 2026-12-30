@@ -6666,6 +6666,7 @@ dependencies = [
  "rust-s3",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "sqlx",
  "tempfile",
  "thiserror 1.0.69",
@@ -6674,6 +6675,7 @@ dependencies = [
  "tower-http",
  "tracing",
  "tracing-subscriber",
+ "xid",
  "xsalsa20poly1305",
 ]
 

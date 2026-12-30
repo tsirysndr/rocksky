@@ -66,6 +66,20 @@ impl Queue {
         )
         .execute(&db)
         .await?;
+        // Upgrade existing spools without disturbing pending receipts.
+        let migrated: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('jobs') WHERE name='submission')",
+        )
+        .fetch_one(&db)
+        .await?;
+        if !migrated {
+            sqlx::query("ALTER TABLE jobs ADD COLUMN submission TEXT")
+                .execute(&db)
+                .await?;
+        }
+        sqlx::query("CREATE UNIQUE INDEX IF NOT EXISTS submissions ON jobs(owner,submission)")
+            .execute(&db)
+            .await?;
         // A crash can leave an uncommitted receipt or an already completed file.
         for entry in std::fs::read_dir(&dir)? {
             let entry = entry?;
@@ -122,6 +136,7 @@ impl Queue {
         path: tempfile::TempPath,
         filename: String,
         provider: Option<String>,
+        submission: Option<String>,
     ) -> anyhow::Result<String> {
         let token = crypto::encrypt_credential(&self.key, &caller.token)?;
         let id = path.file_name().unwrap().to_string_lossy().into_owned();
@@ -129,18 +144,36 @@ impl Queue {
         // unlink the file after SQLite has accepted the insert.
         tokio::fs::File::open(&self.dir).await?.sync_all().await?;
         let file = path.keep()?;
-        if let Err(e) =
-            sqlx::query("INSERT INTO jobs(id,owner,token,filename,provider) VALUES(?,?,?,?,?)")
-                .bind(&id)
-                .bind(caller.user_id)
-                .bind(token)
-                .bind(filename)
-                .bind(provider)
-                .execute(&self.db)
-                .await
-        {
-            let _ = tokio::fs::remove_file(file).await;
-            return Err(e.into());
+        // Concurrent attempts for the same submission must converge even if
+        // the first response was lost. NULL keeps legacy POSTs independent.
+        let result = sqlx::query(
+            "INSERT INTO jobs(id,owner,token,filename,provider,submission) VALUES(?,?,?,?,?,?)
+             ON CONFLICT(owner,submission) DO NOTHING",
+        )
+        .bind(&id)
+        .bind(&caller.user_id)
+        .bind(token)
+        .bind(filename)
+        .bind(provider)
+        .bind(&submission)
+        .execute(&self.db)
+        .await;
+        match result {
+            Ok(r) if r.rows_affected() == 0 => {
+                tokio::fs::remove_file(file).await?;
+                let original =
+                    sqlx::query_scalar("SELECT id FROM jobs WHERE owner=? AND submission=?")
+                        .bind(caller.user_id)
+                        .bind(submission)
+                        .fetch_one(&self.db)
+                        .await?;
+                return Ok(original);
+            }
+            Err(e) => {
+                let _ = tokio::fs::remove_file(file).await;
+                return Err(e.into());
+            }
+            Ok(_) => (),
         }
         self.wake.notify_one();
         Ok(id)

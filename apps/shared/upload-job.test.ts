@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { finishUpload } from "./upload-job";
+import { finishUpload, submitUpload } from "./upload-job";
 
 const receipt = { jobId: "abc", status: "queued" } as const;
 const track = { uploadId: "finished" };
@@ -33,5 +33,28 @@ test("a terminal job error is passed through immediately", async () => {
       throw error;
     }),
   ).rejects.toBe(error);
+  expect(calls).toBe(1);
+});
+
+test("a lost POST reply retries with the original submission ID", async () => {
+  const ids: string[] = [];
+  const result = await submitUpload(async id => {
+    ids.push(id);
+    if (ids.length === 1) throw { isAxiosError: true, code: "ECONNRESET" };
+    return receipt;
+  });
+  expect(result).toBe(receipt);
+  expect(ids).toHaveLength(2);
+  expect(ids[0]).toBeTruthy();
+  expect(ids[1]).toBe(ids[0]);
+});
+
+test("a validation failure does not resend the file", async () => {
+  const error = { response: { status: 422 } };
+  let calls = 0;
+  await expect(submitUpload(async () => {
+    calls++;
+    throw error;
+  })).rejects.toBe(error);
   expect(calls).toBe(1);
 });

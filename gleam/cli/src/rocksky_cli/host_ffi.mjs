@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {createServer} from 'node:http';
 import {spawn as spawnProcess} from 'node:child_process';
 import {createRequire} from 'node:module';
@@ -38,10 +39,27 @@ export const spawn=(binary,args)=>{
 export const upload=async(url,token,file,mime,storage,progress)=>{
  try {
   const [{default:axios},{default:FormData}]=await Promise.all([import('axios'),import('form-data')]);
-  const size=fs.statSync(file).size,form=new FormData();
-  form.append('file',fs.createReadStream(file),{filename:path.basename(file),contentType:mime,knownLength:size});
-  if(storage)form.append('storage_provider_id',storage);
-  let response=await axios.post(url,form,{headers:{...form.getHeaders(),Authorization:`Bearer ${token}`},maxBodyLength:Infinity,maxContentLength:Infinity,onUploadProgress:e=>progress(Math.min(100,Math.round(e.loaded*100/(e.total||size))))});
+  const size=fs.statSync(file).size;
+  const requestId = randomUUID();
+  let response;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const form=new FormData();
+      form.append("request_id", requestId);
+      form.append('file',fs.createReadStream(file),{filename:path.basename(file),contentType:mime,knownLength:size});
+      if(storage)form.append('storage_provider_id',storage);
+      response=await axios.post(url,form,{headers:{...form.getHeaders(),Authorization:`Bearer ${token}`},maxBodyLength:Infinity,maxContentLength:Infinity,onUploadProgress:e=>progress(Math.min(100,Math.round(e.loaded*100/(e.total||size))))});
+      break;
+    } catch (error) {
+      const reply = error.response;
+      const transient = reply
+        ? reply.status >= 500 || [408, 429].includes(reply.status) ||
+          (reply.status === 400 && reply.data?.error === "INVALID_FORM")
+        : error.isAxiosError && error.code !== "ERR_CANCELED";
+      if (!transient || attempt >= 3) throw error;
+      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt));
+    }
+  }
   if (response.data.jobId) {
     const job = new URL("jobs/" + encodeURIComponent(response.data.jobId), url).href;
     let failures = 0;

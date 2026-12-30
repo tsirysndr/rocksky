@@ -1,4 +1,4 @@
-import { finishUpload, type UploadReceipt } from "../../../shared/upload-job";
+import { finishUpload, submitUpload, type UploadReceipt } from "../../../shared/upload-job";
 import axios from "axios";
 import { API_URL } from "../consts";
 
@@ -59,24 +59,28 @@ export const uploadTrack = async (
   file: File,
   onProgress?: (percent: number) => void,
 ): Promise<UploadResult> => {
-  const formData = new FormData();
-  formData.append("file", file);
+  const account = headers();
+  const response = await submitUpload((requestId) => {
+    const formData = new FormData();
+    formData.append("request_id", requestId);
+    formData.append("file", file);
 
-  const response = await axios.post<UploadResult | UploadReceipt>(
-    `${API_URL}/uploads/track`,
-    formData,
-    {
-      headers: {
-        ...headers(),
-        "Content-Type": "multipart/form-data",
+    return axios.post<UploadResult | UploadReceipt>(
+      `${API_URL}/uploads/track`,
+      formData,
+      {
+        headers: {
+          ...account,
+          "Content-Type": "multipart/form-data",
+        },
+        onUploadProgress: (e) => {
+          if (onProgress && e.total) {
+            onProgress(Math.round((e.loaded * 100) / e.total));
+          }
+        },
       },
-      onUploadProgress: (e) => {
-        if (onProgress && e.total) {
-          onProgress(Math.round((e.loaded * 100) / e.total));
-        }
-      },
-    },
-  );
+    );
+  });
 
   return finishUpload<UploadResult>(
     response.data,

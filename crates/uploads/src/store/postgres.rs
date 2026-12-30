@@ -91,11 +91,13 @@ impl Store for PgStore {
     }
 
     async fn insert_upload(&self, upload: &NewUpload) -> Result<UploadRow> {
+        // The database xata_id() default can collide during batch uploads.
+        let id = format!("rec_{}", xid::new());
         let (id, uploaded_at): (String, NaiveDateTime) = sqlx::query_as(
             "insert into user_uploads \
              (user_id, track_id, r2_key, mime_type, file_size, original_filename, \
-              storage_provider_id, sample_rate) \
-             values ($1, $2, $3, $4, $5, $6, $7, $8) \
+              storage_provider_id, sample_rate, xata_id) \
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9) \
              returning xata_id, uploaded_at",
         )
         .bind(&upload.user_id)
@@ -106,6 +108,7 @@ impl Store for PgStore {
         .bind(&upload.original_filename)
         .bind(&upload.storage_provider_id)
         .bind(upload.sample_rate.map(|rate| rate as i32))
+        .bind(id)
         .fetch_one(&self.pool)
         .await?;
         Ok(UploadRow {

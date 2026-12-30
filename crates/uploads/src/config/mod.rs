@@ -74,7 +74,7 @@ impl Config {
             .parse()
             .context("TYPESENSE_PORT is not a number")?;
 
-        let max_attempts = or("UPLOADS_MAX_ATTEMPTS", "8")
+        let max_attempts = or("UPLOADS_MAX_ATTEMPTS", "20")
             .parse()
             .context("UPLOADS_MAX_ATTEMPTS must be a positive integer")?;
         anyhow::ensure!(max_attempts > 0, "UPLOADS_MAX_ATTEMPTS must be positive");

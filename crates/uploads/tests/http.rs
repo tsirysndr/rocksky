@@ -885,3 +885,35 @@ async fn receipt_precedes_catalogue_recovery() {
     assert_eq!(result["attempts"], 2);
     assert_eq!(h.store.uploads().len(), 1);
 }
+
+#[tokio::test]
+async fn concurrent_submissions_and_lost_receipts_share_one_job() {
+    let h = harness().await;
+    let token = session_token();
+    let file = fixture("tagged.mp3");
+    let parts: &[(&str, Option<&str>, &[u8])] = &[
+        ("request_id", None, b"retry-1"),
+        ("file", Some("a.mp3"), &file),
+    ];
+    let send = || submit(&h.app, Some(&token), parts);
+    let (first, second) = tokio::join!(send(), send());
+    assert_eq!(first.0, StatusCode::OK);
+    assert_eq!(first, second);
+    let url = first.1["statusUrl"].as_str().unwrap();
+    assert_eq!(wait_for_job(&h.app, &token, url).await.0, StatusCode::OK);
+    assert_eq!(first, send().await);
+    assert_eq!(h.store.uploads().len(), 1);
+    assert_eq!(h.catalogue.calls().len(), 1);
+
+    let other = submit(
+        &h.app,
+        Some(&token),
+        &[
+            ("request_id", None, b"retry-1"),
+            ("file", Some("a.mp3"), b"ID3\x04"),
+        ],
+    )
+    .await;
+    assert_eq!(other.0, StatusCode::OK);
+    assert_ne!(first.1["jobId"], other.1["jobId"]);
+}

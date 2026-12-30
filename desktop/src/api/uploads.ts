@@ -1,4 +1,4 @@
-import { finishUpload, type UploadReceipt } from "../../../apps/shared/upload-job";
+import { finishUpload, submitUpload, type UploadReceipt } from "../../../apps/shared/upload-job";
 import axios from "axios";
 import { API_URL } from "../consts";
 import { castRequests } from "../../../apps/shared/castRequests";
@@ -70,27 +70,31 @@ export const uploadTrack = async (
   /** BYO storage provider to upload into; omitted = Rocksky managed storage. */
   storageProviderId?: string,
 ): Promise<UploadResult> => {
-  const formData = new FormData();
-  formData.append("file", file);
-  if (storageProviderId) {
-    formData.append("storage_provider_id", storageProviderId);
-  }
+  const account = headers();
+  const response = await submitUpload((requestId) => {
+    const formData = new FormData();
+    formData.append("request_id", requestId);
+    formData.append("file", file);
+    if (storageProviderId) {
+      formData.append("storage_provider_id", storageProviderId);
+    }
 
-  const response = await axios.post<UploadResult | UploadReceipt>(
-    `${API_URL}/uploads/track`,
-    formData,
-    {
-      headers: {
-        ...headers(),
-        "Content-Type": "multipart/form-data",
+    return axios.post<UploadResult | UploadReceipt>(
+      `${API_URL}/uploads/track`,
+      formData,
+      {
+        headers: {
+          ...account,
+          "Content-Type": "multipart/form-data",
+        },
+        onUploadProgress: (e) => {
+          if (onProgress && e.total) {
+            onProgress(Math.round((e.loaded * 100) / e.total));
+          }
+        },
       },
-      onUploadProgress: (e) => {
-        if (onProgress && e.total) {
-          onProgress(Math.round((e.loaded * 100) / e.total));
-        }
-      },
-    },
-  );
+    );
+  });
 
   return finishUpload<UploadResult>(
     response.data,

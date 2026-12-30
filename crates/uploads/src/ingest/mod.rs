@@ -26,6 +26,7 @@ use axum::{Extension, Json};
 use rocksky_audio::Tags;
 use serde::Serialize;
 use serde_json::json;
+use sha2::{Digest, Sha256};
 use std::path::Path;
 use std::sync::Arc;
 use tokio::io::AsyncWriteExt;
@@ -57,6 +58,31 @@ pub(crate) async fn upload_track(
     headers: HeaderMap,
     request: Request,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    struct PendingReceipt;
+    impl Drop for PendingReceipt {
+        fn drop(&mut self) {
+            tracing::warn!("upload request cancelled before receipt");
+        }
+    }
+    let pending = PendingReceipt;
+    let result = receive(state, queue, headers, request).await;
+    std::mem::forget(pending);
+    match &result {
+        Ok(id) => tracing::info!(job=%id, "upload receipt issued"),
+        Err(e) => tracing::warn!(status=%e.status,error=%e.code,"upload rejected before receipt"),
+    }
+    let id = result?;
+    Ok(Json(
+        json!({"jobId": id, "status": "queued", "statusUrl": format!("/uploads/jobs/{id}")}),
+    ))
+}
+
+async fn receive(
+    state: AppState,
+    queue: Arc<Queue>,
+    headers: HeaderMap,
+    request: Request,
+) -> Result<String, ApiError> {
     let mut retries = 0;
     let caller = loop {
         match auth::authenticate(state.store.as_ref(), &state.config.jwt_secret, &headers).await {
@@ -73,6 +99,8 @@ pub(crate) async fn upload_track(
     let mut staged = None;
     let mut filename = String::from("upload");
     let mut provider = None;
+    let mut request_id = None;
+    let mut digest = Sha256::new();
     while let Some(mut field) = multipart.next_field().await.map_err(invalid_form)? {
         match field.name().unwrap_or_default() {
             "file" => {
@@ -101,6 +129,7 @@ pub(crate) async fn upload_track(
                         ));
                     }
                     prefix.extend_from_slice(&chunk[..chunk.len().min(16 - prefix.len())]);
+                    digest.update(&chunk);
                     file.write_all(&chunk).await.map_err(ApiError::internal)?;
                 }
                 if rocksky_audio::detect_mime(&prefix).is_none() {
@@ -113,6 +142,13 @@ pub(crate) async fn upload_track(
                 file.sync_all().await.map_err(ApiError::internal)?;
                 staged = Some(path);
             }
+            "request_id" => {
+                let value = field.text().await.map_err(invalid_form)?;
+                if !(1..=128).contains(&value.len()) || request_id.is_some() {
+                    return Err(ApiError::bad_request("INVALID_FORM", "Invalid request ID"));
+                }
+                request_id = Some(value);
+            }
             "storage_provider_id" => {
                 let value = field.text().await.map_err(invalid_form)?;
                 let value = value.trim();
@@ -122,10 +158,15 @@ pub(crate) async fn upload_track(
         }
     }
     let path = staged.ok_or_else(|| ApiError::bad_request("NO_FILE", "No file provided"))?;
-    let id = queue.enqueue(caller, path, filename, provider).await?;
-    Ok(Json(
-        json!({"jobId": id, "status": "queued", "statusUrl": format!("/uploads/jobs/{id}")}),
-    ))
+    // Include the file and destination so a reused client ID can never
+    // return a successful receipt for different bytes.
+    let submission = request_id.map(|id| {
+        digest.update(json!([id, filename, provider]).to_string());
+        hex::encode(digest.finalize())
+    });
+    Ok(queue
+        .enqueue(caller, path, filename, provider, submission)
+        .await?)
 }
 
 /// Everything that happens to the bytes on disk before they are stored:

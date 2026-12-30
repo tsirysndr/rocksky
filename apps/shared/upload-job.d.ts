@@ -9,3 +9,8 @@ export function finishUpload<T extends { uploadId: string }>(
   ) => Promise<{ status: number; data: T | { status: string } }>,
   signal?: AbortSignal,
 ): Promise<T>;
+
+export function submitUpload<T>(
+  send: (requestId: string) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T>;

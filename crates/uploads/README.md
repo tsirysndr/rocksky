@@ -24,7 +24,7 @@ before repeating an insert. Delivery is at least once. A crash between an
 external write and its checkpoint can repeat that write.
 
 Transient errors, including database failures, timeouts, HTTP 429 and upstream
-5xx responses, get up to `UPLOADS_MAX_ATTEMPTS` attempts (default 8). Delays
+5xx responses, get up to `UPLOADS_MAX_ATTEMPTS` attempts (default 20). Delays
 double from 1 second to a maximum of 60 seconds. Other ready jobs can run
 during backoff. Each attempt has a 15-minute timeout. A failed initial
 account lookup gets three short retries before accepting the body.
@@ -39,6 +39,13 @@ and the job committed to SQLite.
 ```json
 {"status":"queued","jobId":"incoming-example","statusUrl":"/uploads/jobs/incoming-example"}
 ```
+
+For a retryable submission, generate a fresh multipart `request_id` (1–128
+bytes) per file and reuse it only when retrying the same POST after an
+interruption. While the job is retained, matching requests from the same
+account with identical bytes, filename and provider return the original job
+ID, even after completion. A retry still transfers the file. Requests without
+a key keep their previous duplicate-file behavior.
 
 Poll the status URL with the same account. Retry interrupted status requests
 without resending the file. Disconnecting does not cancel accepted work.
