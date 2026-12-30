@@ -140,7 +140,7 @@ log "fetching the crates"
 # bounded attempts so a stall costs minutes, not the whole build.
 fetched=""
 for attempt in 1 2 3; do
-  if timeout 15m "$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 CARGO_TARGET_DIR=/build/target cargo fetch"; then
+  if timeout 15m "$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HOME=/build/cargo CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 CARGO_TARGET_DIR=/build/target cargo fetch"; then
     fetched=1
     break
   fi
@@ -160,7 +160,9 @@ esac
 # virtio-net on FreeBSD; separate connections with retries get through.
 # A guest that hangs mid-build would otherwise hold the job until its own
 # timeout; forty minutes is over twice the slowest build seen.
-if ! timeout "${BSD_BUILD_TIMEOUT:-40m}" "$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 RUSTFLAGS='$rustflags' CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"; then
+# The crate registry lives on the build disk too: the stock root
+# filesystems have under a gigabyte to spare.
+if ! timeout "${BSD_BUILD_TIMEOUT:-40m}" "$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HOME=/build/cargo CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 RUSTFLAGS='$rustflags' CARGO_TARGET_DIR=/build/target CARGO_PROFILE_RELEASE_STRIP=symbols cargo build --release -j $cpus"; then
   log "the build did not finish; host has $(df -h "$work" | awk 'NR==2 {print $4}') free; the console ends with:"
   "$bsdkrun" logs "$id" 2>/dev/null | tail -30 >&2
   exit 1
