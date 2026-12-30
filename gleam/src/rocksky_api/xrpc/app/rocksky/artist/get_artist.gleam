@@ -1,7 +1,7 @@
 import gleam/option.{None, Some}
 import rocksky_api/context.{type Context}
 import rocksky_api/drizzle/orm.{
-  all_columns, count, eq, eq_columns, field, left_join, or, required, select,
+  all_columns, count, eq, eq_columns, field, left_join, one, required, select,
   where,
 }
 import rocksky_api/drizzle/schema/artists
@@ -33,20 +33,24 @@ fn retrieve(ctx: Context, uri: String) {
   let artists_table = artists.table()
   let users = ua.table()
   let scrobbles = sc.table()
-  use a <- task.then(
-    select(users, all_columns(artists_table))
-    |> left_join(
-      artists_table,
-      eq_columns(ua.artist_id(users), artists.id(artists_table)),
-    )
-    |> where(
-      or([
-        eq(ua.uri(users), Some(uri)),
-        eq(artists.uri(artists_table), Some(uri)),
-      ]),
-    )
-    |> required(ctx.read_db, "Artist not found: " <> uri),
+  // One OR across both tables' uri columns defeats every index and scanned
+  // all of user_artists on each call; two probes each hit a unique key.
+  use direct <- task.then(
+    select(artists_table, all_columns(artists_table))
+    |> where(eq(artists.uri(artists_table), Some(uri)))
+    |> one(ctx.read_db),
   )
+  use a <- task.then(case direct {
+    Some(a) -> task.ok(a)
+    None ->
+      select(users, all_columns(artists_table))
+      |> left_join(
+        artists_table,
+        eq_columns(ua.artist_id(users), artists.id(artists_table)),
+      )
+      |> where(eq(ua.uri(users), Some(uri)))
+      |> required(ctx.read_db, "Artist not found: " <> uri)
+  })
   use #(listeners, plays) <- task.map(task.all2(
     select(users, field("count", count()))
       |> where(eq(ua.artist_id(users), a.id))
