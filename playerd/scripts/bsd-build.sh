@@ -134,6 +134,19 @@ log "copying the sources"
 "$bsdkrun" cp "$work/src.tgz" "$id:/build/src.tgz"
 "$bsdkrun" exec "$id" sh -c 'mkdir -p /build/rocksky && tar -xzf /build/src.tgz -C /build/rocksky && rm /build/src.tgz'
 
+log "fetching the crates"
+# Downloads are where a guest's virtio-net has stalled; they get their own
+# bounded attempts so a stall costs minutes, not the whole build.
+fetched=""
+for attempt in 1 2 3; do
+  if timeout 15m "$bsdkrun" exec "$id" sh -c "cd /build/rocksky/playerd && CARGO_HTTP_MULTIPLEXING=false CARGO_NET_RETRY=10 CARGO_TARGET_DIR=/build/target cargo fetch"; then
+    fetched=1
+    break
+  fi
+  log "crate fetch attempt $attempt did not finish"
+done
+[ -n "$fetched" ] || { log "the crates could not be fetched"; "$bsdkrun" logs "$id" 2>/dev/null | tail -20 >&2; exit 1; }
+
 log "building playerd"
 # ALSA comes from ports/pkgsrc, whose library directory the BSD loaders do
 # not search on their own; the binary carries it as an rpath.
