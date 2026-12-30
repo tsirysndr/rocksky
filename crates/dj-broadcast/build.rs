@@ -61,12 +61,40 @@ fn cc() -> String {
         .unwrap_or_else(|_| "cc".into())
 }
 
-/// `cc -print-libgcc-file-name`: libgcc.a with GCC, the compiler-rt builtins
-/// archive with clang (FreeBSD's libclang_rt.builtins, OpenBSD's libcompiler_rt).
+/// The compiler's builtins archive: libgcc.a with GCC, compiler-rt with
+/// clang. FreeBSD's clang names a per-triple path that does not exist, so
+/// the base system's libcompiler_rt.a and the resource directory are tried
+/// as well.
 fn libgcc_archive() -> Option<std::path::PathBuf> {
-    let path = output(&cc(), &["-print-libgcc-file-name"])?;
-    let path = std::path::PathBuf::from(path);
-    path.exists().then_some(path)
+    let cc = cc();
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+    let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+    for args in [
+        ["-print-libgcc-file-name", ""],
+        ["-print-file-name", "libcompiler_rt.a"],
+        ["-print-file-name", "libgcc.a"],
+    ] {
+        let printed = if args[1].is_empty() {
+            output(&cc, &[args[0]])
+        } else {
+            output(&cc, &[&format!("{}={}", args[0], args[1])])
+        };
+        if let Some(p) = printed {
+            candidates.push(std::path::PathBuf::from(p));
+        }
+    }
+    if let Some(dir) = output(&cc, &["-print-resource-dir"]) {
+        candidates.push(
+            Path::new(&dir)
+                .join("lib")
+                .join(&os)
+                .join(format!("libclang_rt.builtins-{arch}.a")),
+        );
+    }
+    candidates
+        .into_iter()
+        .find(|p| p.is_absolute() && p.exists())
 }
 
 fn macos_archive() -> Option<std::path::PathBuf> {
