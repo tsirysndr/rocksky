@@ -51,7 +51,7 @@ jobs:
     - prepare-release
     name: build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: ${{ matrix.guest && 150 || 120 }}
     continue-on-error: ${{ matrix.guest == 'openbsd' }}
     strategy:
       fail-fast: false
@@ -101,7 +101,14 @@ jobs:
       env:
         BSD_CPUS: 4
         BSD_MEM: 8192
-      run: playerd/scripts/bsd-build.sh ${{ matrix.guest }} playerd/target/release/playerd
+      run: |
+        sudo mkdir -p /mnt/bsd-build && sudo chown "$USER" /mnt/bsd-build
+        export TMPDIR=/mnt/bsd-build
+        for attempt in 1 2; do
+          if playerd/scripts/bsd-build.sh ${{ matrix.guest }} playerd/target/release/playerd; then exit 0; fi
+          echo "attempt $attempt failed; a fresh guest gets one more try"
+        done
+        exit 1
     - uses: dtolnay/rust-toolchain@stable
       if: runner.os != 'Linux'
     - uses: Swatinem/rust-cache@v2
