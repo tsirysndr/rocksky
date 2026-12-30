@@ -15,7 +15,7 @@ pub type CommandSpec {
   )
 }
 
-pub const version = "0.11.4"
+pub const version = "0.11.6"
 
 pub fn specification() -> CommandSpec {
   CommandSpec(
