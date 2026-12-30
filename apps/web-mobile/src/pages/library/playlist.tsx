@@ -82,6 +82,7 @@ export default function LibraryPlaylistPage() {
   const removeTrack = useRemoveTrackFromPlaylistMutation();
 
   const [sheetIdx, setSheetIdx] = useState<number | null>(null);
+  const [playlistSheetOpen, setPlaylistSheetOpen] = useState(false);
   const [addToPlaylistSongId, setAddToPlaylistSongId] = useState<string | null>(null);
 
   const songs: NavidromeSong[] = useMemo(() => playlist?.entry ?? [], [playlist]);
@@ -150,11 +151,11 @@ export default function LibraryPlaylistPage() {
             <p className="text-xs m-0 mb-3" style={{ color: "var(--color-text-muted)" }}>
               {songs.length} track{songs.length !== 1 ? "s" : ""} · <span style={{ fontFamily: "var(--font-mono)" }}>{formatTotalDuration(totalDuration)}</span>
             </p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-3">
               <button
                 onClick={handlePlay}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold disabled:opacity-50"
                 style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
               >
                 <IconPlayerPlay size={15} /> Play
@@ -162,28 +163,18 @@ export default function LibraryPlaylistPage() {
               <button
                 onClick={handleShuffle}
                 disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
+                className="flex items-center gap-2 px-3 py-2.5 border-none bg-transparent cursor-pointer text-sm font-semibold disabled:opacity-50"
                 style={{ color: "var(--color-text-muted)" }}
               >
                 <IconArrowsShuffle size={15} /> Shuffle
               </button>
-              {djEnabled && (
-                <button
-                  onClick={handleAutoDj}
-                  disabled={songs.length === 0}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
-                  style={{ color: "var(--color-text-muted)" }}
-                >
-                  <IconSparkles size={15} /> Auto DJ
-                </button>
-              )}
               <button
-                onClick={() => downloadFromNavidrome(creds, playlist.id)}
-                disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
+                onClick={() => setPlaylistSheetOpen(true)}
+                aria-label="Playlist actions"
+                className="ml-auto p-1.5 border-none bg-transparent cursor-pointer rounded-lg"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                <IconDownload size={15} /> Download
+                <IconDots size={18} />
               </button>
             </div>
           </div>
@@ -234,6 +225,14 @@ export default function LibraryPlaylistPage() {
           </div>
         )}
       </div>
+
+      {/* Playlist action sheet */}
+      <ActionSheet open={playlistSheetOpen} onClose={() => setPlaylistSheetOpen(false)}>
+        {djEnabled && (
+          <SheetItem icon={<IconSparkles size={16} />} label="Auto DJ" disabled={songs.length === 0} onClick={() => { handleAutoDj(); setPlaylistSheetOpen(false); }} />
+        )}
+        <SheetItem icon={<IconDownload size={16} />} label="Download" disabled={songs.length === 0} onClick={() => { downloadFromNavidrome(creds, playlist.id); setPlaylistSheetOpen(false); }} />
+      </ActionSheet>
 
       {/* Track action sheet */}
       <ActionSheet open={sheetIdx != null} onClose={() => setSheetIdx(null)}>

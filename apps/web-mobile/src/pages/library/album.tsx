@@ -82,6 +82,7 @@ export default function LibraryAlbumPage() {
   const { playNow, playNext, playLast } = useUploadPlayer();
   const { data: creds } = useNavidromeCredentials();
   const [sheetSong, setSheetSong] = useState<NavidromeSong | null>(null);
+  const [albumSheetOpen, setAlbumSheetOpen] = useState(false);
   const [addToPlaylistSongId, setAddToPlaylistSongId] = useState<string | null>(null);
   const deleteTrack = useDeleteUploadByTrackIdMutation();
   const deleteAlbum = useDeleteAlbumByIdMutation();
@@ -188,48 +189,28 @@ export default function LibraryAlbumPage() {
               {songs.length} track{songs.length !== 1 ? "s" : ""} · <span style={{ fontFamily: "var(--font-mono)" }}>{formatTotalDuration(totalDuration)}</span>
               {album.year ? ` · ${album.year}` : ""}
             </p>
-            <div className="flex flex-wrap items-center gap-2 mt-3">
+            <div className="flex items-center gap-3 mt-3">
               <button
                 onClick={handlePlay}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold"
                 style={{ backgroundColor: "var(--color-text)", color: "var(--color-background)" }}
               >
                 <IconPlayerPlay size={15} /> Play
               </button>
               <button
                 onClick={handleShuffle}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent"
+                className="flex items-center gap-2 px-3 py-2.5 border-none bg-transparent cursor-pointer text-sm font-semibold"
                 style={{ color: "var(--color-text-muted)" }}
               >
                 <IconArrowsShuffle size={15} /> Shuffle
               </button>
-              {djEnabled && (
-                <button
-                  onClick={handleAutoDj}
-                  className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent"
-                  style={{ color: "var(--color-text-muted)" }}
-                >
-                  <IconSparkles size={15} /> Auto DJ
-                </button>
-              )}
               <button
-                onClick={() => downloadFromNavidrome(creds, album.id)}
-                disabled={songs.length === 0}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
+                onClick={() => setAlbumSheetOpen(true)}
+                aria-label="Album actions"
+                className="ml-auto p-1.5 border-none bg-transparent cursor-pointer rounded-lg"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                <IconDownload size={15} /> Download
-              </button>
-              <button
-                disabled={deleteAlbum.isPending || songs.length === 0}
-                onClick={() => {
-                  if (!window.confirm(`Delete every track from "${album.name}" by ${album.artist}? This cannot be undone.`)) return;
-                  deleteAlbum.mutate(album.id, { onSuccess: () => navigate("/library") });
-                }}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-full border-none cursor-pointer text-sm font-semibold whitespace-nowrap bg-transparent disabled:opacity-50"
-                style={{ color: "var(--color-danger)" }}
-              >
-                <IconTrash size={15} /> Delete
+                <IconDots size={18} />
               </button>
             </div>
           </div>
@@ -281,6 +262,25 @@ export default function LibraryAlbumPage() {
         </div>
         ))}
       </div>
+
+      {/* Album action sheet */}
+      <ActionSheet open={albumSheetOpen} onClose={() => setAlbumSheetOpen(false)}>
+        {djEnabled && (
+          <SheetItem icon={<IconSparkles size={16} />} label="Auto DJ" onClick={() => { handleAutoDj(); setAlbumSheetOpen(false); }} />
+        )}
+        <SheetItem icon={<IconDownload size={16} />} label="Download" disabled={songs.length === 0} onClick={() => { downloadFromNavidrome(creds, album.id); setAlbumSheetOpen(false); }} />
+        <SheetItem
+          icon={<IconTrash size={16} />}
+          label="Delete album"
+          danger
+          disabled={deleteAlbum.isPending || songs.length === 0}
+          onClick={() => {
+            if (!window.confirm(`Delete every track from "${album.name}" by ${album.artist}? This cannot be undone.`)) return;
+            setAlbumSheetOpen(false);
+            deleteAlbum.mutate(album.id, { onSuccess: () => navigate("/library") });
+          }}
+        />
+      </ActionSheet>
 
       {/* Track action sheet */}
       <ActionSheet open={!!sheetSong} onClose={() => setSheetSong(null)}>
