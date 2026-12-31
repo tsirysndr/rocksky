@@ -60,6 +60,37 @@ defmodule RemoteWs.Ws.HandlerTest do
     assert RedisMemory.get("nowplaying:#{did}:status") == "1"
   end
 
+  test "dotted-action signalling skips mobile clients but still reaches the others" do
+    did = new_did()
+    token = Token.sign(%{"did" => did})
+    st = register_player(token)
+    web = FakeDevice.start(did, "web", "rocksky-web", self())
+    mobile = FakeDevice.start(did, "mobile", "rocksky-mobile", self())
+
+    signal = %{
+      "type" => "command_error",
+      "action" => "dj.signal",
+      "message" => "",
+      "payload" => %{"kind" => "present"}
+    }
+
+    Handler.handle(%{"type" => "message", "token" => token, "data" => signal}, st)
+    assert_receive {:pushed, ^web, frame}
+    assert Jason.decode!(frame)["data"] == signal
+    refute_receive {:pushed, ^mobile, _}, 100
+
+    error = %{
+      "type" => "command_error",
+      "action" => "enqueue",
+      "message" => "Host/IP unreachable"
+    }
+
+    Handler.handle(%{"type" => "message", "token" => token, "data" => error}, st)
+    assert_receive {:pushed, ^web, _}
+    assert_receive {:pushed, ^mobile, frame}
+    assert Jason.decode!(frame)["data"] == error
+  end
+
   test "command with target routes to one device; no target broadcasts to all" do
     did = new_did()
     token = Token.sign(%{"did" => did})

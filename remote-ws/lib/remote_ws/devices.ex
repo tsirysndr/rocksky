@@ -55,6 +55,15 @@ defmodule RemoteWs.Devices do
     end
   end
 
+  @doc "Send a frame to every device whose registered client name is not in `names`."
+  def broadcast_unless_named(did, names, frame) do
+    for {pid, %{name: name}} <- list(did), name not in names do
+      send(pid, {:push, frame})
+    end
+
+    :ok
+  end
+
   @doc "Send a frame to every device EXCEPT the one with `except_device_id`."
   def broadcast_except(did, except_device_id, frame) do
     for {pid, %{device_id: id}} <- list(did), id != except_device_id do

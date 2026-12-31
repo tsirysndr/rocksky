@@ -242,6 +242,25 @@ defmodule RemoteWs.Ws.Handler do
   defp live_worker({pid, _} = worker), do: if(Process.alive?(pid), do: worker, else: nil)
   defp live_worker(nil), do: nil
 
+  # Dotted actions are signalling (DJ WebRTC offers, presence beacons) that ride
+  # the command_error channel. Mobile builds before 2026-12-26 show every
+  # command_error as a "playback rejected" dialog, and no mobile client takes
+  # part in that signalling, so they never see those frames.
+  @signal_blind_clients ~w(rocksky-mobile)
+
+  defp publish(%{"type" => "command_error", "action" => action} = data, s)
+       when is_binary(action) do
+    frame = encode(data, s)
+
+    if String.contains?(action, ".") do
+      Devices.broadcast_unless_named(s.did, @signal_blind_clients, frame)
+    else
+      Devices.broadcast(s.did, frame)
+    end
+
+    {[], s}
+  end
+
   defp publish(%{"type" => "command_error"} = data, s) do
     Devices.broadcast(s.did, encode(data, s))
     {[], s}
