@@ -420,6 +420,10 @@ class Deck {
         loading: true,
         key: track.key ?? null,
       });
+      if (!this.remote.connected) {
+        this.patch({ loading: false, error: "The player is not connected." });
+        return;
+      }
       this.cmd("load", { track: trackRef(track) as never });
       // The engine's state overrides the optimistic patch above, and a
       // snapshot already in flight may still show the previous track, so a
@@ -431,6 +435,16 @@ class Deck {
           return (!d.loading && !!d.duration) || !!d.error;
         return performance.now() - sent > 2000;
       }, 120_000);
+      if (abort.signal.aborted) return;
+      // Without an answer the optimistic "loading" would outlive the request;
+      // the next engine snapshot still wins over this verdict.
+      const d = this.state;
+      if (d.track?.id === track.id && d.loading && !d.duration && !d.error) {
+        this.patch({
+          loading: false,
+          error: "The player did not answer the load request.",
+        });
+      }
       return;
     }
     this.pause();

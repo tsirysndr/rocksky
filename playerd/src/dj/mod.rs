@@ -46,6 +46,7 @@ const FRAME_INTERVAL: Duration = Duration::from_millis(33);
 /// How often the title on air and the connection statuses are refreshed.
 const AIR_INTERVAL: Duration = Duration::from_millis(300);
 const PEAKS_SLICE: usize = 16 * 1024;
+const RESOLVE_TIMEOUT: Duration = Duration::from_secs(15);
 const MAX_TRACK_BYTES: usize = 300 * 1024 * 1024;
 const PERSIST_DEBOUNCE: Duration = Duration::from_secs(1);
 
@@ -333,8 +334,9 @@ impl DjService {
                     }
                 }
                 Inbound::Closed { peer } => {
-                    tracing::info!(session = %peer, "dj console left");
-                    self.peers.lock().unwrap().remove(&peer);
+                    if self.peers.lock().unwrap().remove(&peer).is_some() {
+                        tracing::info!(session = %peer, "dj console left");
+                    }
                 }
                 Inbound::Message { peer, label, data } => {
                     let Some(cmd) = protocol::decode::<Command>(&data) else {
@@ -629,40 +631,54 @@ impl DjService {
             album: track.album.clone(),
             ..Default::default()
         };
-        // The console already holds a stream URL it could play itself; use it
-        // first and fall back to minting our own from the ids.
-        let mut sources: Vec<String> = Vec::new();
-        if track.url.starts_with("http://") || track.url.starts_with("https://") {
-            sources.push(track.url.clone());
-        }
-        if !track.upload_id.is_empty() || !track.track_id.is_empty() {
-            let mut item = item;
-            item.url.clear();
-            if let Some(uri) = self.resolver.lock().await.resolve(&item).await {
-                if !sources.contains(&uri) {
-                    sources.push(uri);
-                }
-            }
-        }
-        if sources.is_empty() {
-            bail!("track not resolvable");
-        }
+        // The console already holds a stream URL it could play itself; that
+        // is fetched first, and only a failure pays for minting our own URL
+        // from the ids (an API round trip, bounded so a stalled request can
+        // never pin the deck on "loading").
+        let started = std::time::Instant::now();
         let mut fetched: Option<(String, Vec<u8>)> = None;
         let mut last_error = None;
-        for uri in sources {
-            match self.downloader.fetch(&uri).await {
-                Ok(bytes) => {
-                    fetched = Some((uri, bytes));
-                    break;
-                }
+        let mut tried: Vec<String> = Vec::new();
+        if track.url.starts_with("http://") || track.url.starts_with("https://") {
+            tried.push(track.url.clone());
+            match self.downloader.fetch(&track.url).await {
+                Ok(bytes) => fetched = Some((track.url.clone(), bytes)),
                 Err(e) => {
                     tracing::warn!(error = %e, transient = e.transient, "dj source failed");
                     last_error = Some(e.error);
                 }
             }
         }
+        if fetched.is_none() && (!track.upload_id.is_empty() || !track.track_id.is_empty()) {
+            let mut item = item;
+            item.url.clear();
+            let resolved = tokio::time::timeout(RESOLVE_TIMEOUT, async {
+                self.resolver.lock().await.resolve(&item).await
+            })
+            .await;
+            match resolved {
+                Ok(Some(uri)) if !tried.contains(&uri) => match self.downloader.fetch(&uri).await {
+                    Ok(bytes) => fetched = Some((uri, bytes)),
+                    Err(e) => {
+                        tracing::warn!(error = %e, transient = e.transient, "dj source failed");
+                        last_error = Some(e.error);
+                    }
+                },
+                Ok(_) => {}
+                Err(_) => {
+                    tracing::warn!(title = %track.title, "dj stream url resolution timed out");
+                    last_error.get_or_insert_with(|| anyhow!("stream url resolution timed out"));
+                }
+            }
+        }
         let (uri, bytes) =
-            fetched.ok_or_else(|| last_error.unwrap_or_else(|| anyhow!("no source")))?;
+            fetched.ok_or_else(|| last_error.unwrap_or_else(|| anyhow!("track not resolvable")))?;
+        tracing::info!(
+            title = %track.title,
+            bytes = bytes.len(),
+            fetch_ms = started.elapsed().as_millis() as u64,
+            "dj track fetched"
+        );
         let hint = hint_for(&uri);
         let known_bpm = track.bpm.filter(|b| *b > 0.0);
         tokio::task::spawn_blocking(move || {
@@ -716,15 +732,43 @@ impl DjService {
                 b: deck(1),
                 master: t.level(4),
             });
+            // Peers are served concurrently and the tick waits for all of
+            // them, so frames stay ordered per console while a slow console
+            // only costs the others one bounded send.
+            let mut sends = Vec::with_capacity(peers.len());
             for peer in peers {
                 if peer.is_closed() {
                     continue;
                 }
-                if let Some(state) = &state {
-                    peer.send(CTL, state.clone()).await;
-                }
-                peer.send_rt(frame.clone()).await;
+                let state = state.clone();
+                let frame = frame.clone();
+                sends.push(tokio::spawn(async move {
+                    if let Some(state) = state {
+                        peer.send(CTL, state).await;
+                    }
+                    peer.send_rt(frame).await;
+                }));
             }
+            for send in sends {
+                let _ = send.await;
+            }
+            self.prune_peers().await;
+        }
+    }
+
+    async fn prune_peers(&self) {
+        let stale: Vec<Arc<Peer>> = {
+            let mut peers = self.peers.lock().unwrap();
+            let ids: Vec<String> = peers
+                .iter()
+                .filter(|(_, p)| p.is_closed())
+                .map(|(id, _)| id.clone())
+                .collect();
+            ids.iter().filter_map(|id| peers.remove(id)).collect()
+        };
+        for peer in stale {
+            tracing::info!(session = %peer.id, "dj console left");
+            peer.close().await;
         }
     }
 }

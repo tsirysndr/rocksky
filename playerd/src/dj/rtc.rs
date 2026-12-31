@@ -24,6 +24,7 @@ use webrtc::peer_connection::RTCPeerConnection;
 
 pub const CTL: &str = "ctl";
 pub const RT: &str = "rt";
+const SEND_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub enum Inbound {
     Opened {
@@ -57,11 +58,31 @@ impl Peer {
     }
 
     /// Sends on `label`; false when the channel is missing or the send failed.
+    ///
+    /// A send blocks once the SCTP queue to a peer that stopped acknowledging
+    /// fills up, and the peer connection can sit in "disconnected" without
+    /// ever failing. Bounding the wait keeps one stale console from wedging
+    /// the command and telemetry loops for everyone else; a peer that times
+    /// out is marked closed so the loops drop it.
     pub async fn send(&self, label: &str, data: Vec<u8>) -> bool {
+        if self.is_closed() {
+            return false;
+        }
         let dc = self.channels.lock().unwrap().get(label).cloned();
-        match dc {
-            Some(dc) => dc.send(&Bytes::from(data)).await.is_ok(),
-            None => false,
+        let Some(dc) = dc else { return false };
+        match tokio::time::timeout(SEND_TIMEOUT, dc.send(&Bytes::from(data))).await {
+            Ok(Ok(_)) => true,
+            Ok(Err(_)) => false,
+            Err(_) => {
+                if !self.closed.swap(true, Ordering::Relaxed) {
+                    tracing::warn!(session = %self.id, "dj console stopped reading; dropping it");
+                    let pc = self.pc.clone();
+                    tokio::spawn(async move {
+                        let _ = pc.close().await;
+                    });
+                }
+                false
+            }
         }
     }
 

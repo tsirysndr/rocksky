@@ -101,7 +101,11 @@ pub struct Resolver {
 impl Resolver {
     pub fn new(config: &Config, token: String) -> Self {
         Resolver {
-            http: reqwest::Client::new(),
+            http: reqwest::Client::builder()
+                .connect_timeout(Duration::from_secs(10))
+                .timeout(Duration::from_secs(20))
+                .build()
+                .unwrap_or_default(),
             api_url: config.api_url.trim_end_matches('/').to_string(),
             uploads_url: config.uploads_url.trim_end_matches('/').to_string(),
             navidrome_url: config.navidrome_url.trim_end_matches('/').to_string(),
