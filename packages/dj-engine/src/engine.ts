@@ -69,6 +69,7 @@ export interface FxState {
   on: boolean;
   amount: number;
   param: number;
+  controls?: number[];
 }
 
 export interface DeckState {
@@ -304,6 +305,7 @@ class Deck {
           effect: fx.on ? fxCode(fx.kind) : -1,
           amount: fx.amount,
           param: fx.param,
+          controls: fx.controls,
         },
       },
     });
@@ -322,7 +324,7 @@ class Deck {
 
   private cmd(
     t: string,
-    args: Record<string, number | string | boolean | null> = {},
+    args: Record<string, number | number[] | string | boolean | null> = {},
   ) {
     this.remote?.send({ t, deck: this.id, ...args });
   }
@@ -475,7 +477,7 @@ class Deck {
       this.replay = replayGainFactor(rg);
       this.applyReplay();
       this.post(
-        { type: "load", channels },
+        { type: "load", channels, bpm, beatOffset },
         channels.map((c) => c.buffer),
       );
       this.post({ type: "rate", value: this.effectiveRate() });
@@ -828,6 +830,7 @@ class Deck {
     }
     const beat = beatLength(this.state.bpm);
     this.patch({ beatOffset: this.position() % beat });
+    this.post({ type: "grid", beatOffset: this.state.beatOffset });
   }
 
   /** Matches tempo to the master and lines the beats up when both are running. */
@@ -865,6 +868,9 @@ class Deck {
 
   setFx(patch: Partial<FxState>) {
     const fx = { ...this.state.fx, ...patch };
+    if (patch.kind && patch.kind !== this.state.fx.kind && !patch.controls) {
+      delete fx.controls;
+    }
     if (this.remote) {
       this.patch({ fx });
       this.cmd("fx", {
@@ -872,6 +878,7 @@ class Deck {
         on: fx.on,
         amount: fx.amount,
         param: fx.param,
+        controls: fx.controls ?? [],
       });
       return;
     }
@@ -880,6 +887,7 @@ class Deck {
       kind: fx.on ? fxCode(fx.kind) : -1,
       amount: fx.amount,
       param: fx.param,
+      controls: fx.controls,
     });
     this.patch({ fx });
   }

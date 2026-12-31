@@ -30,6 +30,13 @@ export interface DspExports {
     param: number,
   ): void;
   strip_settle(strip: number, coeff: number): void;
+  strip_set_controls(strip: number, values: number, len: number): void;
+  strip_sync_effect(
+    strip: number,
+    deck: number,
+    bpm: number,
+    offset: number,
+  ): void;
   strip_process(
     strip: number,
     left: number,
@@ -112,6 +119,7 @@ export class DspStrip {
   readonly frames: number;
   private readonly dsp: DspExports;
   private readonly strip: number;
+  private readonly controlsPtr: number;
   private readonly ptr: [number, number, number, number];
   private views: Float32Array[] = [];
   private buffer: ArrayBuffer | null = null;
@@ -121,6 +129,7 @@ export class DspStrip {
     this.dsp = dsp;
     this.frames = frames;
     this.strip = dsp.strip_new(rate);
+    this.controlsPtr = dsp.alloc_f32(8);
     this.coeff = dsp.glide_coeff(frames, rate);
     this.ptr = [
       dsp.alloc_f32(frames),
@@ -174,8 +183,21 @@ export class DspStrip {
     this.dsp.strip_set_cue_send(this.strip, on ? 1 : 0);
   }
 
-  setEffect(kind: FxKind | null, amount: number, param: number) {
+  setEffect(
+    kind: FxKind | null,
+    amount: number,
+    param: number,
+    controls: number[] = [],
+  ) {
     this.dsp.strip_set_effect(this.strip, fxCode(kind), amount, param);
+    const len = Math.min(8, controls.length);
+    const values = new Float32Array(
+      this.dsp.memory.buffer,
+      this.controlsPtr,
+      8,
+    );
+    for (let i = 0; i < len; i++) values[i] = controls[i];
+    this.dsp.strip_set_controls(this.strip, this.controlsPtr, len);
   }
 
   /** Glides the controls; `coeff` defaults to the block's 15 ms glide and 1 jumps. */
@@ -214,6 +236,7 @@ export class DspStrip {
 
   dispose() {
     for (const p of this.ptr) this.dsp.free_f32(p, this.frames);
+    this.dsp.free_f32(this.controlsPtr, 8);
     this.dsp.strip_free(this.strip);
   }
 }

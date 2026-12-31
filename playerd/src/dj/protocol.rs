@@ -128,6 +128,8 @@ pub enum Command {
         on: bool,
         amount: f32,
         param: f32,
+        #[serde(default)]
+        controls: Vec<f32>,
     },
     Headphones {
         deck: String,
@@ -195,6 +197,8 @@ pub struct FxState {
     pub on: bool,
     pub amount: f32,
     pub param: f32,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controls: Vec<f32>,
 }
 
 impl Default for FxState {
@@ -204,6 +208,7 @@ impl Default for FxState {
             on: false,
             amount: 0.5,
             param: 0.4,
+            controls: Vec::new(),
         }
     }
 }

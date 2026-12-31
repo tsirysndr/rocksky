@@ -491,6 +491,8 @@ fn run_audio_thread(
 struct Channel {
     deck: Deck,
     strip: Strip,
+    bpm: f32,
+    beat_offset: f64,
     bend: f64,
     cue_preview: bool,
 }
@@ -527,6 +529,8 @@ impl Mixer {
         let channel = || Channel {
             deck: Deck::new(),
             strip: Strip::new(rate as f32),
+            bpm: 0.0,
+            beat_offset: 0.0,
             bend: 1.0,
             cue_preview: false,
         };
@@ -570,6 +574,7 @@ impl Mixer {
         let frames = out.len() / out_channels.max(1);
         let coeff = glide_coeff(frames, self.rate as f32);
         for ch in &mut self.channels {
+            ch.strip.sync_effect(&ch.deck, ch.bpm, ch.beat_offset);
             ch.strip.settle(coeff);
         }
         self.master.settle(coeff);
@@ -680,6 +685,8 @@ impl Mixer {
                 let replay_gain = pcm.replay_gain;
                 self.channels[deck].strip.replay = replay_gain.map(|rg| rg.factor()).unwrap_or(1.0);
                 self.channels[deck].deck.load(pcm, self.rate);
+                self.channels[deck].bpm = bpm.unwrap_or_default();
+                self.channels[deck].beat_offset = beat_offset as f64;
                 let mut s = self.state.lock().unwrap();
                 let d = Self::deck_state(&mut s, deck);
                 d.loading = false;
@@ -1061,6 +1068,7 @@ impl Mixer {
                         (self.channels[i].deck.pos % beat) / self.channels[i].deck.track_rate();
                     let mut s = self.state.lock().unwrap();
                     Self::deck_state(&mut s, i).beat_offset = offset as f32;
+                    self.channels[i].beat_offset = offset;
                     drop(s);
                     self.bump();
                 }
@@ -1085,6 +1093,7 @@ impl Mixer {
                 on,
                 amount,
                 param,
+                mut controls,
             } => {
                 let Some(i) = deck_index(&deck) else { return };
                 let Some(parsed) = FxKind::parse(&kind) else {
@@ -1093,12 +1102,17 @@ impl Mixer {
                 self.channels[i]
                     .strip
                     .set_effect(on.then_some(parsed), amount, param);
+                controls.truncate(8);
+                if let Some(fx) = self.channels[i].strip.effect.as_mut() {
+                    fx.set_controls(&controls);
+                }
                 let mut s = self.state.lock().unwrap();
                 Self::deck_state(&mut s, i).fx = FxState {
                     kind: parsed.name().into(),
                     on,
                     amount: amount.clamp(0.0, 1.0),
                     param: param.clamp(0.0, 1.0),
+                    controls,
                 };
                 drop(s);
                 self.bump();

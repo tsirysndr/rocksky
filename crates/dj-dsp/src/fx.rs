@@ -1,45 +1,64 @@
-//! Per-deck effects, one at a time, with the same kinds, ranges and feel as
-//! the browser console: echo, reverb, flanger, phaser, a resonant filter and
-//! a bitcrusher. `amount` is the wet share (the resonance for the filter)
-//! and `param` the effect's own control, both 0..1.
+//! One stereo effect per channel. The native player and WebAssembly use the
+//! same stable names and codes. Only construction allocates delay lines.
 
-use std::f32::consts::PI;
+#[cfg(test)]
+mod checks;
+mod dynamics;
+mod motion;
+mod tone;
 
 use crate::eq::{Biquad, Kind, Smooth};
+use dynamics::Dynamics;
+use motion::Motion;
+use std::f32::consts::PI;
+use tone::Tone;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FxKind {
-    Echo,
-    Reverb,
-    Flanger,
-    Phaser,
-    Filter,
-    Crush,
-}
+// Append only: the worklet sends indices, the network sends names.
+macro_rules! effects {
+    ($($kind:ident => $id:literal),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        pub enum FxKind { $($kind),+ }
 
-impl FxKind {
-    pub fn parse(s: &str) -> Option<Self> {
-        Some(match s {
-            "echo" => FxKind::Echo,
-            "reverb" => FxKind::Reverb,
-            "flanger" => FxKind::Flanger,
-            "phaser" => FxKind::Phaser,
-            "filter" => FxKind::Filter,
-            "crush" => FxKind::Crush,
-            _ => return None,
-        })
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            FxKind::Echo => "echo",
-            FxKind::Reverb => "reverb",
-            FxKind::Flanger => "flanger",
-            FxKind::Phaser => "phaser",
-            FxKind::Filter => "filter",
-            FxKind::Crush => "crush",
+        impl FxKind {
+            pub const ALL: &'static [Self] = &[$(Self::$kind),+];
+            pub fn parse(s: &str) -> Option<Self> {
+                match s { $($id => Some(Self::$kind),)+ _ => None }
+            }
+            pub fn name(self) -> &'static str {
+                match self { $(Self::$kind => $id,)+ }
+            }
         }
     }
+}
+
+effects! {
+    Echo => "echo",
+    Reverb => "reverb",
+    Flanger => "flanger",
+    Phaser => "phaser",
+    Filter => "filter",
+    Crush => "crush",
+    AutoPan => "autopan",
+    Tremolo => "tremolo",
+    Balance => "balance",
+    Gain => "gain",
+    Distortion => "distortion",
+    Compressor => "compressor",
+    AutoGain => "autogain",
+    WhiteNoise => "noise",
+    Moog => "moog",
+    Glitch => "glitch",
+    PitchShift => "pitch",
+    Metronome => "metronome",
+    KeyComparison => "key",
+    Bessel4 => "bessel4",
+    Bessel8 => "bessel8",
+    LinkwitzRiley8 => "lr8",
+    Biquad => "biquad",
+    FullKill => "fullkill",
+    Graphic => "graphic",
+    Parametric => "parametric",
+    Loudness => "loudness",
 }
 
 struct DelayLine {
@@ -109,7 +128,30 @@ impl Allpass {
     }
 }
 
+// Orthogonal lattice keeps stored energy bounded while sweeping the pole.
+#[derive(Clone, Copy, Default)]
+struct PhaseStage {
+    k: f32,
+    c: f32,
+    state: [f32; 2],
+}
+impl PhaseStage {
+    fn tune(&mut self, rate: f32, hz: f32) {
+        let g = (PI * hz.max(40.).min(0.45 * rate) / rate).tan();
+        self.k = (g - 1.) / (g + 1.);
+        self.c = (1. - self.k * self.k).sqrt();
+    }
+    fn tick(&mut self, ch: usize, x: f32) -> f32 {
+        let z = self.state[ch];
+        self.state[ch] = self.c * x - self.k * z;
+        self.k * x + self.c * z
+    }
+}
+
 enum Dsp {
+    Dynamics(Dynamics),
+    Motion(Motion),
+    Tone(Box<Tone>),
     Echo {
         lines: [DelayLine; 2],
         tone: Biquad,
@@ -126,7 +168,8 @@ enum Dsp {
         last: [f32; 2],
     },
     Phaser {
-        stages: [Biquad; 4],
+        stages: [PhaseStage; 4],
+        countdown: u8,
         phase: f32,
         rate: Smooth,
         last: [f32; 2],
@@ -139,6 +182,9 @@ enum Dsp {
     },
     Crush {
         steps: f32,
+        hold: usize,
+        left: usize,
+        held: [f32; 2],
     },
 }
 
@@ -149,6 +195,10 @@ pub struct Effect {
     wet: Smooth,
     amount: f32,
     param: f32,
+    control: Smooth,
+    playing: bool,
+    feedback: f32,
+    spread: f32,
 }
 
 const REVERB_COMBS: [usize; 8] = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
@@ -208,7 +258,8 @@ impl Effect {
                 last: [0.0; 2],
             },
             FxKind::Phaser => Dsp::Phaser {
-                stages: PHASER_CENTRES.map(|f| Biquad::new(Kind::Allpass, rate, f, 0.8, 0.0)),
+                stages: [PhaseStage::default(); 4],
+                countdown: 0,
                 phase: 0.0,
                 rate: Smooth::new(0.5),
                 last: [0.0; 2],
@@ -219,7 +270,33 @@ impl Effect {
                 q: Smooth::new(1.0),
                 highpass: false,
             },
-            FxKind::Crush => Dsp::Crush { steps: 256.0 },
+            FxKind::Crush => Dsp::Crush {
+                steps: 256.0,
+                hold: 1,
+                left: 0,
+                held: [0.; 2],
+            },
+            FxKind::Balance
+            | FxKind::Gain
+            | FxKind::Distortion
+            | FxKind::Compressor
+            | FxKind::AutoGain
+            | FxKind::WhiteNoise
+            | FxKind::Moog => Dsp::Dynamics(Dynamics::new(kind, rate)),
+            FxKind::AutoPan
+            | FxKind::Tremolo
+            | FxKind::Glitch
+            | FxKind::PitchShift
+            | FxKind::Metronome
+            | FxKind::KeyComparison => Dsp::Motion(Motion::new(kind, rate)),
+            FxKind::Bessel4
+            | FxKind::Bessel8
+            | FxKind::LinkwitzRiley8
+            | FxKind::Biquad
+            | FxKind::FullKill
+            | FxKind::Graphic
+            | FxKind::Parametric
+            | FxKind::Loudness => Dsp::Tone(Box::new(Tone::new(kind, rate))),
         };
         let mut fx = Effect {
             kind,
@@ -228,15 +305,24 @@ impl Effect {
             wet: Smooth::new(0.0),
             amount: 0.5,
             param: 0.4,
+            control: Smooth::new(0.4),
+            playing: true,
+            feedback: 0.0,
+            spread: 0.0,
         };
         fx.set(0.5, 0.4);
+        fx.set_controls(&[]);
         fx
     }
 
     pub fn set(&mut self, amount: f32, param: f32) {
+        if !amount.is_finite() || !param.is_finite() {
+            return;
+        }
         self.amount = amount.clamp(0.0, 1.0);
         self.param = param.clamp(0.0, 1.0);
         self.wet.target = self.amount;
+        self.control.target = self.param;
         let rate = self.rate;
         match &mut self.dsp {
             Dsp::Echo { time, .. } => time.target = (0.05 + self.param * 0.95) * rate,
@@ -267,17 +353,85 @@ impl Effect {
                 };
                 q.target = 0.7 + self.amount * 14.0;
             }
-            Dsp::Crush { steps } => {
+            Dsp::Crush { steps, .. } => {
                 *steps = 2f32.powi((16.0 - self.param * 13.0).round() as i32);
             }
+            Dsp::Dynamics(_) | Dsp::Motion(_) | Dsp::Tone(_) => {}
         }
+    }
+
+    /// Extra controls in physical units, in console order. Missing values
+    /// restore the defaults used by older hosts. Never trust network floats.
+    pub fn set_controls(&mut self, values: &[f32]) {
+        let value = |i: usize, default: f32| {
+            values
+                .get(i)
+                .copied()
+                .filter(|x| x.is_finite())
+                .unwrap_or(default)
+        };
+        match &mut self.dsp {
+            Dsp::Echo { tone, .. } => {
+                self.feedback = value(0, 0.45).clamp(0., 0.95);
+                self.spread = value(1, 0.).clamp(0., 1.);
+                tone.design(
+                    Kind::Lowpass,
+                    self.rate,
+                    value(2, 4000.).clamp(200., 18000.),
+                    std::f32::consts::FRAC_1_SQRT_2,
+                    0.,
+                );
+            }
+            Dsp::Reverb { combs, .. } => {
+                for comb in combs.iter_mut().flatten() {
+                    comb.damp = value(0, 0.2).clamp(0., 0.98);
+                }
+            }
+            Dsp::Flanger { .. } => {
+                self.feedback = value(0, 0.5).clamp(-0.95, 0.95);
+                self.spread = value(1, 2.5).clamp(0., 3.9) * 0.001;
+            }
+            Dsp::Phaser { .. } => {
+                self.feedback = value(0, 0.3).clamp(-0.85, 0.85);
+                self.spread = value(1, 600.).clamp(0., 1200.);
+            }
+            Dsp::Crush { hold, left, .. } => {
+                *hold = value(0, 1.).round().clamp(1., 64.) as usize;
+                *left = (*left).min(*hold - 1);
+            }
+            Dsp::Tone(t) => t.controls(value),
+            Dsp::Dynamics(d) => d.controls(value),
+            Dsp::Motion(m) => m.controls(value),
+            Dsp::Filter { .. } => {}
+        }
+    }
+
+    /// Set the start-of-block beat grid. With no grid the clock free-runs.
+    pub fn transport(&mut self, playing: bool, beat: Option<(f64, f32)>) {
+        self.playing = playing;
+        if let Dsp::Motion(m) = &mut self.dsp {
+            m.transport(beat);
+        }
+    }
+
+    /// Mixer band order: high, mid, low. Only the mixing EQs replace the
+    /// normal channel EQ. Other effects stay downstream of that EQ.
+    pub(crate) fn mixer_eq(&mut self, knobs: [f32; 3], kills: [bool; 3]) -> bool {
+        if let Dsp::Tone(t) = &mut self.dsp {
+            return t.mixer_eq(knobs, kills);
+        }
+        false
     }
 
     /// Once per block: glides the controls.
     pub fn settle(&mut self, coeff: f32) {
         self.wet.step(coeff);
+        let control = self.control.step(coeff);
         let rate = self.rate;
         match &mut self.dsp {
+            Dsp::Dynamics(d) => d.settle(control, self.wet.value),
+            Dsp::Motion(m) => m.settle(self.param),
+            Dsp::Tone(t) => t.settle(control, self.wet.value, coeff),
             Dsp::Echo { time, .. } => {
                 time.step(coeff);
             }
@@ -311,12 +465,18 @@ impl Effect {
         let wet = self.wet.value;
         let rate = self.rate;
         match &mut self.dsp {
+            Dsp::Dynamics(d) => d.process(frame, wet, self.playing),
+            Dsp::Motion(m) => m.process(frame, wet, self.playing),
+            Dsp::Tone(t) => t.process(frame, wet),
             Dsp::Echo { lines, tone, time } => {
+                let taps = [
+                    tone.tick(0, lines[0].read(time.value)),
+                    tone.tick(1, lines[1].read(time.value)),
+                ];
                 for ch in 0..2 {
-                    let tap = lines[ch].read(time.value);
-                    let fed = tone.tick(ch, tap);
-                    lines[ch].write(frame[ch] + fed * 0.45);
-                    frame[ch] = frame[ch] * (1.0 - wet) + fed * wet;
+                    let fed = taps[ch] + self.spread * (taps[1 - ch] - taps[ch]);
+                    lines[ch].write(frame[ch] + fed * self.feedback);
+                    frame[ch] = frame[ch] * (1.0 - wet) + taps[ch] * wet;
                 }
             }
             Dsp::Reverb { combs, allpasses } => {
@@ -339,30 +499,32 @@ impl Effect {
                 last,
             } => {
                 *phase = (*phase + lfo.value / rate) % 1.0;
-                let delay = (0.004 + 0.0025 * (2.0 * PI * *phase).sin()) * rate;
+                let delay = (0.004 + self.spread * (2.0 * PI * *phase).sin()) * rate;
                 for ch in 0..2 {
                     let tap = lines[ch].read(delay);
-                    lines[ch].write(frame[ch] + last[ch] * 0.5);
+                    lines[ch].write(frame[ch] + last[ch] * self.feedback);
                     last[ch] = tap;
                     frame[ch] = frame[ch] * (1.0 - wet) + tap * wet;
                 }
             }
             Dsp::Phaser {
                 stages,
+                countdown,
                 phase,
                 rate: lfo,
                 last,
             } => {
                 *phase = (*phase + lfo.value / rate) % 1.0;
-                let sweep = 600.0 * (2.0 * PI * *phase).sin();
-                // Retune every 32 frames; the sweep is slow and the redesign is not free.
-                if (*phase * rate / lfo.value.max(0.01)) as u32 % 32 == 0 {
+                if *countdown == 0 {
+                    let sweep = self.spread * (2.0 * PI * *phase).sin();
                     for (s, f) in stages.iter_mut().zip(PHASER_CENTRES) {
-                        s.design(Kind::Allpass, rate, f + sweep, 0.8, 0.0);
+                        s.tune(rate, f + sweep);
                     }
+                    *countdown = 32;
                 }
+                *countdown -= 1;
                 for ch in 0..2 {
-                    let mut x = frame[ch] + last[ch] * 0.3;
+                    let mut x = frame[ch] + last[ch] * self.feedback;
                     for s in stages.iter_mut() {
                         x = s.tick(ch, x);
                     }
@@ -375,10 +537,19 @@ impl Effect {
                     frame[ch] = filter.tick(ch, frame[ch]);
                 }
             }
-            Dsp::Crush { steps } => {
+            Dsp::Crush {
+                steps,
+                hold,
+                left,
+                held,
+            } => {
+                if *left == 0 {
+                    *held = frame.map(|x| (x * *steps).round() / *steps);
+                    *left = *hold;
+                }
+                *left -= 1;
                 for ch in 0..2 {
-                    let crushed = (frame[ch] * *steps).round() / *steps;
-                    frame[ch] = frame[ch] * (1.0 - wet) + crushed * wet;
+                    frame[ch] += (held[ch] - frame[ch]) * wet;
                 }
             }
         }

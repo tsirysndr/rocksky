@@ -379,6 +379,9 @@ export class DjHost {
           on: !!m.on,
           amount: num(m.amount),
           param: num(m.param),
+          controls: Array.isArray(m.controls)
+            ? m.controls.slice(0, 8).map((v) => num(v))
+            : [],
         });
         break;
       case "eq":

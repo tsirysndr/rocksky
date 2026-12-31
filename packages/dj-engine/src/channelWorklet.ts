@@ -9,11 +9,11 @@
 //
 // Channel (one per deck, no inputs): output 0 is the strip's share of the main
 // mix (post-fader, post-crossfader), output 1 the pre-fader cue send.
-// Deck messages: load {channels}, unload, play, pause, seek {pos}, rate
+// Deck messages: load {channels, bpm, beatOffset}, grid {beatOffset}, unload, play, pause, seek {pos}, rate
 // {value} (signed, 1 = normal), scrub {value | null}, loop {loop | null},
 // keylock {on}, ramp {from, to, frames, thenPause}. Strip messages: eq {eq,
 // kills}, filter {value}, trim {gain}, replay {factor}, fader {value}, cross
-// {gain}, cueSend {on}, effect {kind (FX_KINDS index or -1), amount, param}.
+// {gain}, cueSend {on}, effect {kind (FX_KINDS index or -1), amount, param, controls?}.
 // While a track is loaded it posts pos {pos, playing} every REPORT_BLOCKS
 // blocks and on every transport change, ended when playback runs off the end,
 // and levels {levels: [l, r]}, the post-fader peaks, every REPORT_BLOCKS
@@ -87,6 +87,11 @@ class ChannelProcessor extends AudioWorkletProcessor {
     if (m.cueSend !== undefined) d.strip_set_cue_send(s, m.cueSend ? 1 : 0);
     if (m.effect !== undefined) {
       d.strip_set_effect(s, m.effect, m.amount || 0, m.param || 0);
+      // The deck overwrites this scratch buffer on the next render.
+      const len = Math.min(m.controls?.length || 0, 8);
+      const values = this.view(0);
+      for (let i = 0; i < len; i++) values[i] = m.controls[i];
+      d.strip_set_controls(s, this.ptr[0], len);
     }
   }
 
@@ -111,8 +116,13 @@ class ChannelProcessor extends AudioWorkletProcessor {
     const k = this.deck;
     switch (m.type) {
       case "load":
+        this.bpm = m.bpm || 0;
+        this.offset = m.beatOffset || 0;
         this.load(m.channels || []);
         this.report(true);
+        break;
+      case "grid":
+        this.offset = m.beatOffset;
         break;
       case "unload":
         d.deck_unload(k);
@@ -169,7 +179,7 @@ class ChannelProcessor extends AudioWorkletProcessor {
         this.apply({ cueSend: m.on });
         break;
       case "effect":
-        this.apply({ effect: m.kind, amount: m.amount, param: m.param });
+        this.apply({ effect: m.kind, amount: m.amount, param: m.param, controls: m.controls });
         break;
     }
   }
@@ -191,6 +201,7 @@ class ChannelProcessor extends AudioWorkletProcessor {
     const cue = outputs[1] || [];
     const n = main[0].length;
     const d = this.dsp;
+    d.strip_sync_effect(this.strip, this.deck, this.bpm || 0, this.offset || 0);
     d.deck_render(this.deck, this.ptr[0], this.ptr[1], n);
     if (this.loaded && d.deck_take_ended(this.deck)) {
       this.port.postMessage({ type: "ended" });

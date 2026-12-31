@@ -86,6 +86,13 @@ pub fn reads_a_frame_from_the_rust_engine_test() {
   protocol.decode_command(bytes) |> should.equal(Ok(Eq("a", 2, -0.5)))
 }
 
+pub fn effect_controls_round_trip_test() {
+  let cmd = protocol.Fx("a", "echo", True, 0.5, 0.75, [0.6, 1.0, 3200.0])
+  protocol.encode_command(cmd)
+  |> protocol.decode_command
+  |> should.equal(Ok(cmd))
+}
+
 pub fn commands_round_trip_test() {
   let track =
     TrackRef(

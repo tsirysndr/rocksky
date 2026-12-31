@@ -12,14 +12,7 @@ use rocksky_dj_dsp::tempo;
 use rocksky_dj_dsp::{Deck, FxKind, Loop, Pcm};
 use std::sync::Arc;
 
-pub const FX_KINDS: [FxKind; 6] = [
-    FxKind::Echo,
-    FxKind::Reverb,
-    FxKind::Flanger,
-    FxKind::Phaser,
-    FxKind::Filter,
-    FxKind::Crush,
-];
+pub const FX_KINDS: &[FxKind] = FxKind::ALL;
 
 pub fn fx_kind(code: i32) -> Option<FxKind> {
     usize::try_from(code)
@@ -137,6 +130,27 @@ pub unsafe extern "C" fn strip_set_cue_send(strip: *mut Strip, on: u32) {
 #[no_mangle]
 pub unsafe extern "C" fn strip_set_effect(strip: *mut Strip, kind: i32, amount: f32, param: f32) {
     (*strip).set_effect(fx_kind(kind), amount, param);
+}
+
+/// # Safety
+/// `strip` is live and `values` points to at least `len` initialized f32s.
+#[no_mangle]
+pub unsafe extern "C" fn strip_set_controls(strip: *mut Strip, values: *const f32, len: u32) {
+    if let Some(fx) = (*strip).effect.as_mut() {
+        fx.set_controls(std::slice::from_raw_parts(values, len.min(8) as usize));
+    }
+}
+
+/// # Safety
+/// Both pointers must refer to live, distinct objects created by this module.
+#[no_mangle]
+pub unsafe extern "C" fn strip_sync_effect(
+    strip: *mut Strip,
+    deck: *const Deck,
+    bpm: f32,
+    offset: f64,
+) {
+    (*strip).sync_effect(&*deck, bpm, offset);
 }
 
 /// # Safety
@@ -567,7 +581,7 @@ mod tests {
     fn effect_codes_and_buffers_round_trip() {
         assert_eq!(fx_kind(0), Some(FxKind::Echo));
         assert_eq!(fx_kind(5), Some(FxKind::Crush));
-        assert_eq!(fx_kind(6), None);
+        assert_eq!(fx_kind(FX_KINDS.len() as i32), None);
         assert_eq!(fx_kind(-1), None);
         let strip = strip_new(48000.0);
         unsafe {

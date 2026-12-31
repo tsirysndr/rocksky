@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { DSP_WASM_URL, DspStrip, fxCode, instantiateDsp } from "./dsp";
 
+import { FX_KINDS, fxControls, selectFx } from "./fx";
+
 const RATE = 48000;
 const bytes = readFileSync(fileURLToPath(DSP_WASM_URL));
 
@@ -28,6 +30,28 @@ function peakAfter(strip: DspStrip, freq: number): number {
 
 describe("the Rust strip in wasm", () => {
   const dsp = instantiateDsp(bytes);
+
+  it("switches through the effect catalog and resets optional bands", () => {
+    const strip = new DspStrip(dsp, RATE);
+    strip.setCross(1);
+    for (const { id } of FX_KINDS) {
+      strip.setEffect(
+        id,
+        1,
+        selectFx(id).param,
+        fxControls(id).map((k) => k.defaultValue),
+      );
+      strip.settle(1);
+      const block = sine(500, 128);
+      strip.process(block, block.slice());
+      expect(block.every(Number.isFinite), id).toBe(true);
+    }
+    strip.setEffect("graphic", 1, 0.5, [0, 0, 0, -12]);
+    expect(peakAfter(strip, 500)).toBeLessThan(0.15);
+    strip.setEffect("graphic", 1, 0.5);
+    expect(peakAfter(strip, 500)).toBeCloseTo(0.5, 1);
+    strip.dispose();
+  });
 
   it("passes a flat strip through at unity", () => {
     const strip = new DspStrip(dsp, RATE);

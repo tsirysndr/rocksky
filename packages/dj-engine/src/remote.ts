@@ -46,7 +46,13 @@ export interface RemoteDeckState {
   kills: [boolean, boolean, boolean];
   filter: number;
   fader: number;
-  fx: { kind: string; on: boolean; amount: number; param: number };
+  fx: {
+    kind: string;
+    on: boolean;
+    amount: number;
+    param: number;
+    controls?: number[];
+  };
   headphones: boolean;
   replayGain?: number | null;
 }

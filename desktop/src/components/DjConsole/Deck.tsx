@@ -5,7 +5,14 @@ import {
   HOT_CUE_COUNT,
   PITCH_RANGE,
 } from "@rocksky/dj-engine/engine";
-import { FX_KINDS, type FxKind } from "@rocksky/dj-engine/fx";
+import {
+  FX_KINDS,
+  fxAmountLabel,
+  fxControls,
+  fxParamText,
+  type FxKind,
+  selectFx,
+} from "@rocksky/dj-engine/fx";
 import { midi } from "@rocksky/dj-engine/midi";
 import {
   IconChevronLeft,
@@ -155,6 +162,8 @@ const Fx = styled(Button)`
 `;
 
 const FxPanel = styled(Popover)<{ side: DeckId }>`
+  max-height: min(390px, 55vh);
+  overflow-y: auto;
   top: 100%;
   margin-top: 6px;
   ${({ side }) => (side === "a" ? "left: 0;" : "right: 0;")}
@@ -339,6 +348,7 @@ export function Deck({ side }: { side: DeckId }) {
     : "0.0";
   const rate = `${state.pitch >= 0 ? "+" : ""}${state.pitch.toFixed(1)}%`;
   const fxMeta = FX_KINDS.find((f) => f.id === state.fx.kind) ?? FX_KINDS[0];
+  const controls = fxControls(fxMeta.id);
 
   return (
     <Scope side={side}>
@@ -531,8 +541,10 @@ export function Deck({ side }: { side: DeckId }) {
               <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                 <select
                   value={state.fx.kind}
+                  aria-label="Deck effect"
+                  style={{ minWidth: 0, flex: 1 }}
                   onChange={(e) =>
-                    deck().setFx({ kind: e.target.value as FxKind })
+                    deck().setFx(selectFx(e.target.value as FxKind))
                   }
                 >
                   {FX_KINDS.map((f) => (
@@ -557,7 +569,7 @@ export function Deck({ side }: { side: DeckId }) {
                   max={1}
                   step={0.01}
                   size={34}
-                  label={state.fx.kind === "filter" ? "Reso" : "Wet"}
+                  label={fxAmountLabel(state.fx.kind)}
                   format={(v) => `${Math.round(v * 100)}%`}
                   onChange={(v) => deck().setFx({ amount: v })}
                 />
@@ -568,10 +580,35 @@ export function Deck({ side }: { side: DeckId }) {
                   step={0.01}
                   size={34}
                   label={fxMeta.param}
-                  format={(v) => `${Math.round(v * 100)}%`}
+                  defaultValue={selectFx(fxMeta.id).param}
+                  format={(v) => fxParamText(state.fx.kind, v)}
                   onChange={(v) => deck().setFx({ param: v })}
                 />
               </KnobRow>
+              {controls.length > 0 && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${Math.min(3, controls.length)}, 1fr)`,
+                  }}
+                >
+                  {controls.map((control, i) => (
+                    <Knob
+                      key={control.label}
+                      {...control}
+                      size={28}
+                      value={state.fx.controls?.[i] ?? control.defaultValue}
+                      onChange={(value) => {
+                        const values = controls.map(
+                          (c, j) => deck().state.fx.controls?.[j] ?? c.defaultValue,
+                        );
+                        values[i] = value;
+                        deck().setFx({ controls: values });
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
             </FxPanel>
           )}
         </Pads>

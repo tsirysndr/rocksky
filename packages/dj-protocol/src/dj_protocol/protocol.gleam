@@ -54,7 +54,14 @@ pub type Command {
   DownbeatHere(deck: String)
   Sync(deck: String, on: Bool)
   Keylock(deck: String, on: Bool)
-  Fx(deck: String, kind: String, on: Bool, amount: Float, param: Float)
+  Fx(
+    deck: String,
+    kind: String,
+    on: Bool,
+    amount: Float,
+    param: Float,
+    controls: List(Float),
+  )
   Headphones(deck: String, on: Bool)
   HeadphoneDevice(name: Option(String))
   MasterMode(mode: String, bpm: Float)
@@ -142,7 +149,13 @@ pub type LoopState {
 }
 
 pub type FxState {
-  FxState(kind: String, on: Bool, amount: Float, param: Float)
+  FxState(
+    kind: String,
+    on: Bool,
+    amount: Float,
+    param: Float,
+    controls: List(Float),
+  )
 }
 
 pub type DeckState {
@@ -215,7 +228,7 @@ pub fn default_deck() -> DeckState {
     kills: #(False, False, False),
     filter: 0.0,
     fader: 1.0,
-    fx: FxState(kind: "echo", on: False, amount: 0.5, param: 0.4),
+    fx: FxState(kind: "echo", on: False, amount: 0.5, param: 0.4, controls: []),
     headphones: False,
     replay_gain: None,
   )
@@ -303,13 +316,14 @@ pub fn command_to_value(command: Command) -> Value {
     Sync(deck, on) -> tagged("sync", [#("deck", Str(deck)), #("on", Bool(on))])
     Keylock(deck, on) ->
       tagged("keylock", [#("deck", Str(deck)), #("on", Bool(on))])
-    Fx(deck, kind, on, amount, param) ->
+    Fx(deck, kind, on, amount, param, controls) ->
       tagged("fx", [
         #("deck", Str(deck)),
         #("kind", Str(kind)),
         #("on", Bool(on)),
         #("amount", Float(amount)),
         #("param", Float(param)),
+        #("controls", Array(list.map(controls, Float))),
       ])
     Headphones(deck, on) ->
       tagged("headphones", [#("deck", Str(deck)), #("on", Bool(on))])
@@ -430,6 +444,7 @@ fn fx_to_value(fx: FxState) -> Value {
     #("on", Bool(fx.on)),
     #("amount", Float(fx.amount)),
     #("param", Float(fx.param)),
+    #("controls", Array(list.map(fx.controls, Float))),
   ])
 }
 
@@ -739,7 +754,8 @@ pub fn command_from_value(value: Value) -> Result(Command, String) {
       use on <- result.try(bool_field(f, "on"))
       use amount <- result.try(float_field(f, "amount"))
       use param <- result.try(float_field(f, "param"))
-      Ok(Fx(deck, kind, on, amount, param))
+      use controls <- result.try(fx_controls(f))
+      Ok(Fx(deck, kind, on, amount, param, controls))
     }
     "headphones" -> {
       use deck <- result.try(deck())
@@ -801,13 +817,21 @@ fn loop_from_value(value: Value, _key: String) -> Result(LoopState, String) {
   Ok(LoopState(start:, end:, beats:))
 }
 
+fn fx_controls(f: Fields) -> Result(List(Float), String) {
+  use values <- result.try(optional(f, "controls", as_list))
+  option.unwrap(values, [])
+  |> list.take(8)
+  |> list.try_map(as_float(_, "controls"))
+}
+
 fn fx_from_value(value: Value) -> Result(FxState, String) {
   use f <- result.try(fields(value))
   use kind <- result.try(string(f, "kind"))
   use on <- result.try(bool_field(f, "on"))
   use amount <- result.try(float_field(f, "amount"))
   use param <- result.try(float_field(f, "param"))
-  Ok(FxState(kind:, on:, amount:, param:))
+  use controls <- result.try(fx_controls(f))
+  Ok(FxState(kind:, on:, amount:, param:, controls:))
 }
 
 fn three(

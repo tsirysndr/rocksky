@@ -59,6 +59,7 @@ pub struct Strip {
     pub eq: ChannelEq,
     pub filter: SweepFilter,
     pub effect: Option<Effect>,
+    effect_eq: bool,
     /// Linear trim gain, see [`trim_gain`].
     pub trim: Smooth,
     /// ReplayGain factor for the loaded track, folded into the trim.
@@ -80,6 +81,7 @@ impl Strip {
             eq: ChannelEq::new(rate),
             filter: SweepFilter::new(rate),
             effect: None,
+            effect_eq: false,
             trim: Smooth::new(1.0),
             replay: 1.0,
             cue_send: Smooth::new(0.0),
@@ -110,7 +112,9 @@ impl Strip {
     pub fn settle(&mut self, coeff: f32) {
         self.eq.settle(coeff);
         self.filter.settle(coeff);
+        self.effect_eq = false;
         if let Some(fx) = self.effect.as_mut() {
+            self.effect_eq = fx.mixer_eq(self.eq.knobs, self.eq.kills);
             fx.settle(coeff);
         }
         self.cue_send.step(coeff);
@@ -120,6 +124,15 @@ impl Strip {
         self.peak = [0.0; 2];
     }
 
+    /// Capture the playhead before rendering this block, including jumps and loops.
+    pub fn sync_effect(&mut self, deck: &crate::Deck, bpm: f32, offset_seconds: f64) {
+        if let Some(fx) = self.effect.as_mut() {
+            let beat = (deck.pos / deck.track_rate() - offset_seconds) * bpm as f64 / 60.0;
+            let grid = (bpm > 0.0).then_some((beat, bpm * deck.rate.abs() as f32));
+            fx.transport(deck.playing && deck.pcm.is_some(), grid);
+        }
+    }
+
     /// One frame through the strip. Returns the pre-fader cue frame; `frame`
     /// comes back faded and weighted for the crossfader, ready to sum.
     #[inline]
@@ -127,9 +140,15 @@ impl Strip {
         let t = self.trim.value * self.replay;
         frame[0] *= t;
         frame[1] *= t;
-        self.eq.process(frame);
+        if self.effect_eq {
+            if let Some(fx) = self.effect.as_mut() {
+                fx.process(frame);
+            }
+        } else {
+            self.eq.process(frame);
+        }
         self.filter.process(frame);
-        if let Some(fx) = self.effect.as_mut() {
+        if let Some(fx) = self.effect.as_mut().filter(|_| !self.effect_eq) {
             fx.process(frame);
         }
         let send = self.cue_send.value;

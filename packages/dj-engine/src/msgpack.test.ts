@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { decode, decodeCommand, decodeEvent, encode } from "./msgpack";
 
 describe("msgpack", () => {
+  it("decodes effects with and without additional controls", () => {
+    const fx = {
+      t: "fx",
+      deck: "a",
+      kind: "echo",
+      on: true,
+      amount: 0.5,
+      param: 0.25,
+    };
+    expect(decodeCommand(encode(fx))).toMatchObject(fx);
+    const extended = { ...fx, controls: [0.5, 1, 3200] };
+    expect(decodeCommand(encode(extended))).toMatchObject(extended);
+  });
+
   it("round-trips the shapes the DJ protocol uses", () => {
     const msg = {
       t: "eq",

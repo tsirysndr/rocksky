@@ -8,7 +8,7 @@ import {
   REPORT_BLOCKS,
   TAP_FRAMES,
 } from "./channelWorklet";
-import { DSP_WASM_URL } from "./dsp";
+import { DSP_WASM_URL, fxCode } from "./dsp";
 
 const RATE = 48000;
 const wasm = readFileSync(fileURLToPath(DSP_WASM_URL));
@@ -117,6 +117,17 @@ function runMaster(proc: Processor, level: number, blocks: number) {
 }
 
 describe("channel worklet processor", () => {
+  it("gates generated noise with playback", () => {
+    const proc = make(CHANNEL_PROCESSOR_NAME, { cross: 1 });
+    send(proc, { type: "effect", kind: fxCode("noise"), amount: 1, param: 1 });
+    send(proc, { type: "load", channels: tone(500, 1, 0) });
+    expect(run(proc, 40).peak).toBe(0);
+    send(proc, { type: "play" });
+    expect(run(proc, 40).peak).toBeGreaterThan(0.01);
+    send(proc, { type: "pause" });
+    expect(run(proc, 40).peak).toBe(0);
+  });
+
   it("is silent and posts nothing until a track is loaded", () => {
     const proc = make(CHANNEL_PROCESSOR_NAME, { cross: 1 });
     expect(run(proc, 20).peak).toBe(0);
