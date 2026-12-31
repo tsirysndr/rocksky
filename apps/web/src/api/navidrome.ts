@@ -262,6 +262,28 @@ export async function searchNavidrome(
   };
 }
 
+export async function fetchSimilarTracks(
+  creds: NavidromeCredentials,
+  id: string,
+  query: string,
+  cursor: string | undefined,
+  signal?: AbortSignal,
+) {
+  const { data } = await axios.get(restUrl("getSimilarSongs2"), {
+    params: qp(creds, { id, query, count: 30, ...(cursor && { cursor }) }),
+    signal,
+  });
+  const response = sr(data);
+  if (response?.status !== "ok" || !response.similarSongs2) {
+    throw new Error("Could not load similar tracks");
+  }
+  const page = response.similarSongs2 as {
+    song?: NavidromeSong[];
+    nextCursor?: string;
+  };
+  return { songs: asArray(page.song), nextCursor: page.nextCursor };
+}
+
 // -- Favorites ---------------------------------------------------------------
 
 /**

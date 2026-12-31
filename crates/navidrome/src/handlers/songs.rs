@@ -24,6 +24,61 @@ pub async fn handle_get_song(
     }
 }
 
+pub async fn handle_similar_songs(
+    format: &str,
+    user_id: &str,
+    pool: &Arc<Db>,
+    params: &std::collections::HashMap<String, String>,
+    method: &str,
+) -> HttpResponse {
+    let Some(id) = params.get("id").filter(|id| !id.is_empty()) else {
+        return response::err(format, 10, "Missing id parameter");
+    };
+    let count = params
+        .get("count")
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(30)
+        .clamp(1, 100);
+    // Preserve the unrounded BPM for the next page. The public song BPM
+    // is rounded to an integer for Subsonic clients.
+    let after = match params.get("cursor") {
+        None => None,
+        Some(cursor) => {
+            let Some((bpm, track)) = cursor.split_once(':').and_then(|(value, track)| {
+                let bpm = value.parse::<f32>().ok()?;
+                (bpm.is_finite() && bpm > 0.0 && !track.is_empty()).then_some((bpm, track))
+            }) else {
+                return response::err(format, 10, "Invalid cursor");
+            };
+            Some((bpm, track))
+        }
+    };
+    let field = if method == "getSimilarSongs2" {
+        "similarSongs2"
+    } else {
+        "similarSongs"
+    };
+    let query = params.get("query").map(String::as_str).unwrap_or("").trim();
+    match repo::track::similar_tracks(pool, user_id, id, count + 1, after, query).await {
+        Ok(mut tracks) => {
+            let more = tracks.len() > count as usize;
+            tracks.truncate(count as usize);
+            let songs: Vec<_> = tracks.iter().map(|t| track_to_json(t, user_id)).collect();
+            let mut page = json!({ "song": songs });
+            if let Some(last) = tracks.last().filter(|_| more) {
+                if let Some(bpm) = last.bpm {
+                    page["nextCursor"] = json!(format!("{}:{}", bpm, last.xata_id));
+                }
+            }
+            response::ok(format, json!({ (field): page }))
+        }
+        Err(e) => {
+            tracing::error!("getSimilarSongs error: {}", e);
+            response::err(format, 0, "Internal server error")
+        }
+    }
+}
+
 pub async fn handle_get_random_songs(
     format: &str,
     user_id: &str,

@@ -18,8 +18,10 @@ import {
 } from "@tabler/icons-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Tab, Tabs } from "baseui/tabs-motion";
-import { useSetAtom } from "jotai";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useAtomValue, useSetAtom } from "jotai";
+import { playingLibraryTrackIdAtom } from "../../atoms/nowpaying";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NavidromePlaylist } from "../../api/navidrome";
 import {
   coverArtUrlOf,
@@ -27,6 +29,7 @@ import {
   downloadTracksFromNavidrome,
   fetchNavidromeAlbum,
   fetchNavidromePlaylist,
+  fetchSimilarTracks,
   type NavidromeAlbum,
   type NavidromeArtist,
   type NavidromeCredentials,
@@ -116,6 +119,7 @@ const TAB_NAMES = [
   "artists",
   "playlists",
   "favorites",
+  "similar",
 ] as const;
 
 export type LibraryTab = (typeof TAB_NAMES)[number];
@@ -1471,6 +1475,177 @@ function downloadFavorites(
 // Page
 // ---------------------------------------------------------------------------
 
+const TrackRows = memo(function TrackRows({
+  songs,
+  creds,
+}: {
+  songs: NavidromeSong[];
+  creds: NavidromeCredentials;
+}) {
+  const { playNow, playNext, playLast } = useUploadPlayer();
+  const deleteTrack = useDeleteUploadByTrackIdMutation();
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const playTrack = (idx: number) => {
+    playNow(
+      songs.map((song) => songToQueueTrack(song, creds)),
+      idx,
+    );
+  };
+  return songs.map((song, idx) => {
+    const albumArt = song.coverArt ? coverArtUrlOf(song) : null;
+    return (
+      <TrackRow
+        key={song.id}
+        onClick={() => playTrack(idx)}
+        {...djDragProps(
+          queueTrackToDjTrack(songToQueueTrack(song, creds, albumArt)),
+        )}
+      >
+        <KeyEdge musicKey={song.key} />
+        <TrackNum>{idx + 1}</TrackNum>
+        <ArtworkBox>
+          {albumArt ? (
+            <>
+              <img
+                src={albumArt}
+                alt=""
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                }}
+              />
+              <ArtworkOverlay className="artwork-overlay">
+                <IconPlayerPlay size={16} color="#fff" fill="#fff" />
+              </ArtworkOverlay>
+            </>
+          ) : (
+            <IconMusic size={18} color="var(--color-text-muted)" />
+          )}
+        </ArtworkBox>
+        <TrackInfo>
+          <TrackTitle>{song.title}</TrackTitle>
+          <TrackMeta>
+            {song.artist}
+            {song.album && ` — ${song.album}`}
+          </TrackMeta>
+        </TrackInfo>
+        <TrackAnalysis musicKey={song.key} bpm={song.bpm} />
+        <Duration>{formatDuration(song.duration)}</Duration>
+        <div
+          className="track-actions"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+          }}
+        >
+          <MenuWrap>
+            <MenuBtn
+              onClick={(e) => {
+                e.stopPropagation();
+                if (openMenuId === song.id) {
+                  setOpenMenuId(null);
+                  setMenuAnchor(null);
+                } else {
+                  setOpenMenuId(song.id);
+                  setMenuAnchor(e.currentTarget);
+                }
+              }}
+            >
+              <IconDots size={15} />
+            </MenuBtn>
+            {openMenuId === song.id && (
+              <TrackContextMenu
+                song={song}
+                albumArt={albumArt}
+                anchorEl={menuAnchor}
+                creds={creds}
+                onPlay={() => playTrack(idx)}
+                onPlayNext={playNext}
+                onPlayLast={playLast}
+                onDelete={() => deleteTrack.mutate(song.id)}
+                onClose={() => {
+                  setOpenMenuId(null);
+                  setMenuAnchor(null);
+                }}
+              />
+            )}
+          </MenuWrap>
+        </div>
+      </TrackRow>
+    );
+  });
+});
+
+function SimilarTracks({
+  playingId,
+  searchQuery,
+}: {
+  playingId: string;
+  searchQuery?: string;
+}) {
+  const credentials = useNavidromeCredentials();
+  const creds = credentials.data;
+  const similarQuery = useInfiniteQuery({
+    queryKey: ["navidrome", "similar", creds?.handle, playingId, searchQuery],
+    enabled: !!creds,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) =>
+      fetchSimilarTracks(
+        creds!,
+        playingId,
+        searchQuery ?? "",
+        pageParam,
+        signal,
+      ),
+    getNextPageParam: (page) => page.nextCursor,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
+  const similarSongs = useMemo(
+    () => dedupeById(similarQuery.data?.pages.flatMap((p) => p.songs) ?? []),
+    [similarQuery.data],
+  );
+  const similarSentinelRef = useInfiniteScrollSentinel(
+    similarQuery.hasNextPage && !similarQuery.isError,
+    similarQuery.isFetching,
+    similarQuery.fetchNextPage,
+  );
+  return credentials.isError || (similarQuery.isError && !similarQuery.data) ? (
+    <LoadFailed
+      onRetry={() =>
+        credentials.isError ? credentials.refetch() : similarQuery.refetch()
+      }
+    />
+  ) : !creds || !similarQuery.data ? (
+    <TracksSkeleton />
+  ) : similarSongs.length === 0 && !similarQuery.hasNextPage ? (
+    <EmptyState>
+      <IconVinyl size={48} color="var(--color-text-muted)" />
+      <div style={{ textAlign: "center" }}>
+        <EmptyTitle>
+          {searchQuery ? "No matching tracks" : "No compatible tracks found"}
+        </EmptyTitle>
+        <EmptySubtitle>
+          Matches need a compatible key and a tempo within 6% of the playing
+          track.
+        </EmptySubtitle>
+      </div>
+    </EmptyState>
+  ) : (
+    <TrackList>
+      <TrackRows songs={similarSongs} creds={creds} />
+      <Sentinel ref={similarSentinelRef} />
+      {similarQuery.isFetchingNextPage && <TrackRowSkeleton />}
+      {similarQuery.isFetchNextPageError && (
+        <LoadFailed onRetry={() => similarQuery.fetchNextPage()} />
+      )}
+    </TrackList>
+  );
+}
+
 export default function Library() {
   const navigate = useNavigate();
   const { playNow, playNext, playLast } = useUploadPlayer();
@@ -1490,6 +1665,7 @@ export default function Library() {
   // an album or a playlist lands on the tab that was open, and the last tab is
   // kept for a plain /library visit too.
   const search = useSearch({ strict: false }) as { tab?: string };
+  const playingId = useAtomValue(playingLibraryTrackIdAtom);
   const [activeKey, setActiveKey] = useState<string | number>(() =>
     tabKeyFor(search.tab ?? rememberedTab()),
   );
@@ -1497,13 +1673,19 @@ export default function Library() {
     if (search.tab) setActiveKey(tabKeyFor(search.tab));
   }, [search.tab]);
 
+  const similarActive = tabNameFor(activeKey) === "similar";
+  useEffect(() => {
+    if (playingId || !similarActive) return;
+    setActiveKey(tabKeyFor("tracks"));
+    rememberTab("tracks");
+    navigate({ to: "/library", search: { tab: "tracks" }, replace: true });
+  }, [playingId, similarActive, navigate]);
+
   const [openPlaylistMenuId, setOpenPlaylistMenuId] = useState<string | null>(
     null,
   );
   const [playlistMenuAnchor, setPlaylistMenuAnchor] =
     useState<HTMLElement | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [openAlbumMenuKey, setOpenAlbumMenuKey] = useState<string | null>(null);
   const [albumMenuAnchor, setAlbumMenuAnchor] = useState<HTMLElement | null>(
     null,
@@ -1528,9 +1710,10 @@ export default function Library() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
-  const tracksQuery = useNavidromeTracksQuery(searchQuery);
-  const albumsQuery = useNavidromeAlbumsQuery(searchQuery);
-  const artistsQuery = useNavidromeArtistsQuery(searchQuery);
+  const catalogQuery = similarActive ? undefined : searchQuery;
+  const tracksQuery = useNavidromeTracksQuery(catalogQuery);
+  const albumsQuery = useNavidromeAlbumsQuery(catalogQuery);
+  const artistsQuery = useNavidromeArtistsQuery(catalogQuery);
   const favoritesQuery = useNavidromeFavoritesQuery();
 
   // Offset paging can hand back a row twice if the server's order shifts between
@@ -1594,17 +1777,6 @@ export default function Library() {
     albumsQuery.hasNextPage,
     albumsQuery.isFetchingNextPage,
     albumsQuery.fetchNextPage,
-  );
-
-  const handleTrackClick = useCallback(
-    (_song: NavidromeSong, idx: number) => {
-      if (!creds) return;
-      const queue = allSongs.map((s) =>
-        songToQueueTrack(s, creds, s.coverArt ? coverArtUrlOf(s) : null),
-      );
-      playNow(queue, idx);
-    },
-    [allSongs, creds, playNow],
   );
 
   const favoriteTracks = useCallback((): QueueTrack[] => {
@@ -1745,7 +1917,9 @@ export default function Library() {
         </SearchWrap>
 
         <Tabs
-          activeKey={activeKey}
+          activeKey={
+            similarActive && !playingId ? tabKeyFor("tracks") : activeKey
+          }
           onChange={({ activeKey }) => {
             setActiveKey(activeKey as string | number);
             const tab = tabNameFor(activeKey as string | number);
@@ -1791,102 +1965,7 @@ export default function Library() {
 
             {allSongs.length > 0 && creds && (
               <TrackList>
-                {allSongs.map((song, idx) => {
-                  const albumArt = song.coverArt ? coverArtUrlOf(song) : null;
-                  return (
-                    <TrackRow
-                      key={song.id}
-                      onClick={() => handleTrackClick(song, idx)}
-                      {...djDragProps(
-                        creds
-                          ? queueTrackToDjTrack(
-                              songToQueueTrack(song, creds, albumArt),
-                            )
-                          : null,
-                      )}
-                    >
-                      <KeyEdge musicKey={song.key} />
-                      <TrackNum>{idx + 1}</TrackNum>
-                      <ArtworkBox>
-                        {albumArt ? (
-                          <>
-                            <img
-                              src={albumArt}
-                              alt=""
-                              style={{
-                                width: "100%",
-                                height: "100%",
-                                objectFit: "cover",
-                              }}
-                            />
-                            <ArtworkOverlay className="artwork-overlay">
-                              <IconPlayerPlay
-                                size={16}
-                                color="#fff"
-                                fill="#fff"
-                              />
-                            </ArtworkOverlay>
-                          </>
-                        ) : (
-                          <IconMusic
-                            size={18}
-                            color="var(--color-text-muted)"
-                          />
-                        )}
-                      </ArtworkBox>
-                      <TrackInfo>
-                        <TrackTitle>{song.title}</TrackTitle>
-                        <TrackMeta>
-                          {song.artist}
-                          {song.album && ` — ${song.album}`}
-                        </TrackMeta>
-                      </TrackInfo>
-                      <TrackAnalysis musicKey={song.key} bpm={song.bpm} />
-                      <Duration>{formatDuration(song.duration)}</Duration>
-                      <div
-                        className="track-actions"
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 4,
-                        }}
-                      >
-                        <MenuWrap>
-                          <MenuBtn
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (openMenuId === song.id) {
-                                setOpenMenuId(null);
-                                setMenuAnchor(null);
-                              } else {
-                                setOpenMenuId(song.id);
-                                setMenuAnchor(e.currentTarget);
-                              }
-                            }}
-                          >
-                            <IconDots size={15} />
-                          </MenuBtn>
-                          {openMenuId === song.id && (
-                            <TrackContextMenu
-                              song={song}
-                              albumArt={albumArt}
-                              anchorEl={menuAnchor}
-                              creds={creds}
-                              onPlay={() => handleTrackClick(song, idx)}
-                              onPlayNext={playNext}
-                              onPlayLast={playLast}
-                              onDelete={() => deleteTrack.mutate(song.id)}
-                              onClose={() => {
-                                setOpenMenuId(null);
-                                setMenuAnchor(null);
-                              }}
-                            />
-                          )}
-                        </MenuWrap>
-                      </div>
-                    </TrackRow>
-                  );
-                })}
+                <TrackRows songs={allSongs} creds={creds} />
                 <Sentinel ref={tracksSentinelRef} />
                 {tracksQuery.isFetchingNextPage && (
                   <>
@@ -2410,6 +2489,15 @@ export default function Library() {
               </>
             )}
           </Tab>
+          {playingId && (
+            <Tab title="Similar Tracks" overrides={tabOverrides}>
+              <SimilarTracks
+                key={playingId}
+                playingId={playingId}
+                searchQuery={searchQuery}
+              />
+            </Tab>
+          )}
         </Tabs>
       </Page>
     </Main>

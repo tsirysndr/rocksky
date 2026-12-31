@@ -247,6 +247,8 @@ function toRemoteNowPlaying(
 function toRemoteQueueTrack(q: SdkRemoteQueueItem) {
   return {
     uploadId: q.uploadId || q.trackId || "",
+    libraryTrackId:
+      q.trackId || (q.url?.includes("/rest/stream?") ? q.uploadId : undefined),
     title: q.title ?? "",
     artist: q.albumArtist || q.artist || "",
     albumArtist: q.albumArtist ?? "",

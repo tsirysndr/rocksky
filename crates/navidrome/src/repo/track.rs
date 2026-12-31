@@ -565,6 +565,128 @@ pub async fn get_track_by_id(
     Ok(sql::fetch_optional(pool, &stmt).await?)
 }
 
+/// Same key, one step either way on the Camelot wheel, or the relative
+/// major/minor. The analysis pipeline stores canonical sharp names.
+fn compatible_keys(key: rocksky_analysis::key::Key) -> Vec<String> {
+    use rocksky_analysis::key::Key;
+    let relative = if key.is_major { 9 } else { 3 };
+    [
+        key,
+        Key {
+            root: (key.root + 7) % 12,
+            ..key
+        },
+        Key {
+            root: (key.root + 5) % 12,
+            ..key
+        },
+        Key {
+            root: (key.root + relative) % 12,
+            is_major: !key.is_major,
+        },
+    ]
+    .into_iter()
+    .flat_map(|k| {
+        let mut names = vec![k.name(), k.camelot()];
+        if let Some(flat) = match k.root {
+            1 => Some("Db"),
+            3 => Some("Eb"),
+            6 => Some("Gb"),
+            8 => Some("Ab"),
+            10 => Some("Bb"),
+            _ => None,
+        } {
+            names.push(format!("{flat}{}", if k.is_major { "" } else { "m" }));
+        }
+        names
+    })
+    .collect()
+}
+
+pub async fn similar_tracks(
+    db: &Db,
+    user_id: &str,
+    track_id: &str,
+    count: u64,
+    after: Option<(f32, &str)>,
+    query: &str,
+) -> Result<Vec<TrackWithUpload>, Error> {
+    let pool = db.replica();
+    let id = (Tracks::Table, Tracks::XataId);
+    let key = (Tracks::Table, Tracks::Key);
+    let bpm = (Tracks::Table, Tracks::Bpm);
+    // A semi-join lets the database probe membership once per candidate.
+    // Multiple uploads of a track cannot create duplicate results.
+    let membership = Query::select()
+        .column(UserUploads::TrackId)
+        .from(UserUploads::Table)
+        .and_where(Expr::col(UserUploads::UserId).eq(user_id))
+        .and_where(Expr::col((UserUploads::Table, UserUploads::TrackId)).equals(id))
+        .take();
+    let mut library = Query::select();
+    library
+        .from(Tracks::Table)
+        .and_where(Expr::exists(membership));
+    let mut seed = library.clone();
+    seed.columns([key, bpm])
+        .and_where(Expr::col(id).eq(track_id))
+        .limit(1);
+    let Some((Some(name), Some(tempo))) =
+        sql::fetch_optional::<(Option<String>, Option<f32>)>(pool, &seed).await?
+    else {
+        return Ok(vec![]);
+    };
+    let Some(source) =
+        rocksky_analysis::key::Key::parse(&name).filter(|_| tempo.is_finite() && tempo > 0.0)
+    else {
+        return Ok(vec![]);
+    };
+
+    // Rank only distinct library IDs before resolving artwork and upload metadata.
+    let distance = || -> SimpleExpr { Func::abs(Expr::col(bpm).sub(tempo)).into() };
+    if let Some((last_bpm, last_id)) = after {
+        let previous = Func::abs(Expr::val(last_bpm).sub(tempo));
+        library.and_where(
+            distance()
+                .gt(previous.clone())
+                .or(distance().eq(previous).and(Expr::col(id).gt(last_id))),
+        );
+    }
+    let tolerance = tempo * 0.06;
+    if !query.is_empty() {
+        let pattern = format!(
+            "%{}%",
+            query
+                .to_lowercase()
+                .replace('!', "!!")
+                .replace('%', "!%")
+                .replace('_', "!_")
+        );
+        let mut search = sea_query::Cond::any();
+        for column in [Tracks::Title, Tracks::Artist, Tracks::Album] {
+            search = search.add(
+                Func::lower(Expr::col((Tracks::Table, column)))
+                    .like(sea_query::LikeExpr::new(&pattern).escape('!')),
+            );
+        }
+        library.cond_where(search);
+    }
+    library
+        .column(id)
+        .and_where(Expr::col(id).ne(track_id))
+        .and_where(Expr::col(key).is_in(compatible_keys(source)))
+        .and_where(Expr::col(bpm).between(tempo - tolerance, tempo + tolerance))
+        .order_by_expr(distance(), Order::Asc)
+        .order_by(id, Order::Asc)
+        .limit(count);
+    let mut select = track_select(user_id);
+    select
+        .and_where(Expr::col(id).in_subquery(library))
+        .order_by_expr(distance(), Order::Asc)
+        .order_by(id, Order::Asc);
+    Ok(sql::fetch_all(pool, &select).await?)
+}
+
 pub async fn get_random_songs(
     db: &Db,
     user_id: &str,
@@ -1023,6 +1145,105 @@ mod sqlite_behaviour {
             ],
         )
         .await;
+    }
+
+    #[tokio::test]
+    async fn similar_tracks_use_the_callers_library_and_camelot_neighbors() {
+        let (handle, ids) = seeded().await;
+        let (user, album) = ids.split_once('|').unwrap();
+        let db = handle.primary();
+        let other = new_id();
+        insert(
+            db,
+            "users",
+            &[
+                ("xata_id", &other),
+                ("did", "did:plc:bob"),
+                ("handle", "bob.test"),
+                ("avatar", ""),
+            ],
+        )
+        .await;
+        let mut tracks = vec![];
+        for (owner, name, bpm) in [
+            (user, "12A", 100.0_f32),
+            (user, "Abm", 101.0), // 1A, wrapping around the wheel
+            (user, "E", 102.0),   // 12B
+            (user, "F#m", 97.0),  // 11A
+            (user, "C#m", 106.0), // 12A
+            (user, "C#m", 107.0),
+            (user, "1B", 100.0),
+            (&other, "12A", 100.0),
+        ] {
+            let id = add_track(
+                db,
+                owner,
+                album,
+                &new_id(),
+                None,
+                "2026-01-01T00:00:00.000Z",
+            )
+            .await;
+            let mut update = Query::update();
+            update
+                .table(Tracks::Table)
+                .value(Tracks::Key, name)
+                .value(Tracks::Bpm, bpm)
+                .and_where(Expr::col(Tracks::XataId).eq(&id));
+            db.execute(&update).await.unwrap();
+            tracks.push(id);
+        }
+        add_upload(db, user, &tracks[1], "2026-02-01T00:00:00.000Z").await;
+        let missing = add_track(db, user, album, "Unknown", None, "2026-01-01T00:00:00.000Z").await;
+        for count in [2, 50] {
+            let results = similar_tracks(&handle, user, &tracks[0], count, None, "")
+                .await
+                .unwrap();
+            assert_eq!(
+                results.into_iter().map(|t| t.xata_id).collect::<Vec<_>>(),
+                tracks[1..=4.min(count as usize)]
+            );
+        }
+        let relative_major = similar_tracks(&handle, user, &tracks[2], 30, None, "KATE")
+            .await
+            .unwrap();
+        assert!(relative_major.iter().any(|t| t.xata_id == tracks[0]));
+        assert!(similar_tracks(&handle, user, &tracks[0], 30, None, "%")
+            .await
+            .unwrap()
+            .is_empty());
+        for id in [&tracks[7], &missing] {
+            assert!(similar_tracks(&handle, user, id, 50, None, "")
+                .await
+                .unwrap()
+                .is_empty());
+        }
+        let mut update = Query::update();
+        update
+            .table(Tracks::Table)
+            .value(Tracks::Bpm, 99.0_f32)
+            .and_where(Expr::col(Tracks::XataId).eq(&tracks[2]));
+        db.execute(&update).await.unwrap();
+        let first = similar_tracks(&handle, user, &tracks[0], 1, None, "")
+            .await
+            .unwrap();
+        let last = &first[0];
+        let rest = similar_tracks(
+            &handle,
+            user,
+            &tracks[0],
+            10,
+            Some((last.bpm.unwrap(), &last.xata_id)),
+            "",
+        )
+        .await
+        .unwrap();
+        tracks[1..3].sort();
+        assert_eq!(last.xata_id, tracks[1]);
+        assert_eq!(
+            rest.into_iter().map(|t| t.xata_id).collect::<Vec<_>>(),
+            tracks[2..=4]
+        );
     }
 
     /// Re-uploading a track adds a `user_uploads` row rather than replacing

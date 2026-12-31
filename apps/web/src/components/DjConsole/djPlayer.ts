@@ -43,6 +43,7 @@ export function djNowPlaying(prev: NowPlaying | null): NowPlaying | null {
     prev.artist === track.artist &&
     (!track.sha256 || !prev.sha256 || prev.sha256 === track.sha256);
   return {
+    libraryTrackId: track.id,
     title: track.title,
     artist: track.artist,
     artistUri: same ? prev.artistUri : "",

@@ -243,10 +243,9 @@ async fn dispatch(
             };
             playlists::handle_delete_playlist(&format, user_id, id, pool).await
         }
-        "getSimilarSongs" | "getSimilarSongs2" => response::ok(
-            &format,
-            serde_json::json!({ "similarSongs": { "song": [] } }),
-        ),
+        "getSimilarSongs" | "getSimilarSongs2" => {
+            songs::handle_similar_songs(&format, user_id, pool, &params, method).await
+        }
         "getTopSongs" => response::ok(&format, serde_json::json!({ "topSongs": { "song": [] } })),
         "getLyrics" => response::ok(&format, serde_json::json!({ "lyrics": {} })),
         "getInternetRadioStations" => response::ok(

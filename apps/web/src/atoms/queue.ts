@@ -2,6 +2,8 @@ import { atom } from "jotai";
 
 export interface QueueTrack {
   uploadId: string;
+  /** Navidrome track ID, distinct from an upload ID on remote devices. */
+  libraryTrackId?: string;
   title: string;
   artist: string;
   albumArtist: string;

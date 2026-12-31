@@ -6374,6 +6374,7 @@ dependencies = [
  "owo-colors",
  "quick-xml 0.37.5",
  "reqwest 0.12.23",
+ "rocksky-analysis",
  "rocksky-db",
  "rocksky-pgurl",
  "rocksky-telemetry",

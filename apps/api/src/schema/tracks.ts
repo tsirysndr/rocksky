@@ -62,6 +62,9 @@ const tracks = pgTable(
     ),
     index("tracks_artist_id_idx").on(t.artist, t.id),
     index("tracks_genre_idx").on(t.genre),
+    index("tracks_key_bpm_id_idx")
+      .on(t.key, t.bpm, t.id)
+      .where(sql`${t.key} is not null and ${t.bpm} is not null`),
     index("tracks_artist_uri_idx").on(t.artistUri),
     index("tracks_album_idx").on(t.album),
     index("tracks_album_artist_idx").on(t.albumArtist),
