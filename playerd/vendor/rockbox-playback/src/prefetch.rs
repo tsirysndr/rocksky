@@ -94,4 +94,3 @@ mod tests {
         assert!(prefetch.job.is_none());
     }
 }
-

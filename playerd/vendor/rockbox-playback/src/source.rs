@@ -900,7 +900,8 @@ mod http {
                         if line == "\r\n" || line.is_empty() {
                             break;
                         }
-                        if let Some(value) = line.to_ascii_lowercase().strip_prefix("range: bytes=") {
+                        if let Some(value) = line.to_ascii_lowercase().strip_prefix("range: bytes=")
+                        {
                             let (start, end) = value.trim().split_once('-').unwrap();
                             range = Some((
                                 start.parse::<usize>().unwrap(),
@@ -926,10 +927,7 @@ mod http {
             }
             assert_eq!(decoder.status(), Some(0));
             assert!(audible, "seek must still produce audio");
-            assert!(
-                (0.8..1.3).contains(&seconds),
-                "remaining audio: {seconds}s"
-            );
+            assert!((0.8..1.3).contains(&seconds), "remaining audio: {seconds}s");
         }
 
         #[test]

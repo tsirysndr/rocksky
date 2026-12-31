@@ -269,7 +269,9 @@ mod tests {
         let mut recovered = Vec::new();
         loop {
             let block = reader.read_up_to(&mut source, 127).unwrap();
-            if block.is_empty() { break; }
+            if block.is_empty() {
+                break;
+            }
             assert!(block.len() <= 254);
             recovered.extend(block);
         }
@@ -280,7 +282,9 @@ mod tests {
         struct Bytewise(std::io::Cursor<Vec<u8>>);
         impl Read for Bytewise {
             fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
-                if out.is_empty() { return Ok(0); }
+                if out.is_empty() {
+                    return Ok(0);
+                }
                 self.0.read(&mut out[..1])
             }
         }
