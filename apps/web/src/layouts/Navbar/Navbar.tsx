@@ -323,14 +323,6 @@ function Navbar() {
                       ),
                     },
                     {
-                      id: "scrobbling",
-                      label: (
-                        <LabelMedium className="!text-[var(--color-text)]">
-                          Scrobbling
-                        </LabelMedium>
-                      ),
-                    },
-                    {
                       id: "mirrors",
                       label: (
                         <LabelMedium className="!text-[var(--color-text)]">
