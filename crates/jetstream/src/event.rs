@@ -1070,7 +1070,13 @@ mod sqlite_behaviour {
     // keys point at a user that only existed in an earlier one.
     async fn db() -> Backend {
         let db = rocksky_db::connect_in_memory().await.unwrap();
-        for (did, handle) in [(ORGANIZER, "organizer.test"), (FAN, "fan.test")] {
+        // Cross-publisher deduplication also calls save_user for the second
+        // organizer. Seed both so this fixture never needs a live DID lookup.
+        for (did, handle) in [
+            (ORGANIZER, "organizer.test"),
+            (DEFAULT_PUBLISHER_DIDS[1], "second-organizer.test"),
+            (FAN, "fan.test"),
+        ] {
             let insert = SqQuery::insert()
                 .into_table(Users::Table)
                 .columns([
