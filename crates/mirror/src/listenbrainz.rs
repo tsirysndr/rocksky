@@ -7,10 +7,11 @@
 use rocksky_db::Backend;
 use std::{env, time::Duration};
 
-use anyhow::Error;
+use anyhow::{Context, Error};
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use reqwest::Client;
 use serde::Deserialize;
+use serde_json::value::RawValue;
 use tokio::{sync::Mutex, time::Instant};
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
@@ -154,7 +155,7 @@ pub async fn run_user(
                 match result {
                     Ok(Ok(new_watermark)) => watermark = new_watermark,
                     Ok(Err(e)) => {
-                        error!(user_id = %row.user_id, error = %e, "ListenBrainz: poll failed");
+                        error!(user_id = %row.user_id, error = %format_args!("{e:#}"), "ListenBrainz: poll failed");
                     }
                     Err(_) => {
                         error!(
@@ -203,12 +204,26 @@ async fn poll_once(
         req = req.header("Authorization", format!("Token {t}"));
     }
 
-    let resp: ListensResponse = req.send().await?.error_for_status()?.json().await?;
-    let items = resp.payload.listens.unwrap_or_default();
+    let response = req.send().await?.error_for_status()?;
+    let body = response
+        .bytes()
+        .await
+        .context("reading ListenBrainz response")?;
+    let (items, skipped_malformed) = decode_listens(&body, |index, error| {
+        warn!(
+            user_id = %row.user_id,
+            index,
+            field = %error.path(),
+            error = %error.inner(),
+            "ListenBrainz: skipping malformed listen"
+        );
+    })?;
+    drop(body);
 
     info!(
         user_id = %row.user_id,
-        fetched = items.len(),
+        fetched = items.len() + skipped_malformed,
+        skipped_malformed,
         watermark = watermark.to_rfc3339(),
         "ListenBrainz: fetched listens"
     );
@@ -329,14 +344,39 @@ async fn poll_once(
     Ok(max_seen)
 }
 
-#[derive(Debug, Deserialize)]
-struct ListensResponse {
-    payload: ListensPayload,
+// Validate the envelope first, then decode each listen independently. A broken
+// response fails the poll, while a single bad record cannot discard its peers.
+fn decode_listens(
+    body: &[u8],
+    mut report: impl FnMut(usize, serde_path_to_error::Error<serde_json::Error>),
+) -> Result<(Vec<Listen>, usize), Error> {
+    let mut de = serde_json::Deserializer::from_slice(body);
+    let response: ListensResponse<'_> =
+        serde_path_to_error::deserialize(&mut de).context("decoding ListenBrainz response")?;
+    de.end().context("trailing data in ListenBrainz response")?;
+    let raw = response.payload.listens.unwrap_or_default();
+    let mut items = Vec::with_capacity(raw.len());
+    for (index, entry) in raw.iter().enumerate() {
+        let mut de = serde_json::Deserializer::from_str(entry.get());
+        match serde_path_to_error::deserialize::<_, Listen>(&mut de) {
+            Ok(listen) => items.push(listen),
+            Err(error) => report(index, error),
+        }
+    }
+    let skipped = raw.len() - items.len();
+    Ok((items, skipped))
 }
 
 #[derive(Debug, Deserialize)]
-struct ListensPayload {
-    listens: Option<Vec<Listen>>,
+struct ListensResponse<'a> {
+    #[serde(borrow)]
+    payload: ListensPayload<'a>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ListensPayload<'a> {
+    #[serde(borrow)]
+    listens: Option<Vec<&'a RawValue>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -373,6 +413,64 @@ struct MbidMapping {
 mod tests {
     use super::*;
     use tokio::time::advance;
+
+    #[test]
+    fn bad_records_do_not_discard_neighbors_or_change_order() {
+        let body = br#"{"payload":{"listens":[
+            {"listened_at":4,"track_metadata":{"track_name":"A","artist_name":"Artist"}},
+            {"listened_at":3,"track_metadata":{"track_name":"B","artist_name":"Artist",
+                "additional_info":{"discnumber":"invalid"}}},
+            null,
+            {"listened_at":2},
+            {"listened_at":1,"track_metadata":{"track_name":"C","artist_name":"Artist","release_name":null}}
+        ]}}"#;
+        let mut errors = Vec::new();
+        let (items, skipped) = decode_listens(body, |i, e| errors.push((i, e))).unwrap();
+        assert_eq!(
+            errors.iter().map(|(i, _)| *i).collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
+        assert_eq!(
+            errors[0].1.path().to_string(),
+            "track_metadata.additional_info.discnumber"
+        );
+        assert!(errors[0].1.inner().to_string().contains("expected i32"));
+        assert_eq!(skipped, 3);
+        assert_eq!(
+            items.iter().map(|l| l.listened_at).collect::<Vec<_>>(),
+            [4, 1]
+        );
+        assert!(items
+            .iter()
+            .all(|l| l.track_metadata.release_name.is_none()));
+    }
+
+    #[test]
+    fn bad_envelope_is_an_error_with_field_and_reason() {
+        let err = decode_listens(br#"{"payload":{"listens":false}}"#, |_, _| {}).unwrap_err();
+        let message = format!("{err:#}");
+        assert!(message.contains("payload.listens"), "{message}");
+        assert!(message.contains("invalid type"), "{message}");
+        assert!(decode_listens(br#"{"payload":{"listens":["#, |_, _| {}).is_err());
+        assert!(decode_listens(br#"{"payload":{}} garbage"#, |_, _| {}).is_err());
+    }
+
+    #[test]
+    fn empty_batch_is_distinct_from_all_malformed() {
+        for body in [
+            r#"{"payload":{}}"#,
+            r#"{"payload":{"listens":null}}"#,
+            r#"{"payload":{"listens":[]}}"#,
+        ] {
+            let (items, skipped) = decode_listens(body.as_bytes(), |_, _| {}).unwrap();
+            assert!(items.is_empty());
+            assert_eq!(skipped, 0);
+        }
+        let (items, skipped) =
+            decode_listens(br#"{"payload":{"listens":[{}]}}"#, |_, _| {}).unwrap();
+        assert!(items.is_empty());
+        assert_eq!(skipped, 1);
+    }
 
     #[tokio::test(start_paused = true)]
     async fn concurrent_users_share_two_starts_per_second() {

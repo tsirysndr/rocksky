@@ -209,7 +209,7 @@ async fn poll_once(
 
         let title = normalize_text(&item.name);
         let artist = normalize_text(&item.artist.text.unwrap_or_default());
-        let album = normalize_text(&item.album.text.unwrap_or_default());
+        let album = normalize_text(&item.album.and_then(|a| a.text).unwrap_or_default());
         let mb_id = nonempty(item.mbid.clone());
 
         if title.is_empty() || artist.is_empty() {
@@ -332,7 +332,7 @@ struct RecentTracks {
 struct TrackItem {
     name: String,
     artist: TextField,
-    album: TextField,
+    album: Option<TextField>,
     url: Option<String>,
     mbid: Option<String>,
     image: Option<Vec<Image>>,
@@ -361,4 +361,31 @@ struct Image {
 #[derive(Debug, Deserialize)]
 struct Attr {
     nowplaying: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_or_null_album_does_not_break_recent_tracks() {
+        let response: RecentTracksResponse = serde_json::from_str(
+            r##"{
+            "recenttracks":{"track":[
+                {"name":"A","artist":{"#text":"Artist"}},
+                {"name":"B","artist":{"#text":"Artist"},"album":null},
+                {"name":"C","artist":{"#text":"Artist"},"album":{"#text":"Release"}}
+            ]}
+        }"##,
+        )
+        .unwrap();
+        let albums: Vec<_> = response
+            .recenttracks
+            .track
+            .unwrap()
+            .into_iter()
+            .map(|item| item.album.and_then(|a| a.text))
+            .collect();
+        assert_eq!(albums, [None, None, Some("Release".into())]);
+    }
 }

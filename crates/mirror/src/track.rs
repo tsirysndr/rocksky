@@ -11,6 +11,9 @@ use serde::Serialize;
 pub struct NormalizedTrack {
     pub title: String,
     pub artist: String,
+    // Keep missing albums empty for matching. Only the final XRPC payload
+    // requires a nonempty value, even for plays with no known release.
+    #[serde(serialize_with = "serialize_album")]
     pub album: String,
     #[serde(rename = "albumArtist")]
     pub album_artist: String,
@@ -37,6 +40,14 @@ pub struct NormalizedTrack {
     pub disc_number: Option<i32>,
 }
 
+fn serialize_album<S: serde::Serializer>(album: &str, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(if album.trim().is_empty() {
+        "Unknown Album"
+    } else {
+        album
+    })
+}
+
 impl NormalizedTrack {
     pub fn at(&self) -> DateTime<Utc> {
         DateTime::from_timestamp(self.timestamp, 0).unwrap_or_else(Utc::now)
@@ -56,6 +67,38 @@ pub fn normalize_text(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_album_is_only_filled_on_submission() {
+        let mut track = NormalizedTrack {
+            title: "Track".into(),
+            artist: "Artist".into(),
+            album: String::new(),
+            album_artist: "Artist".into(),
+            duration: 0,
+            timestamp: 1,
+            mb_id: None,
+            isrc: None,
+            album_art: None,
+            spotify_link: None,
+            lastfm_link: None,
+            track_number: None,
+            disc_number: None,
+        };
+        for album in ["", " \t "] {
+            track.album = album.into();
+            assert!(crate::enrich::matching_request(&track).album.is_none());
+            assert_eq!(
+                serde_json::to_value(&track).unwrap()["album"],
+                "Unknown Album"
+            );
+        }
+        track.album = "Matched release".into();
+        assert_eq!(
+            serde_json::to_value(&track).unwrap()["album"],
+            "Matched release"
+        );
+    }
 
     #[test]
     fn normalizes_curly_apostrophe() {

@@ -6328,6 +6328,7 @@ dependencies = [
  "sea-query-binder",
  "serde",
  "serde_json",
+ "serde_path_to_error",
  "sha256",
  "sqlx",
  "tokio",
