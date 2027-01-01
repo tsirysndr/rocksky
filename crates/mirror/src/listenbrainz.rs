@@ -1,4 +1,4 @@
-//! ListenBrainz mirror — `user/{name}/listens?min_ts=...` polled every 30s.
+//! ListenBrainz mirror — poll each user after 30s and a shared rate-limit slot.
 //!
 //! ListenBrainz tokens are sent as `Authorization: Token <token>`. We page
 //! with `min_ts` (exclusive lower bound) so the watermark trims the response
@@ -11,6 +11,7 @@ use anyhow::Error;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use reqwest::Client;
 use serde::Deserialize;
+use tokio::{sync::Mutex, time::Instant};
 use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
@@ -27,6 +28,34 @@ use crate::{
 pub const DEFAULT_API_URL: &str = "https://api.listenbrainz.org";
 
 const POLL_INTERVAL: Duration = Duration::from_secs(30);
+const REQUEST_SPACING: Duration = Duration::from_millis(500);
+
+// One FIFO across all users in this process, including retries. Each poll
+// sends one ListenBrainz request. Never hold the lock during network I/O.
+static REQUESTS: RequestPacer = RequestPacer::new();
+
+struct RequestPacer {
+    next: Mutex<Option<Instant>>,
+}
+
+impl RequestPacer {
+    const fn new() -> Self {
+        Self {
+            next: Mutex::const_new(None),
+        }
+    }
+
+    async fn wait(&self) {
+        let mut next = self.next.lock().await;
+        if let Some(deadline) = *next {
+            tokio::time::sleep_until(deadline).await;
+        }
+        // Anchor to actual admission so late wakeups never cause catch-up bursts.
+        // Cancelling a waiter before this point leaves its slot available.
+        *next = Some(Instant::now() + REQUEST_SPACING);
+    }
+}
+
 // Hard ceiling on a single `poll_once`. Normal runs finish in under a second;
 // reqwest's per-request timeout is 30s, so 90s comfortably absorbs even a
 // large backfill batch while still recovering from a wedged DB/HTTP await.
@@ -83,7 +112,11 @@ pub async fn run_user(
                 info!(user_id = %row.user_id, "ListenBrainz: cancelled");
                 return Ok(());
             }
-            _ = tokio::time::sleep(POLL_INTERVAL) => {}
+            // Queue time must not consume the poll timeout or inflate latency metrics.
+            _ = async {
+                tokio::time::sleep(POLL_INTERVAL).await;
+                REQUESTS.wait().await;
+            } => {}
         }
 
         let started = std::time::Instant::now();
@@ -334,4 +367,49 @@ struct AdditionalInfo {
 #[derive(Debug, Deserialize)]
 struct MbidMapping {
     recording_mbid: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::time::advance;
+
+    #[tokio::test(start_paused = true)]
+    async fn concurrent_users_share_two_starts_per_second() {
+        let pacer = RequestPacer::new();
+        let start = Instant::now();
+        let poll = || async {
+            pacer.wait().await;
+            start.elapsed().as_millis()
+        };
+        let mut starts = futures_util::future::join_all((0..6).map(|_| poll())).await;
+        starts.sort_unstable();
+        assert_eq!(starts, [0, 500, 1000, 1500, 2000, 2500]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancelled_waiter_does_not_consume_a_slot() {
+        let pacer = RequestPacer::new();
+        let start = Instant::now();
+        pacer.wait().await;
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), pacer.wait())
+                .await
+                .is_err()
+        );
+        pacer.wait().await;
+        assert_eq!(start.elapsed(), Duration::from_millis(500));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn idle_time_does_not_accumulate_credits() {
+        let pacer = RequestPacer::new();
+        pacer.wait().await;
+        advance(Duration::from_secs(60)).await;
+        let start = Instant::now();
+        pacer.wait().await;
+        assert_eq!(start.elapsed(), Duration::ZERO);
+        pacer.wait().await;
+        assert_eq!(start.elapsed(), Duration::from_millis(500));
+    }
 }
