@@ -528,6 +528,12 @@ h1 {
 .cli-section {
   --section-accent: var(--electric-violet);
 }
+.events-section {
+  --section-accent: var(--electric-pink);
+}
+.events-section .section-heading {
+  row-gap: 20px;
+}
 .import-section {
   --section-accent: var(--electric-orange);
 }
@@ -1427,7 +1433,10 @@ h3 {
     font-size: 13px;
   }
   .desktop-nav {
-    gap: 23px;
+    display: none;
+  }
+  .mobile-toggle {
+    display: inline-flex;
   }
   .nav-actions {
     gap: 20px;
@@ -1465,12 +1474,6 @@ h3 {
   .nav-bar {
     height: 76px;
     gap: 14px;
-  }
-  .desktop-nav {
-    display: none;
-  }
-  .mobile-toggle {
-    display: inline-flex;
   }
   .nav-actions {
     gap: 13px;

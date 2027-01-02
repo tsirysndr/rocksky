@@ -302,6 +302,7 @@ function LandingPage() {
           <nav className="desktop-nav" aria-label="Main navigation">
             <a href="#discover">Discover</a>
             <a href="#community">Community</a>
+            <a href="#events">Events</a>
             <a href="#how-it-works">How it works</a>
             <a href="#cli">CLI</a>
             <a
@@ -370,6 +371,7 @@ function LandingPage() {
             {[
               ["Discover", "#discover"],
               ["Community", "#community"],
+              ["Events", "#events"],
               ["How it works", "#how-it-works"],
               ["CLI", "#cli"],
               ["Get the Android app", googlePlayUrl],
@@ -817,11 +819,55 @@ function LandingPage() {
         <WeeklyCharts />
 
         <section
+          id="events"
+          className="container events-section section-space"
+          aria-labelledby="events-title"
+        >
+          <Reveal className="section-heading player-heading">
+            <div>
+              <div className="eyebrow">04 / EVENTS</div>
+              <h2 id="events-title">
+                Catch your favorites
+                <br />
+                <span className="muted-heading">live on stage.</span>
+              </h2>
+            </div>
+            <div className="player-intro">
+              <p>
+                Find upcoming shows from artists in your listening history,
+                or explore a city by date and genre. Check the lineup, get
+                directions, and RSVP on Rocksky.
+              </p>
+              <div className="player-actions">
+                <a
+                  href={`${appUrl}/events`}
+                  className={buttonVariants({ size: "lg" }) + " cta-link"}
+                >
+                  Browse events <ArrowRight size={18} />
+                </a>
+              </div>
+            </div>
+          </Reveal>
+          <Reveal className="player-showcase">
+            <figure className="player-figure">
+              <img
+                src={`${import.meta.env.BASE_URL}rocksky-events.webp`}
+                width={3164}
+                height={1974}
+                loading="lazy"
+                decoding="async"
+                alt="Rocksky Events with date filters, concert highlights in Chicago, Atlantic City and Miami Beach, and cities to explore"
+              />
+            </figure>
+          </Reveal>
+        </section>
+
+        <section
           id="how-it-works"
           className="container how-section section-space"
         >
           <Reveal className="how-intro">
-            <div className="eyebrow">04 / GETTING STARTED</div>
+            <div className="eyebrow">05 / GETTING STARTED</div>
             <h2>
               Keep using
               <br />
@@ -896,7 +942,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading">
             <div>
-              <div className="eyebrow">05 / MIRRORS & IMPORTS</div>
+              <div className="eyebrow">06 / MIRRORS & IMPORTS</div>
               <h2>
                 Already have years
                 <br />
@@ -987,7 +1033,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading">
             <div>
-              <div className="eyebrow">06 / YOUR LIBRARY & THE SDK</div>
+              <div className="eyebrow">07 / YOUR LIBRARY & THE SDK</div>
               <h2>
                 Have your own music?
                 <br />
@@ -1077,7 +1123,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading player-heading">
             <div>
-              <div className="eyebrow">08 / ROCKSKY DJ</div>
+              <div className="eyebrow">09 / ROCKSKY DJ</div>
               <h2 id="dj-title">
                 Mix your tracks.
                 <br />
@@ -1127,7 +1173,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading player-heading">
             <div>
-              <div className="eyebrow">09 / MUSIC-PLAYER</div>
+              <div className="eyebrow">10 / MUSIC-PLAYER</div>
               <h2 id="player-title">
                 A desktop player.
                 <br />
@@ -1192,7 +1238,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading player-heading">
             <div>
-              <div className="eyebrow">10 / ROCKSKY CLI</div>
+              <div className="eyebrow">11 / ROCKSKY CLI</div>
               <h2 id="cli-title">
                 Your music.
                 <br />
@@ -1246,7 +1292,7 @@ function LandingPage() {
         >
           <Reveal className="section-heading player-heading">
             <div>
-              <div className="eyebrow">11 / @ROCKSKY/PLAYERD</div>
+              <div className="eyebrow">12 / @ROCKSKY/PLAYERD</div>
               <h2 id="playerd-title">
                 Music on your Raspberry Pi.
                 <br />

@@ -130,7 +130,7 @@ export default function SdkIntegrations() {
     >
       <div className="section-heading">
         <div>
-          <div className="eyebrow">07 / BUILD WITH ROCKSKY</div>
+          <div className="eyebrow">08 / BUILD WITH ROCKSKY</div>
           <h2 id="sdk-section-title">
             Your next idea.
             <br />
