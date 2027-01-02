@@ -4,9 +4,8 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-# Only a PDS pause requests automatic recovery. The worker checks the
-# persisted deadline before opening PostgreSQL or making network requests.
-RestartForceExitStatus=75
+# Retry crashes and PDS pauses (exit 75). Successful runs wait for the timer.
+Restart=on-failure
 RestartSec=15min
 WorkingDirectory=%h/github/rocksky/apps/api
 Environment=PATH=%h/.local/share/mise/installs/node/latest/bin:%h/.local/bin:/usr/local/bin:/usr/bin:/bin

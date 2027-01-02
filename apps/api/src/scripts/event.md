@@ -312,6 +312,10 @@ systemctl --user list-timers rocksky-concerts.timer
 systemctl --user status rocksky-concerts.service
 ```
 
+Systemd retries a failed run after 15 minutes, including crashes, timeouts
+and PDS pauses. A successful run waits for the next daily timer. Check
+the retry count with `systemctl --user show rocksky-concerts.service -p NRestarts`.
+
 To suspend future jobs, run `systemctl --user disable --now rocksky-concerts.timer`.
 To stop a current job, use `systemctl --user stop rocksky-concerts.service`.
 Previously committed events remain published.
