@@ -9,8 +9,8 @@ export async function getArtistEvents(
   limit: number,
   offset: number,
 ): Promise<ArtistEvent[]> {
-  const data = (await rocksky().get("app.rocksky.artist.getArtistEvents", {
-    uri,
+  const data = (await rocksky().get("app.rocksky.event.getEvents", {
+    artist: uri,
     limit,
     offset,
     includePast: false,
