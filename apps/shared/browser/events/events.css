@@ -20,11 +20,11 @@
 .rs-events *::after {
   box-sizing: border-box;
 }
-.rs-events :is(input, select, button) {
+.rs-events :is(input, select, button):not(:where(.ev-date *)) {
   font: inherit;
   color: inherit;
 }
-.rs-events button {
+.rs-events button:not(:where(.ev-date *)) {
   cursor: pointer;
   border: 0;
   padding: 0;
@@ -873,4 +873,64 @@ html.dark .ev-location iframe {
 .ev-linked {
   margin-top: 6px;
   color: var(--ev-dim);
+}
+
+.ev-date {
+  position: relative;
+  min-width: 0;
+}
+.ev-date > button {
+  margin-top: 6px;
+  min-height: 44px;
+  width: 100%;
+  scroll-margin-block: 110px;
+}
+.ev-calendar {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 8px);
+  width: max-content;
+  scroll-margin-block: 90px;
+}
+.ev-calendar-right {
+  right: 0;
+}
+.ev-clock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-top: 1px solid var(--ev-line);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.ev-clock select {
+  width: 52px;
+  min-height: 34px;
+  padding: 3px;
+  font: 14px var(--font-mono);
+}
+.ev-clock button {
+  cursor: pointer;
+}
+.ev-date-clear {
+  border: 0;
+  background: none;
+  color: var(--ev-dim);
+  font-size: 13px;
+  margin-left: auto;
+  padding: 3px;
+}
+.ev-clock .ev-primary {
+  border: 0;
+  margin-left: auto;
+  padding: 8px 12px;
+}
+@media (max-width: 600px) {
+  .ev-calendar-right {
+    right: auto;
+  }
+  .ev-calendar {
+    left: 50%;
+    transform: translateX(-50%);
+  }
 }

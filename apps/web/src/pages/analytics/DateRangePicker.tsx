@@ -2,7 +2,7 @@ import styled from "@emotion/styled";
 import { IconCalendar } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import { useEffect, useRef, useState } from "react";
-import Calendar from "./Calendar";
+import Calendar, { CalendarTrigger as Trigger } from "../../../../shared/browser/Calendar";
 
 export type Range = { from: string; to: string; label: string };
 
@@ -54,25 +54,6 @@ const Preset = styled.button<{ active: boolean }>`
 const Custom = styled.div`
   position: relative;
   margin-left: auto;
-`;
-
-const Trigger = styled.button<{ open: boolean }>`
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  border-radius: 8px;
-  border: 1px solid
-    ${({ open }) => (open ? "var(--color-primary)" : "rgba(128,128,128,0.28)")};
-  background: var(--color-input-background);
-  color: var(--color-text);
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  cursor: pointer;
-
-  svg {
-    color: var(--color-text-muted);
-  }
 `;
 
 const Popover = styled.div`

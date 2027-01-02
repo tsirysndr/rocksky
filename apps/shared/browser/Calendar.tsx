@@ -3,16 +3,46 @@ import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
 
-const Panel = styled.div`
+export const CalendarTrigger = styled.button<{ open: boolean }>`
   display: flex;
-  gap: 22px;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid
+    ${({ open }) => (open ? "var(--color-primary)" : "rgba(128,128,128,0.28)")};
+  background: var(--color-input-background);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  cursor: pointer;
+
+  svg {
+    color: var(--color-text-muted);
+  }
+`;
+
+const Panel = styled.div`
+  flex-direction: column;
+  display: flex;
   padding: 14px;
   border-radius: 12px;
   border: 1px solid var(--color-border);
   background: var(--color-background);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+`;
+
+const Months = styled.div`
+  display: flex;
+  gap: 22px;
+  & > :first-child button[data-compact-next] {
+    display: none;
+  }
 
   @media (max-width: 720px) {
+    & > :first-child button[data-compact-next] {
+      display: flex;
+    }
     gap: 0;
 
     & > :last-of-type {
@@ -138,8 +168,8 @@ function Month({
   month: Dayjs;
   from: Dayjs | null;
   to: Dayjs | null;
-  min: Dayjs;
-  max: Dayjs;
+  min?: Dayjs;
+  max?: Dayjs;
   onPick: (day: Dayjs) => void;
   onNavigate: (delta: number) => void;
   showPrev: boolean;
@@ -152,7 +182,7 @@ function Month({
           <NavButton
             type="button"
             aria-label="Previous month"
-            disabled={month.startOf("month").isBefore(min)}
+            disabled={!!min && month.startOf("month").isBefore(min)}
             onClick={() => onNavigate(-1)}
           >
             <IconChevronLeft size={16} />
@@ -161,25 +191,24 @@ function Month({
           <span style={{ width: 26 }} />
         )}
         <HeadLabel>{month.format("MMMM YYYY")}</HeadLabel>
-        {showNext ? (
-          <NavButton
-            type="button"
-            aria-label="Next month"
-            disabled={month.endOf("month").isAfter(max)}
-            onClick={() => onNavigate(1)}
-          >
-            <IconChevronRight size={16} />
-          </NavButton>
-        ) : (
-          <span style={{ width: 26 }} />
-        )}
+        <NavButton
+          data-compact-next={showNext ? undefined : ""}
+          type="button"
+          aria-label="Next month"
+          disabled={!!max && month.endOf("month").isAfter(max)}
+          onClick={() => onNavigate(1)}
+        >
+          <IconChevronRight size={16} />
+        </NavButton>
       </Head>
       <Grid>
         {WEEKDAYS.map((day) => (
           <Weekday key={day}>{day}</Weekday>
         ))}
         {monthCells(month).map((day) => {
-          const disabled = day.isBefore(min, "day") || day.isAfter(max, "day");
+          const disabled =
+            (!!min && day.isBefore(min, "day")) ||
+            (!!max && day.isAfter(max, "day"));
           const selected =
             (!!from && day.isSame(from, "day")) ||
             (!!to && day.isSame(to, "day"));
@@ -191,6 +220,8 @@ function Month({
           return (
             <Cell
               key={day.valueOf()}
+              aria-label={day.format("MMMM D, YYYY")}
+              aria-pressed={selected}
               type="button"
               disabled={disabled}
               selected={selected}
@@ -245,32 +276,42 @@ function Calendar({
     onSelect(a.format("YYYY-MM-DD"), b.format("YYYY-MM-DD"));
   };
 
-  const navigate = (delta: number) => setCursor((c) => c.add(delta, "month"));
+  return (
+    <CalendarPanel
+      cursor={cursor}
+      onNavigate={(delta) => setCursor((c) => c.add(delta, "month"))}
+      from={start}
+      to={end}
+      min={minDay}
+      max={maxDay}
+      onPick={pick}
+    />
+  );
+}
 
+export function CalendarPanel({
+  cursor,
+  children,
+  ...props
+}: Omit<
+  React.ComponentProps<typeof Month>,
+  "month" | "showPrev" | "showNext"
+> & {
+  cursor: Dayjs;
+  children?: React.ReactNode;
+}) {
   return (
     <Panel>
-      <Month
-        month={cursor}
-        from={start}
-        to={end}
-        min={minDay}
-        max={maxDay}
-        onPick={pick}
-        onNavigate={navigate}
-        showPrev
-        showNext={false}
-      />
-      <Month
-        month={cursor.add(1, "month")}
-        from={start}
-        to={end}
-        min={minDay}
-        max={maxDay}
-        onPick={pick}
-        onNavigate={navigate}
-        showPrev={false}
-        showNext
-      />
+      <Months>
+        <Month {...props} month={cursor} showPrev showNext={false} />
+        <Month
+          {...props}
+          month={cursor.add(1, "month")}
+          showPrev={false}
+          showNext
+        />
+      </Months>
+      {children}
     </Panel>
   );
 }

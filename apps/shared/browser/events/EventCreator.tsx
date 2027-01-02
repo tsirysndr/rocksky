@@ -10,6 +10,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
+import EventDateTime from "./EventDateTime";
 import ArtistInput from "./ArtistInput";
 import { type DirectoryLinkProps, type ReadEvents, type Viewer } from "./event";
 import {
@@ -91,6 +92,7 @@ export default function Creator({
     control,
     name: "artists",
   });
+  const startsAt = watch("startsAt");
   const mode = watch("mode");
   const poster = watch("poster");
   const imageUrl = watch("imageUrl");
@@ -283,8 +285,18 @@ export default function Creator({
                 <legend>Date and time</legend>
                 <p className="ev-muted">Times are in {timeZone}.</p>
                 <div className="ev-fields">
-                  {input("startsAt", "Starts *", "datetime-local")}
-                  {input("endsAt", "Ends", "datetime-local")}
+                  <EventDateTime
+                    name="startsAt"
+                    control={control}
+                    label="Starts *"
+                  />
+                  <EventDateTime
+                    name="endsAt"
+                    control={control}
+                    label="Ends"
+                    initial={startsAt}
+                    alignRight
+                  />
                   <Field label="Status">
                     <select {...register("status")}>
                       {eventStatuses.map((s) => (
@@ -401,15 +413,13 @@ export default function Creator({
                       >
                         <input {...register(`artists.${i}.stage`)} />
                       </Field>
-                      <Field
+                      <EventDateTime
+                        name={`artists.${i}.startsAt`}
+                        control={control}
                         label="Set time"
-                        error={errors.artists?.[i]?.startsAt?.message}
-                      >
-                        <input
-                          type="datetime-local"
-                          {...register(`artists.${i}.startsAt`)}
-                        />
-                      </Field>
+                        initial={startsAt}
+                        alignRight
+                      />
                     </div>
                   </div>
                 ))}
