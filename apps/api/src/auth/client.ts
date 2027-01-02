@@ -9,6 +9,7 @@ import Redlock from "redlock";
 import type { Database } from "../db";
 import { env } from "../lib/env";
 import { pdsProxyFetch } from "../lib/pdsProxy";
+import { withDiscoveryRetry } from "@rocksky/api-gleam/src/rocksky_api/atproto/oauth_discovery.mjs";
 import { CustomOAuthClient } from "./oauth-client";
 import { SessionStore, StateStore } from "./storage";
 import { spaceScopes } from "../personal-spaces/spaces";
@@ -130,6 +131,6 @@ export const createClient = async (db: Database) => {
     // Metadata resolution, PAR/token calls and every DPoP-signed XRPC request
     // made through a restored session go through this. It only changes the host
     // we connect to for PDSes listed in PDS_HOST_OVERRIDES.
-    fetch: pdsProxyFetch,
+    fetch: withDiscoveryRetry(pdsProxyFetch),
   });
 };

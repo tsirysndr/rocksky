@@ -14,6 +14,7 @@ import { Ok, Error as GError } from "../../gleam.mjs";
 import { Some, None } from "../../../gleam_stdlib/gleam/option.mjs";
 
 import { destination } from "../lib/pds_proxy.mjs";
+import { withDiscoveryRetry } from "./oauth_discovery.mjs";
 
 const unwrap = (o) => (o instanceof Some ? o[0] : undefined);
 const wrap = (p, f = (v) => v) => Promise.resolve(p).then((v) => new Ok(f(v)), (e) => new GError(e));
@@ -141,7 +142,7 @@ export const createClient = async (c) => {
       authorizationServerMetadataCache: ttlStore(METADATA_TTL_MS),
       protectedResourceMetadataCache: ttlStore(METADATA_TTL_MS),
       requestLock,
-      fetch: pdsProxyFetch,
+      fetch: withDiscoveryRetry(pdsProxyFetch),
     });
     return new Ok(client);
   } catch (e) {
