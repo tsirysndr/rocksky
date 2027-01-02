@@ -23,3 +23,5 @@ export async function submit(item, publish, count) {
   }
 }
 export const close = io.close;
+export const failureCode = io.failureCode;
+export const prioritize = rows => toList(io.prioritize(Array.from(rows)));

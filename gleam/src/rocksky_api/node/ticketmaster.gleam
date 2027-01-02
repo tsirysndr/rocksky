@@ -39,3 +39,9 @@ pub fn submit(item: Listing, publish: Bool, count: Int) -> Promise(Status)
 
 @external(javascript, "./ticketmaster_ffi.mjs", "close")
 pub fn close() -> Promise(Nil)
+
+@external(javascript, "./ticketmaster_ffi.mjs", "failureCode")
+pub fn failure_code() -> Int
+
+@external(javascript, "./ticketmaster_ffi.mjs", "prioritize")
+pub fn prioritize(queue: List(Listing)) -> List(Listing)

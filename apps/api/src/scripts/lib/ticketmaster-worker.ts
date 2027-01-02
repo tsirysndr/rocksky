@@ -74,6 +74,34 @@ export function cooldown(
   return Math.max(now + 60000, after || 0, until || 0);
 }
 
+// Respect account-wide usage by other clients when the PDS reports it.
+// The largest concert transaction is 50 artists + 2 event records.
+export function pdsPause(
+  status: number,
+  headers: Headers,
+  now: number,
+  blob = false,
+) {
+  const remaining =
+    headers.get("ratelimit-remaining") ?? headers.get("rate-limit-remaining");
+  const limit = Number(
+    headers.get("ratelimit-limit") ?? headers.get("rate-limit-limit"),
+  );
+  const buffer = Math.max(
+    !blob && limit >= 156 ? 156 : 0,
+    Math.ceil(limit * 0.1),
+  );
+  if (
+    status !== 429 &&
+    (remaining === null ||
+      !Number.isFinite(Number(remaining)) ||
+      Number(remaining) > buffer)
+  )
+    return 0;
+  const reset = cooldown(headers, now);
+  return Math.max(now + (status === 429 ? 3600000 : 900000), reset + 60000);
+}
+
 export function artistRecord(name: string, item: Listing, createdAt: string) {
   const profile = item.profiles?.get(name);
   return {

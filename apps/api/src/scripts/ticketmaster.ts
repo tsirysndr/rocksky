@@ -19,19 +19,22 @@ async function main() {
   }
   if (!queues.length) throw Error("No complete feeds");
   await io.index();
-  outer: for (let i = 0; i < Math.max(...queues.map((q) => q.length)); i++) {
+  const queue: Listing[] = [];
+  for (let i = 0; i < Math.max(...queues.map((q) => q.length)); i++) {
     for (const q of queues) {
-      if (!q[i]) continue;
-      const { known, conflict, incomplete } = io.inspect(q[i]);
-      if (known || conflict || incomplete) {
-        skipped++;
-        continue;
-      }
-      const status = await io.submit(q[i], opts.publish, count);
-      if (status === "budget") break outer;
-      if (status === "duplicate") skipped++;
-      else if (++count >= opts.limit) break outer;
+      if (q[i]) queue.push(q[i]);
     }
+  }
+  for (const item of io.prioritize(queue)) {
+    const { known, conflict, incomplete } = io.inspect(item);
+    if (known || conflict || incomplete) {
+      skipped++;
+      continue;
+    }
+    const status = await io.submit(item, opts.publish, count);
+    if (status === "budget") break;
+    if (status === "duplicate") skipped++;
+    else if (++count >= opts.limit) break;
   }
   console.log(
     opts.publish ? "Published" : "Dry run",

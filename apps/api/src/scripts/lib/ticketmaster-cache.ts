@@ -32,11 +32,14 @@ export function save(file: string, data: unknown) {
   renameSync(path + ".tmp", path);
 }
 
-export const state = read("limits.json", {
+const defaults = {
+  uploads: [] as number[],
+  blob: 0,
   credits: [] as Credit[],
   ticketmaster: 0,
   pds: 0,
-});
+};
+export const state = { ...defaults, ...read("limits.json", defaults) };
 export function persist() {
   save("limits.json", state);
 }

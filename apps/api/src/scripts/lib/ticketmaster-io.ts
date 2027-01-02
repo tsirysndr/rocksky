@@ -28,7 +28,7 @@ import {
   hash,
   budget,
   dailyWait,
-  cooldown,
+  pdsPause,
   type Profile,
 } from "./ticketmaster-worker";
 
@@ -102,7 +102,7 @@ async function repository(index: Set<string>) {
       service: { type: string; serviceEndpoint: string }[];
     }
   ).service.find((s) => s.type === "AtprotoPersonalDataServer").serviceEndpoint;
-  const repo = new AtpAgent({ service }).com.atproto.repo;
+  const repo = new AtpAgent({ service, fetch: pdsFetch }).com.atproto.repo;
   for (const collection of [artistCollection, EVENT_MUSIC]) {
     let cursor: string | undefined;
     do {
@@ -172,14 +172,56 @@ let agent: AtpAgent;
 async function login() {
   const password = process.env.ROCKSKY_CONCERTS_APP_PASSWORD;
   if (!password) throw Error("Missing ROCKSKY_CONCERTS_APP_PASSWORD");
-  agent = new AtpAgent({ service: "https://bsky.social" });
+  agent = new AtpAgent({ service: "https://bsky.social", fetch: pdsFetch });
   await agent.login({ identifier: "rocksky.app", password });
   if (agent.assertDid !== publisher) throw Error("Publisher DID mismatch");
 }
 
+let retry = false;
+export function failureCode() {
+  return retry ? 75 : 1;
+}
+function checkCooldown() {
+  if (state.pds > Date.now()) {
+    retry = true;
+    throw Error(
+      "PDS requests paused until " + new Date(state.pds).toISOString(),
+    );
+  }
+}
+
+// Check before each PDS call, including automatic session refreshes. Keep
+// successful responses intact so the final accepted commit is reconciled.
+const pdsFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  checkCooldown();
+  const res = await fetch(input, init);
+  const path = new URL(input instanceof Request ? input.url : String(input))
+    .pathname;
+  const blob = path.endsWith("/com.atproto.repo.uploadBlob");
+  const until = pdsPause(res.status, res.headers, Date.now(), blob);
+  if (until) {
+    const scope = blob ? "blob" : "pds";
+    state[scope] = Math.max(state[scope], until);
+    persist();
+    console.warn(
+      "PDS",
+      path,
+      res.status,
+      "paused until",
+      new Date(state[scope]).toISOString(),
+    );
+    if (!blob && res.status === 429) retry = true;
+  }
+  return res;
+}) as typeof fetch;
+
 async function poster(show: Prepared) {
   const url = show.music.imageUrl;
-  if (!url) return;
+  const now = Date.now();
+  if (!url || state.blob > now) return;
+  // Blob uploads have their own 1,000/day quota. Leave room for other apps.
+  state.uploads = state.uploads.filter((at) => at > now - 86400000);
+  if (state.uploads.length >= 900) return;
   let data: Awaited<ReturnType<typeof posterBytes>>;
   try {
     data = await posterBytes(url);
@@ -188,11 +230,26 @@ async function poster(show: Prepared) {
     return;
   }
   if (!data) return;
-  const { blob } = (
-    await agent.com.atproto.repo.uploadBlob(data.data, {
+  checkCooldown();
+  state.uploads.push(Date.now());
+  persist();
+  let result;
+  try {
+    result = await agent.com.atproto.repo.uploadBlob(data.data, {
       encoding: "image/webp",
-    })
-  ).data;
+    });
+  } catch (error) {
+    // A refreshSession 429 is account-wide. Only degrade for uploadBlob itself.
+    if (
+      state.blob > Date.now() &&
+      (error.status === 429 || error.error === "RateLimitExceeded")
+    ) {
+      console.warn("Using poster URL for", show.source.id);
+      return;
+    }
+    throw error;
+  }
+  const { blob } = result.data;
   show.calendar.media = [
     {
       $type: "community.lexicon.calendar.event#media",
@@ -222,6 +279,7 @@ async function posterBytes(url: string) {
 const deadline = Date.now() + 15 * 3600000;
 async function reserve(creates: number, startsAt: number) {
   for (;;) {
+    checkCooldown();
     const now = Date.now();
     state.credits = state.credits.filter((c) => c.at > now - 86400000);
     const status = budget(state.credits, creates, now);
@@ -252,6 +310,19 @@ async function reserve(creates: number, startsAt: number) {
   }
 }
 
+type Attempt = { id: string; createdAt?: string };
+let attempt: Attempt | null = null;
+
+// Rebuild from the current feeds so cancellations and edits are respected.
+// The interrupted item still goes through all normal eligibility checks.
+export function prioritize(queue: Listing[]) {
+  if (!attempt) return queue;
+  const index = queue.findIndex((item) => item.id === attempt.id);
+  if (index < 0) return queue;
+  console.log("Checking interrupted Ticketmaster event", attempt.id);
+  return [queue[index], ...queue.slice(0, index), ...queue.slice(index + 1)];
+}
+
 export async function submit(item: Listing, publish: boolean, count: number) {
   const show = await matchShow(
     item,
@@ -274,17 +345,17 @@ export async function submit(item: Listing, publish: boolean, count: number) {
     );
     if (!reserved) return "budget";
     if (reserved === "expired") return "duplicate";
-    if (!agent) await login();
-    await poster(show);
   }
   // If the process died during applyWrites, repository() reconciles a successful
   // commit first. Otherwise repeat the exact creation time and keys for a retry.
-  const intent = publish
-    ? read<{ id: string; createdAt: string }>("attempt.json", null)
-    : null;
   const createdAt =
-    intent?.id === item.id ? intent.createdAt : new Date().toISOString();
-  if (publish) save("attempt.json", { id: item.id, createdAt });
+    (attempt?.id === item.id && attempt.createdAt) || new Date().toISOString();
+  if (publish) {
+    attempt = { id: item.id, createdAt };
+    save("attempt.json", attempt);
+    if (!agent) await login();
+    await poster(show);
+  }
   const writes: ReturnType<typeof create>[] = [];
   const missing: Pending[] = [];
   for (const a of show.music.artists) {
@@ -321,6 +392,8 @@ export async function submit(item: Listing, publish: boolean, count: number) {
     const calendar = receipt.data.results?.[writes.length - 2];
     if (calendar && calendar.cid !== writes.at(-1).value.subject.cid)
       throw Error("Calendar CID mismatch");
+    attempt = null;
+    save("attempt.json", null);
     console.log(
       "Published",
       item.id,
@@ -361,13 +434,14 @@ export async function open(publish: boolean) {
         : "/tmp/rocksky-concerts-" + process.getuid() + ".sock";
     guard.listen(socket, resolve);
   });
+  checkCooldown();
   await db.connect();
   db.on("error", () => {
     console.error("PostgreSQL disconnected");
     process.exit(1);
   });
   if (publish) {
-    if (state.pds > Date.now()) throw Error("PDS cooldown active");
+    attempt = read<Attempt | null>("attempt.json", null);
     await fillArtists(read<Pending[]>("pending.json", []));
   }
   catalog = await manifest();
@@ -431,10 +505,11 @@ export async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   } catch (error) {
     if (error.status === 429 || error.error === "RateLimitExceeded") {
       state.pds = Math.max(
-        Date.now() + 3600000,
-        cooldown(new Headers(error.headers ?? {}), Date.now()),
+        state.pds,
+        pdsPause(429, new Headers(error.headers ?? {}), Date.now()),
       );
       persist();
+      retry = true;
     }
     throw new Error(
       String(

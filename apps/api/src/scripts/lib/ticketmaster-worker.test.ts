@@ -11,6 +11,7 @@ import {
   budget,
   dailyWait,
   cooldown,
+  pdsPause,
   eventWrites,
   publisher,
   recordKey,
@@ -170,6 +171,23 @@ test("previous-day credits release in order without borrowing tomorrow's budget"
   ];
   expect(dailyWait(history, 2, now)).toBe(hour);
   expect(dailyWait(history, 3, now)).toBe(2 * hour);
-  expect(dailyWait(history, 6, now)).toBeNull();
+  expect(dailyWait(history, 6, now)).toBe(null);
   expect(budget([{ at: now - 2 * hour, points: 12000 }], 3, now)).toBe("ok");
+});
+
+test("PDS header guard leaves shared headroom and honors longer resets", () => {
+  const now = 1800000000000;
+  const h = new Headers({
+    "ratelimit-limit": "5000",
+    "ratelimit-remaining": "501",
+    "ratelimit-reset": "1800007200",
+  });
+  expect(pdsPause(200, new Headers(), now)).toBe(0);
+  expect(pdsPause(200, h, now)).toBe(0);
+  h.set("ratelimit-remaining", "500");
+  expect(pdsPause(200, h, now)).toBe(now + 7260000);
+  expect(pdsPause(429, new Headers(), now)).toBe(now + 3600000);
+  expect(pdsPause(429, new Headers({ "retry-after": "86400" }), now)).toBe(
+    now + 86460000,
+  );
 });

@@ -24,6 +24,7 @@ foreign import options :: Effect (Promise Options)
 foreign import open :: Boolean -> Effect (Promise Unit)
 foreign import close :: Effect (Promise Unit)
 foreign import load :: String -> Effect (Promise (Array Listing))
+foreign import prioritize :: Array Listing -> Array Listing
 foreign import index :: Effect (Promise Unit)
 foreign import inspect :: Listing -> Effect Match
 foreign import submit :: Listing -> Boolean -> Int -> Effect (Promise String)
@@ -71,7 +72,7 @@ run = do
   feeds <- Array.catMaybes <$> traverse loadMarket codes
   when (Array.null feeds) (throwError (error "No complete Ticketmaster feeds"))
   toAffE index
-  totals <- sweep opts (interleave feeds) 0 { accepted: 0, duplicates: 0, excluded: 0 }
+  totals <- sweep opts (prioritize (interleave feeds)) 0 { accepted: 0, duplicates: 0, excluded: 0 }
   let mode = if opts.publish then "Published " else "Dry run "
   liftEffect (Console.log (mode <> show totals.accepted <> " events, " <> show totals.duplicates <> " duplicates, " <> show totals.excluded <> " excluded"))
   when (Array.length feeds /= Array.length codes) (throwError (error "Partial Ticketmaster run"))

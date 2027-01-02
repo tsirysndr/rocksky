@@ -88,7 +88,7 @@ fn load(
         [] -> task.fail(error.Message("No complete Ticketmaster feeds"))
         _ -> {
           use _ <- task.then(tm.index() |> task.attempt)
-          let queue = feeds |> list.reverse |> list.interleave
+          let queue = feeds |> list.reverse |> list.interleave |> tm.prioritize
           use counts <- task.then(sweep(queue, opts, Counts(0, 0, 0)))
           let mode = case opts.publish {
             True -> "Published "
@@ -124,7 +124,7 @@ pub fn main() {
     Ok(_), Ok(_) -> Nil
     Error(e), _ | _, Error(e) -> {
       io.println(error.to_string(e))
-      process.exit(1)
+      process.exit(tm.failure_code())
     }
   }
 }

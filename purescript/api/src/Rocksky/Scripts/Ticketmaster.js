@@ -9,3 +9,4 @@ export const index = () => io.guarded(io.index);
 export const inspect = item => () => io.inspect(item);
 export const submit = item => publish => count => () =>
   io.guarded(() => io.submit(item, publish, count));
+export const prioritize = io.prioritize;

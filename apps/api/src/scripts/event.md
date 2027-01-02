@@ -281,8 +281,21 @@ day, so a repeat run uses the same snapshot.
   per record before sending, including any artists. It uses rolling budgets
   of 3,600 points per hour and 24,000 per day to leave capacity for other
   clients. When previous-day reservations still consume the budget, it can
-  wait for them to expire within the service runtime. HTTP 429 stops requests to the affected service and persists the
-  cooldown. State lives in `~/.local/state/rocksky-concerts`. Preserve that
+  wait for them to expire within the service runtime.
+- This daily importer keeps the poster URL in `app.rocksky.event.music.imageUrl`.
+  For calendar thumbnails it tries a blob upload first, reserving at most
+  900 uploads per rolling day. An upload HTTP 429 pauses only uploads and
+  the same event proceeds with the music record's URL. Calendar-only
+  clients may omit the poster during that pause.
+- The worker also watches reported PDS quota headroom. A non-upload PDS 429 or a low
+  remaining balance saves a pause in `limits.json`. The Gleam service exits
+  with code 75 and systemd rechecks every 15 minutes. During the pause
+  the worker exits before database, Ticketmaster or PDS access.
+- Before login or an event write, the worker checkpoints the Ticketmaster ID
+  and timestamp in `attempt.json`. On retry it rebuilds the feeds, reconciles
+  the database and PDS, and checks that listing first. Cancelled, expired,
+  conflicting or already published events remain excluded.
+  State lives in `~/.local/state/rocksky-concerts`. Preserve that
   directory across deployments and restarts.
 
 ### Operations on the Pi
