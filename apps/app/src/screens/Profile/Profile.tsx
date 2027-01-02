@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import ShareIcon from "../../components/ShareIcon";
 import TrackLikeButton from "@/src/components/TrackLikeButton";
 import Feather from "@expo/vector-icons/Feather";
@@ -225,11 +226,7 @@ function TopTrackBadge({
             style={{ width: 48, height: 48 }}
           />
         ) : (
-          <View
-            style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-          >
-            <Text style={{ opacity: 0.2 }}>♪</Text>
-          </View>
+          <AlbumArtPlaceholder />
         )}
       </View>
       <View style={{ flex: 1 }}>
@@ -530,15 +527,7 @@ function OverviewTab({
                   style={{ width: 40, height: 40 }}
                 />
               ) : (
-                <View
-                  style={{
-                    flex: 1,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text style={{ opacity: 0.2 }}>♪</Text>
-                </View>
+                <AlbumArtPlaceholder />
               )}
             </View>
             <View style={{ flex: 1 }}>
@@ -678,15 +667,7 @@ function OverviewTab({
                         style={{ width: "100%", height: "100%" }}
                       />
                     ) : (
-                      <View
-                        style={{
-                          flex: 1,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Text style={{ opacity: 0.2 }}>💿</Text>
-                      </View>
+                      <AlbumArtPlaceholder />
                     )}
                   </View>
                   <Text
@@ -756,15 +737,7 @@ function OverviewTab({
                       style={{ width: 40, height: 40 }}
                     />
                   ) : (
-                    <View
-                      style={{
-                        flex: 1,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text style={{ opacity: 0.2 }}>♪</Text>
-                    </View>
+                    <AlbumArtPlaceholder />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -974,15 +947,7 @@ function LibraryTab({
                     style={{ width: 40, height: 40 }}
                   />
                 ) : (
-                  <View
-                    style={{
-                      flex: 1,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Text style={{ opacity: 0.2 }}>♪</Text>
-                  </View>
+                  <AlbumArtPlaceholder />
                 )}
               </View>
               <View style={{ flex: 1 }}>
@@ -1143,15 +1108,7 @@ function LibraryTab({
                         style={{ width: "100%", height: "100%" }}
                       />
                     ) : (
-                      <View
-                        style={{
-                          flex: 1,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <Text style={{ opacity: 0.2 }}>💿</Text>
-                      </View>
+                      <AlbumArtPlaceholder />
                     )}
                   </View>
                   <Text
@@ -1224,15 +1181,7 @@ function LibraryTab({
                       style={{ width: 40, height: 40 }}
                     />
                   ) : (
-                    <View
-                      style={{
-                        flex: 1,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text style={{ opacity: 0.2 }}>♪</Text>
-                    </View>
+                    <AlbumArtPlaceholder />
                   )}
                 </View>
                 <View style={{ flex: 1 }}>
@@ -1579,15 +1528,7 @@ function LovedTracksTab({
                   style={{ width: 40, height: 40 }}
                 />
               ) : (
-                <View
-                  style={{
-                    flex: 1,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text style={{ opacity: 0.2 }}>♪</Text>
-                </View>
+                <AlbumArtPlaceholder />
               )}
             </View>
             <View style={{ flex: 1 }}>

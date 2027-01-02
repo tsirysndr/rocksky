@@ -1,7 +1,7 @@
+import AlbumArtPlaceholder from "./AlbumArtPlaceholder";
 import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 import { colors } from "../theme";
-import { Text } from "./Text";
 
 type Props = {
   /** The playlist's own picture; when set it wins over the mosaic. */
@@ -50,9 +50,7 @@ export default function PlaylistCover({ picture, trackArts, size }: Props) {
           { width: size, height: size, borderRadius: radius },
         ]}
       >
-        <Text style={{ opacity: 0.25, fontSize: Math.round(size / 2.6) }}>
-          ♪
-        </Text>
+        <AlbumArtPlaceholder />
       </View>
     );
   }

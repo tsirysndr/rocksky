@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import { type NavigationProp, useNavigation } from "@react-navigation/native";
 import dayjs from "dayjs";
 import numeral from "numeral";
@@ -63,11 +64,7 @@ function TrackItem({
         {cover ? (
           <Image source={{ uri: cover }} style={{ width: 44, height: 44 }} />
         ) : (
-          <View
-            style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-          >
-            <Text style={{ opacity: 0.2, fontSize: 18 }}>♪</Text>
-          </View>
+          <AlbumArtPlaceholder />
         )}
       </View>
       <View style={{ flex: 1 }}>

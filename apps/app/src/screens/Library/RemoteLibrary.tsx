@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import { PLYR_ID, plyrDisplayLabel, plyrTabs } from "../../api/plyr";
 import Feather from "@expo/vector-icons/Feather";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -91,6 +92,8 @@ export function EntryArtwork({
                 .catch(() => {});
           }}
         />
+      ) : item.kind === "album" || item.kind === "track" ? (
+        <AlbumArtPlaceholder />
       ) : (
         <LinearGradient
           colors={[colors.surface3, colors.surface]}
@@ -103,15 +106,7 @@ export function EntryArtwork({
               <Ionicons name="person" size={22} color={colors.textMuted} />
             ) : (
               <Feather
-                name={
-                  item.kind === "album"
-                    ? "disc"
-                    : item.kind === "station"
-                      ? "radio"
-                      : item.kind === "track"
-                        ? "music"
-                        : "folder"
-                }
+                name={item.kind === "station" ? "radio" : "folder"}
                 size={22}
                 color={colors.textMuted}
               />

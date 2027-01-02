@@ -90,11 +90,6 @@ export const libraryStyles = StyleSheet.create({
     width: "100%",
     height: "100%",
   },
-  albumArtFallback: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   albumTitle: {
     fontSize: 11,
     fontWeight: "600",

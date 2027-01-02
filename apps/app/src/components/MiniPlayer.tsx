@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "./AlbumArtPlaceholder";
 import Feather from "@expo/vector-icons/Feather";
 import MaterialIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image } from "expo-image";
@@ -74,7 +75,7 @@ export default function MiniPlayer({ onOpenPlayer }: Props) {
             />
           ) : (
             <View style={styles.artPlaceholder}>
-              <Text style={{ fontSize: 20, opacity: 0.2 }}>♪</Text>
+              <AlbumArtPlaceholder />
             </View>
           )}
         </Pressable>

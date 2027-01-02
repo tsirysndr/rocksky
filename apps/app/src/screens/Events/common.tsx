@@ -1,3 +1,4 @@
+import PosterPlaceholder from "./PosterPlaceholder";
 import Feather from "@expo/vector-icons/Feather";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -146,7 +147,7 @@ export function Poster({
           onError={() => setFailed((prev) => [...prev, src])}
         />
       ) : (
-        <Feather name="music" size={25} color={c.primary} />
+        <PosterPlaceholder />
       )}
     </View>
   );

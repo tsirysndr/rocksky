@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import Feather from "@expo/vector-icons/Feather";
 import { type RouteProp, useNavigation } from "@react-navigation/native";
 import {
@@ -518,12 +519,14 @@ function WrappedArt({
           recyclingKey={uri}
           onError={() => setFailedUri(uri)}
         />
-      ) : (
+      ) : artist ? (
         <Feather
-          name={artist ? "user" : "music"}
+          name="user"
           size={grid ? 32 : 22}
           color={colors.textMuted}
         />
+      ) : (
+        <AlbumArtPlaceholder />
       )}
     </View>
   );

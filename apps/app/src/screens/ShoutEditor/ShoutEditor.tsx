@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { type RouteProp, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
@@ -363,12 +364,14 @@ export default function ShoutEditor({ route }: Props) {
               recyclingKey={picture}
               onError={() => setFailedPicture(picture)}
             />
-          ) : (
+          ) : roundPicture ? (
             <MaterialCommunityIcons
-              name={roundPicture ? "account" : "music"}
+              name="account"
               size={22}
               color={colors.textMuted}
             />
+          ) : (
+            <AlbumArtPlaceholder />
           )}
         </View>
         <View style={{ flex: 1 }}>

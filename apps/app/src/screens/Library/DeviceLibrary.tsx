@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import { MoreButton, MenuAction, libraryActionStyles } from "./LibraryActions";
 import { libraryStyles } from "./LibraryStyles";
 import PlaylistCover from "../../components/PlaylistCover";
@@ -834,9 +835,7 @@ export default function DeviceLibrary({
                       contentFit="cover"
                     />
                   ) : (
-                    <View style={libraryStyles.albumArtFallback}>
-                      <Text style={{ opacity: 0.2, fontSize: 22 }}>♪</Text>
-                    </View>
+                    <AlbumArtPlaceholder />
                   )}
                 </View>
                 <Text numberOfLines={1} style={libraryStyles.albumTitle}>
@@ -895,11 +894,7 @@ export default function DeviceLibrary({
                       />
                     ) : (
                       <View style={[styles.albumArt, styles.albumPlaceholder]}>
-                        <Feather
-                          name="disc"
-                          size={64}
-                          color={colors.textMuted}
-                        />
+                        <AlbumArtPlaceholder />
                       </View>
                     )}
                     <Text style={styles.heading} numberOfLines={2}>
@@ -1402,7 +1397,11 @@ function Artwork({
         },
       ]}
     >
-      <Feather name="music" size={22} color={colors.textMuted} />
+      {round ? (
+        <Feather name="user" size={22} color={colors.textMuted} />
+      ) : (
+        <AlbumArtPlaceholder />
+      )}
     </View>
   );
 }

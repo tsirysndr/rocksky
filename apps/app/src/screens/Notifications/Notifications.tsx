@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import { SafeAreaView } from "react-native-safe-area-context";
 import MaterialIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { type NavigationProp, useNavigation } from "@react-navigation/native";
@@ -210,7 +211,7 @@ function NotificationRow({
                   style={{ width: 44, height: 44 }}
                 />
               ) : (
-                <Text style={{ opacity: 0.2, fontSize: 18 }}>♪</Text>
+                <AlbumArtPlaceholder />
               )}
             </View>
             <View style={{ flex: 1 }}>

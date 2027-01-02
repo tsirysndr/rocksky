@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import ShareIcon from "../../components/ShareIcon";
 import PlayerVolume from "@/src/components/PlayerVolume";
 import Feather from "@expo/vector-icons/Feather";
@@ -174,7 +175,7 @@ export default function Player() {
           />
         ) : (
           <View style={[styles.queueArt, styles.artPlaceholder]}>
-            <Text style={{ fontSize: 16, opacity: 0.2 }}>♪</Text>
+            <AlbumArtPlaceholder />
           </View>
         )}
         <View style={{ flex: 1 }}>
@@ -314,7 +315,7 @@ export default function Player() {
                 />
               ) : (
                 <View style={[styles.art, styles.artPlaceholder]}>
-                  <Text style={{ fontSize: 80, opacity: 0.2 }}>♪</Text>
+                  <AlbumArtPlaceholder />
                 </View>
               )}
             </View>

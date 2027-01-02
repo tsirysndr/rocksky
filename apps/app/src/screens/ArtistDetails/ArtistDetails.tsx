@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import ShareIcon from "../../components/ShareIcon";
 import OnTour from "@/src/components/OnTour";
 import Feather from "@expo/vector-icons/Feather";
@@ -361,15 +362,7 @@ export default function ArtistDetails({ route }: Props) {
                             style={{ width: 40, height: 40 }}
                           />
                         ) : (
-                          <View
-                            style={{
-                              flex: 1,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Text style={{ opacity: 0.2 }}>♪</Text>
-                          </View>
+                          <AlbumArtPlaceholder />
                         )}
                       </View>
                       <View style={{ flex: 1 }}>
@@ -440,17 +433,7 @@ export default function ArtistDetails({ route }: Props) {
                               style={{ width: "100%", height: "100%" }}
                             />
                           ) : (
-                            <View
-                              style={{
-                                flex: 1,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ fontSize: 32, opacity: 0.2 }}>
-                                💿
-                              </Text>
-                            </View>
+                            <AlbumArtPlaceholder />
                           )}
                         </View>
                         <Text

@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import RemoteSearchResults from "./RemoteSearchResults";
 import { Alert } from "react-native";
 import type { DeviceTrack } from "@/src/lib/deviceMusicModel";
@@ -120,9 +121,11 @@ function SearchResultRow({
           <View
             style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ fontSize: 18, opacity: 0.2 }}>
-              {isRound ? "♬" : "♪"}
-            </Text>
+            {isRound ? (
+              <Text style={{ fontSize: 18, opacity: 0.2 }}>♬</Text>
+            ) : (
+              <AlbumArtPlaceholder />
+            )}
           </View>
         )}
       </View>

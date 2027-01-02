@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import ShareIcon from "../../components/ShareIcon";
 import Feather from "@expo/vector-icons/Feather";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -412,12 +413,14 @@ export default function ShareCard({
                                       }))
                                     }
                                   />
-                                ) : (
+                                ) : circle ? (
                                   <Feather
-                                    name={circle ? "user" : "music"}
+                                    name="user"
                                     color="#ffffffbb"
                                     size={size * 0.5}
                                   />
+                                ) : (
+                                  <AlbumArtPlaceholder />
                                 )}
                               </View>
                               <Text
@@ -460,12 +463,14 @@ export default function ShareCard({
                             setImageReady(true);
                           }}
                         />
-                      ) : (
+                      ) : item.kind === "profile" ? (
                         <Feather
-                          name={item.kind === "profile" ? "user" : "music"}
+                          name="user"
                           color="#fff"
                           size={72}
                         />
+                      ) : (
+                        <AlbumArtPlaceholder />
                       )}
                     </View>
                     <View>

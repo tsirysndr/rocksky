@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import Feather from "@expo/vector-icons/Feather";
 import dayjs from "dayjs";
 import relativeTime from "dayjs/plugin/relativeTime";
@@ -267,11 +268,7 @@ const Story: FC<StoryProps> = ({
                   justifyContent: "center",
                 }}
               >
-                <Text
-                  style={{ fontSize: 80, opacity: 0.2, color: colors.text }}
-                >
-                  ♪
-                </Text>
+                <AlbumArtPlaceholder />
               </View>
             )}
           </TouchableOpacity>

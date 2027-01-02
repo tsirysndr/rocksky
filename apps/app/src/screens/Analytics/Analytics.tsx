@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import Feather from "@expo/vector-icons/Feather";
 import { type NavigationProp, useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
@@ -149,12 +150,14 @@ function Ranking({
                 contentFit="cover"
                 style={{ width: 46, height: 46 }}
               />
-            ) : (
+            ) : kind === "ArtistDetails" ? (
               <Feather
-                name={kind === "ArtistDetails" ? "user" : "music"}
+                name="user"
                 size={20}
                 color={color}
               />
+            ) : (
+              <AlbumArtPlaceholder />
             )}
           </View>
           <View style={{ flex: 1, gap: 5 }}>

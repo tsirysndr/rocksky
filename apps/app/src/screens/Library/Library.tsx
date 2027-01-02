@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import { MoreButton, libraryActionStyles } from "./LibraryActions";
 import { libraryStyles } from "./LibraryStyles";
 import LibraryList from "./LibraryList";
@@ -184,7 +185,7 @@ function CoverArt({
           recyclingKey={uri}
           contentFit="cover"
         />
-      ) : (
+      ) : fallbackLabel ? (
         <Text
           style={{
             opacity: 0.4,
@@ -193,8 +194,10 @@ function CoverArt({
             color: colors.textMuted,
           }}
         >
-          {fallbackLabel ?? "♪"}
+          {fallbackLabel}
         </Text>
+      ) : (
+        <AlbumArtPlaceholder />
       )}
     </View>
   );
@@ -296,9 +299,7 @@ function AlbumCard({
             contentFit="cover"
           />
         ) : (
-          <View style={styles.albumArtFallback}>
-            <Text style={{ opacity: 0.2, fontSize: 22 }}>♪</Text>
-          </View>
+          <AlbumArtPlaceholder />
         )}
       </View>
       <Text numberOfLines={1} style={styles.albumTitle}>

@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import ShareIcon from "../../components/ShareIcon";
 import OnTour from "@/src/components/OnTour";
 import RecordingMetadata from "@/src/components/RecordingMetadata";
@@ -153,7 +154,7 @@ export default function SongDetails({ route }: Props) {
                         justifyContent: "center",
                       }}
                     >
-                      <Text style={{ fontSize: 60, opacity: 0.2 }}>♪</Text>
+                      <AlbumArtPlaceholder />
                     </View>
                   )}
                 </TouchableOpacity>
@@ -592,15 +593,7 @@ export default function SongDetails({ route }: Props) {
                             style={{ width: 40, height: 40 }}
                           />
                         ) : (
-                          <View
-                            style={{
-                              flex: 1,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Text style={{ opacity: 0.2 }}>♪</Text>
-                          </View>
+                          <AlbumArtPlaceholder />
                         )}
                       </View>
                       <View style={{ flex: 1 }}>
@@ -667,15 +660,7 @@ export default function SongDetails({ route }: Props) {
                               style={{ width: "100%", height: "100%" }}
                             />
                           ) : (
-                            <View
-                              style={{
-                                flex: 1,
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              <Text style={{ opacity: 0.2 }}>💿</Text>
-                            </View>
+                            <AlbumArtPlaceholder />
                           )}
                         </View>
                         <Text

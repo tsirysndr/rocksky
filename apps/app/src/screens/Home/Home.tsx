@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import Feather from "@expo/vector-icons/Feather";
 import { type NavigationProp, useNavigation } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -215,13 +216,7 @@ function SongCard({
             style={{ width: CARD_SIZE, height: CARD_SIZE }}
           />
         ) : (
-          <View
-            style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
-          >
-            <Text style={{ fontSize: 32, opacity: 0.2, color: colors.text }}>
-              ♪
-            </Text>
-          </View>
+          <AlbumArtPlaceholder />
         )}
         <LinearGradient
           colors={["transparent", "rgba(0,0,0,0.75)"]}

@@ -1,3 +1,4 @@
+import AlbumArtPlaceholder from "../../components/AlbumArtPlaceholder";
 import ShareIcon from "../../components/ShareIcon";
 import type { AlbumDiscogsView } from "@rocksky/sdk";
 import DiscogsDetails, { discogsUrl } from "@/src/components/DiscogsDetails";
@@ -223,15 +224,7 @@ export default function AlbumDetails({ route }: Props) {
                       style={{ width: 208, height: 208 }}
                     />
                   ) : (
-                    <View
-                      style={{
-                        flex: 1,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text style={{ fontSize: 64, opacity: 0.2 }}>💿</Text>
-                    </View>
+                    <AlbumArtPlaceholder />
                   )}
                 </View>
 
