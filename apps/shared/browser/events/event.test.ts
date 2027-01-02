@@ -4,6 +4,7 @@ import {
   posters,
   matches,
   eventPath,
+  eventLocation,
   dateRange,
   calendarFile,
   type ArtistEvent,
@@ -22,6 +23,38 @@ const show: ArtistEvent = {
 };
 
 describe("event directory", () => {
+  it("maps the matching venue even when the address and coordinates are separate", () => {
+    const location = eventLocation({
+      ...show,
+      locations: [
+        ...show.locations,
+        { name: "Other", latitude: "10", longitude: "20" },
+        { name: "Théâtre", latitude: "0", longitude: "-73.56" },
+      ],
+    });
+    expect(new URL(location!.embed!).searchParams.get("marker")).toBe(
+      "0,-73.56",
+    );
+    expect(location?.address).toBe("Montréal, CA");
+    expect(location?.osm).toContain("#map=16/0/-73.56");
+  });
+  it("keeps address links without a pin and hides empty and virtual locations", () => {
+    const location = eventLocation({
+      ...show,
+      locations: [...show.locations, { latitude: "91", longitude: "12" }],
+    });
+    expect(location?.embed).toBeUndefined();
+    expect(new URL(location!.google).searchParams.get("query")).toBe(
+      "Théâtre, Montréal, CA",
+    );
+    expect(eventLocation({ ...show, locations: [] })).toBeNull();
+    expect(
+      eventLocation({
+        ...show,
+        mode: "community.lexicon.calendar.event#virtual",
+      }),
+    ).toBeNull();
+  });
   it("only exposes creation to the two configured identities", () => {
     const rocksky = {
       handle: "rocksky.app",

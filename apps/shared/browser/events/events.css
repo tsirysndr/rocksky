@@ -171,6 +171,7 @@
   border-color: var(--ev-accent);
 }
 .ev-pills button[aria-pressed="true"] {
+  border-color: transparent;
   background: var(--color-text);
   color: var(--color-background);
 }
@@ -521,6 +522,37 @@
 }
 .ev-details h2 {
   margin: 26px 0 12px;
+}
+.ev-location {
+  margin-bottom: 24px;
+}
+.ev-location iframe {
+  display: block;
+  width: 100%;
+  height: clamp(200px, 36cqw, 290px);
+  border: 0;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  background: var(--ev-fill);
+}
+html.dark .ev-location iframe {
+  filter: invert(1) hue-rotate(40deg) brightness(1.15) contrast(0.9);
+}
+.ev-map-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 8px;
+}
+.ev-map-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--ev-accent);
+  font-size: 14px;
+}
+.ev-map-links a:hover {
+  text-decoration: underline;
 }
 .ev-details p {
   white-space: pre-wrap;

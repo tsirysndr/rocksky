@@ -10,6 +10,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import {
   calendarFile,
   eventLink,
+  eventLocation,
   placeOf,
   type ArtistEvent,
   type ReadEvents,
@@ -140,9 +141,7 @@ export default function EventDetail({
       </section>
     );
   const p = placeOf(event);
-  const address = [p.street, p.locality, p.region, p.postalCode, p.country]
-    .filter(Boolean)
-    .join(", ");
+  const location = eventLocation(event);
   const virtual = event.mode?.endsWith("#virtual");
   const ticket = eventLink(event);
   const live =
@@ -193,18 +192,9 @@ export default function EventDetail({
               <IconMapPin size={25} />
               <span>
                 <strong>{p.name || "Venue to be announced"}</strong>
-                {address && (
-                  <a
-                    target="_blank"
-                    rel="noreferrer"
-                    href={
-                      "https://www.google.com/maps/search/?api=1&query=" +
-                      encodeURIComponent(
-                        [p.name, address].filter(Boolean).join(", "),
-                      )
-                    }
-                  >
-                    {address} ↗
+                {location?.address && (
+                  <a target="_blank" rel="noreferrer" href={location.google}>
+                    {location.address} ↗
                   </a>
                 )}
               </span>
@@ -307,6 +297,31 @@ export default function EventDetail({
             </Link>
           </div>
         </>
+      )}
+      {location && (
+        <section className="ev-location" aria-label="Location">
+          <h2>Location</h2>
+          {location.embed && (
+            <iframe
+              title={`Map of ${location.label}`}
+              loading="lazy"
+              src={location.embed}
+              referrerPolicy="no-referrer"
+            />
+          )}
+          <strong>{p.name || location.label}</strong>
+          {p.name && location.address && (
+            <div className="ev-muted">{location.address}</div>
+          )}
+          <div className="ev-map-links">
+            <a href={location.google} target="_blank" rel="noreferrer">
+              Google Maps <IconArrowUpRight size={15} />
+            </a>
+            <a href={location.osm} target="_blank" rel="noreferrer">
+              OpenStreetMap <IconArrowUpRight size={15} />
+            </a>
+          </div>
+        </section>
       )}
       {p.locality && (
         <Link

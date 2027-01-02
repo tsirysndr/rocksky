@@ -34,6 +34,8 @@ export interface ArtistEvent {
     name?: string;
     locality?: string;
     street?: string;
+    latitude?: string;
+    longitude?: string;
     postalCode?: string;
     region?: string;
     country?: string;
@@ -203,6 +205,55 @@ export function eventPath(event: ArtistEvent) {
 export function placeOf(event: ArtistEvent) {
   return event.locations.find((p) => p.locality) ?? event.locations[0] ?? {};
 }
+export function eventLocation(event: ArtistEvent) {
+  if (event.mode?.endsWith("#virtual")) return null;
+  const place = placeOf(event);
+  const address = [
+    place.street,
+    place.locality,
+    place.region,
+    place.postalCode,
+    place.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const label = [place.name, address].filter(Boolean).join(", ");
+  let point: string | undefined;
+  let markerLink: string | undefined;
+  let embed: string | undefined;
+  for (const loc of event.locations) {
+    if (place.name && loc.name && loc.name !== place.name) continue;
+    if (!loc.latitude?.trim() || !loc.longitude?.trim()) continue;
+    const lat = Number(loc.latitude);
+    const lon = Number(loc.longitude);
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) continue;
+    point = lat + "," + lon;
+    markerLink = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`;
+    const bbox = [lon - 0.006, lat - 0.003, lon + 0.006, lat + 0.003];
+    embed =
+      "https://www.openstreetmap.org/export/embed.html?" +
+      new URLSearchParams({
+        bbox: bbox.join(","),
+        layer: "mapnik",
+        marker: point,
+      });
+    break;
+  }
+  const query = point || label;
+  if (!query) return null;
+  return {
+    address,
+    label: label || query,
+    embed,
+    google:
+      "https://www.google.com/maps/search/?api=1&query=" +
+      encodeURIComponent(place.street && place.locality ? label : query),
+    osm:
+      markerLink ||
+      "https://www.openstreetmap.org/search?query=" + encodeURIComponent(query),
+  };
+}
+
 export const venueOf = (event: ArtistEvent) =>
   event.mode?.endsWith("#virtual")
     ? "Online"
