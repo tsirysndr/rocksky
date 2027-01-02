@@ -1,4 +1,4 @@
-import EventLink from "../components/EventLink";
+import EventLink from "../../../shared/browser/events/EventLink";
 import { createFileRoute, useCanGoBack } from "@tanstack/react-router";
 import Main from "../layouts/Main";
 import { rocksky } from "../lib/rocksky";

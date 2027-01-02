@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import type { DirectoryLinkProps } from "../types/event";
-import { parseFilters } from "../types/event";
+import type { DirectoryLinkProps } from "./event";
+import { parseFilters } from "./event";
 
 export default function EventLink({ to, ...props }: DirectoryLinkProps) {
   const [path, query] = to.split("?");

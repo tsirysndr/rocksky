@@ -1,10 +1,10 @@
-import "../../../apps/web/src/components/OnTour.css";
-import EventLink from "../../../apps/web/src/components/EventLink";
+import "../components/OnTour.css";
+import EventLink from "../../../apps/shared/browser/events/EventLink";
 import { createFileRoute, useCanGoBack } from "@tanstack/react-router";
 import Main from "../layouts/Main";
 import { rocksky } from "../lib/rocksky";
 import EventDetail from "../../../apps/shared/browser/events/EventDetail";
-import EventRsvpButton from "../../../apps/web/src/components/EventRsvpButton";
+import EventRsvpButton from "../components/EventRsvpButton";
 export const Route = createFileRoute("/p/$handle/e/$rkey")({
   component: Detail,
 });

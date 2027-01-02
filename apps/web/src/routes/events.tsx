@@ -1,5 +1,5 @@
 import { API_URL } from "../consts";
-import EventLink from "../components/EventLink";
+import EventLink from "../../../shared/browser/events/EventLink";
 import { createFileRoute, useCanGoBack } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
 import Main from "../layouts/Main";
