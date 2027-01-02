@@ -70,19 +70,19 @@ for (const code of [
   "SE",
   "BR",
 ]) {
-  const events = [0, 1, 2].map((n) => ({
+  const events = Array.from({ length: 100 }, (_, n) => ({
     eventId: code + "-" + n,
     eventName: "Artist",
     eventStatus: "onsale",
     classificationSegment: "Music",
-    eventStartDateTime: new Date(Date.now() + (n + 1) * 86400000).toISOString(),
-    venue: { venueName: "Arena", venueCountryCode: code },
+    eventStartDateTime: new Date(Date.now() + (n + 1) * 3600000).toISOString(),
+    venue: { venueName: "Arena " + n, venueCountryCode: code },
     attractions: [{ attraction: { attractionName: "Artist" } }],
   }));
   const bytes = gzipSync(JSON.stringify({ events }));
   const uri = "https://s3.amazonaws.com/example/" + code;
   countries[code] = {
-    JSON: { uri, num_events: 3, compressed_size_bytes: bytes.length },
+    JSON: { uri, num_events: events.length, compressed_size_bytes: bytes.length },
   };
   fs.writeFileSync(root + "/" + code + ".json", JSON.stringify(uri));
   fs.writeFileSync(root + "/" + code + ".json.gz", bytes);

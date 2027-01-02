@@ -27,6 +27,7 @@ import {
   eventWrites,
   hash,
   budget,
+  dailyWait,
   cooldown,
   type Profile,
 } from "./ticketmaster-worker";
@@ -38,13 +39,13 @@ export function options(args: string[]): Options {
     args,
     options: {
       publish: { type: "boolean" },
-      limit: { type: "string", default: "1200" },
+      limit: { type: "string" },
     },
   });
-  const limit = Number(values.limit);
+  const limit = Number(values.limit ?? 2_147_483_647); // PureScript Int maximum
   const market = process.env.CONCERT_MARKET ?? "";
-  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1200)
-    throw Error("Expected --limit 1..1200");
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 2_147_483_647)
+    throw Error("Expected --limit 1..2147483647");
   if (market && !markets.includes(market))
     throw Error("Invalid CONCERT_MARKET");
   return { publish: !!values.publish, limit, market };
@@ -217,12 +218,24 @@ async function posterBytes(url: string) {
     .toBuffer({ resolveWithObject: true });
 }
 
-async function reserve(creates: number) {
+// Leave an hour of margin before the service's 16-hour timeout.
+const deadline = Date.now() + 15 * 3600000;
+async function reserve(creates: number, startsAt: number) {
   for (;;) {
     const now = Date.now();
     state.credits = state.credits.filter((c) => c.at > now - 86400000);
     const status = budget(state.credits, creates, now);
-    if (status === "daily") return false;
+    if (status === "daily") {
+      const delay = dailyWait(state.credits, creates, now);
+      if (delay === null || now + delay >= deadline) return false;
+      if (delay > 60000)
+        console.log(
+          "Waiting for PDS credits until",
+          new Date(now + delay).toISOString(),
+        );
+      await sleep(delay);
+      continue;
+    }
     const last = state.credits.at(-1);
     const wait = Math.max(
       state.pds - now,
@@ -232,6 +245,7 @@ async function reserve(creates: number) {
       await sleep(Math.max(wait, 1000));
       continue;
     }
+    if (now >= startsAt) return "expired";
     state.credits.push({ at: now, points: creates * 3 });
     persist();
     return true;
@@ -254,7 +268,12 @@ export async function submit(item: Listing, publish: boolean, count: number) {
         !artists.has(normalized(a.name)) &&
         !publishedArtists.has(normalized(a.name)),
     );
-    if (!(await reserve(newArtists.length + 2))) return "budget";
+    const reserved = await reserve(
+      newArtists.length + 2,
+      Date.parse(show.calendar.startsAt),
+    );
+    if (!reserved) return "budget";
+    if (reserved === "expired") return "duplicate";
     if (!agent) await login();
     await poster(show);
   }

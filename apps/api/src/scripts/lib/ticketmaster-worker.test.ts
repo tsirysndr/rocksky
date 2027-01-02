@@ -9,6 +9,7 @@ import {
   ticketLinkId,
   artistRecord,
   budget,
+  dailyWait,
   cooldown,
   eventWrites,
   publisher,
@@ -89,7 +90,7 @@ test("do not mint artists for ticketing extras or suite events", () => {
 test("rolling write budget charges artists and both event records, even after restart", () => {
   const now = 100000000;
   const history = [
-    { at: now - 3601000, points: 8400 },
+    { at: now - 3601000, points: 20400 },
     { at: now - 5000, points: 3591 },
   ];
   expect(budget(history, 3, now)).toBe("ok");
@@ -157,4 +158,18 @@ test("all artist and event TIDs decode to the record's real createdAt millisecon
     expect(new Date(TID.fromStr(key).timestamp() / 1000).toISOString()).toBe(
       createdAt,
     );
+});
+
+test("previous-day credits release in order without borrowing tomorrow's budget", () => {
+  const hour = 3600000;
+  const now = 27 * hour;
+  const history = [
+    { at: 4 * hour, points: 6 },
+    { at: 5 * hour, points: 9 },
+    { at: 25 * hour, points: 23985 },
+  ];
+  expect(dailyWait(history, 2, now)).toBe(hour);
+  expect(dailyWait(history, 3, now)).toBe(2 * hour);
+  expect(dailyWait(history, 6, now)).toBeNull();
+  expect(budget([{ at: now - 2 * hour, points: 12000 }], 3, now)).toBe("ok");
 });

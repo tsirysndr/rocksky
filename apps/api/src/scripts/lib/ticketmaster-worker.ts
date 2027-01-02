@@ -32,14 +32,32 @@ export function recordKey(createdAt: string, slot: number) {
   return TID.fromTime(Date.parse(createdAt) * 1000 + slot, 17).toString();
 }
 
+export const dailyPoints = 24_000;
 export type Credit = { at: number; points: number };
 export function budget(history: Credit[], creates: number, now: number) {
   const used = (ms: number) =>
     history.reduce((n, c) => n + (c.at > now - ms ? c.points : 0), 0);
   const points = creates * 3;
-  if (used(86400000) + points > 12000) return "daily";
+  if (used(86400000) + points > dailyPoints) return "daily";
   if (used(3600000) + points > 3600) return "hourly";
   return "ok";
+}
+
+// The daily timer may fire before yesterday's credits have expired. Wait
+// only for previous-day writes, never for a second allocation on the same day.
+// Credits are persisted in reservation order, oldest first.
+export function dailyWait(history: Credit[], creates: number, now: number) {
+  const day = 86_400_000;
+  const midnight = Math.floor(now / day) * day;
+  let excess =
+    history.reduce((n, c) => n + c.points, creates * 3) - dailyPoints;
+  if (excess <= 0) return 0;
+  for (const c of history) {
+    if (c.at >= midnight) break;
+    excess -= c.points;
+    if (excess <= 0) return Math.max(0, c.at + day - now);
+  }
+  return null;
 }
 
 export function cooldown(

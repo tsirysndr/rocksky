@@ -8,6 +8,14 @@ for (const bundle of [
   "gleam/build/ticketmaster.mjs",
   "purescript/api/dist/ticketmaster.mjs",
 ]) {
+  test(bundle + " previews the entire queue beyond 1,200 shows by default", () => {
+    const output = execFileSync(
+      process.execPath,
+      ["--import", "./tools/concerts/fixture.mjs", bundle],
+      { cwd: root, encoding: "utf8" },
+    );
+    assert.match(output, /Dry run 1300 events, 1 duplicates, 0 excluded/);
+  });
   test(bundle + " skips a known event and alternates markets", () => {
     const output = execFileSync(
       process.execPath,

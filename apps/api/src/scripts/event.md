@@ -276,10 +276,12 @@ day, so a repeat run uses the same snapshot.
   The calendar, music annotation and any new artists are committed together.
   The event's Discovery ID goes in `externalIds.ticketmaster`. Artist and
   lineup entries use that property for the attraction ID when available.
-- The job caps one invocation at 1,200 concerts. It reserves three points
+- The job runs until the queue or write budget is exhausted, unless an
+  explicit `--limit N` stops it earlier. It reserves three points
   per record before sending, including any artists. It uses rolling budgets
-  of 3,600 points per hour and 12,000 per day to leave capacity for other
-  clients. HTTP 429 stops requests to the affected service and persists the
+  of 3,600 points per hour and 24,000 per day to leave capacity for other
+  clients. When previous-day reservations still consume the budget, it can
+  wait for them to expire within the service runtime. HTTP 429 stops requests to the affected service and persists the
   cooldown. State lives in `~/.local/state/rocksky-concerts`. Preserve that
   directory across deployments and restarts.
 
