@@ -4090,6 +4090,9 @@ export const schemaDict = {
           songkick: {
             type: "string",
           },
+          musicbrainz: {
+            type: "string",
+          },
           bandsintown: {
             type: "string",
           },

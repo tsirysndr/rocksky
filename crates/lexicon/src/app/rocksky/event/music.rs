@@ -48,6 +48,8 @@ pub struct ExternalIds {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub eventbrite: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub musicbrainz: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resident_advisor: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setlistfm: Option<String>,

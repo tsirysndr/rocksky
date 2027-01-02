@@ -1,6 +1,4 @@
-// Pure conversion of Bandsintown's public API payloads into the calendar +
-// music event records; no database or network so it can be unit-tested.
-
+// Shared concert input follows the Bandsintown v3 field names.
 import { consola } from "consola";
 import type * as EventMusic from "lexicon/types/app/rocksky/event/music";
 import type * as CalendarEvent from "lexicon/types/community/lexicon/calendar/event";
@@ -19,7 +17,7 @@ export type EventMedia = {
 export type CalendarRecord = CalendarEvent.Record & { media?: EventMedia[] };
 
 // The subset of Bandsintown's v3 payloads this script reads.
-export type BitArtist = {
+export type ArtistInfo = {
   id?: string;
   name: string;
   url?: string;
@@ -28,7 +26,7 @@ export type BitArtist = {
   mbid?: string;
   upcoming_event_count?: number;
 };
-export type BitVenue = {
+export type Venue = {
   name?: string;
   location?: string;
   city?: string;
@@ -40,8 +38,8 @@ export type BitVenue = {
   longitude?: string | number;
   timezone?: string;
 };
-type BitOffer = { type?: string; url?: string; status?: string };
-export type BitEvent = {
+type Offer = { type?: string; url?: string; status?: string };
+export type Concert = {
   id: string;
   url?: string;
   datetime: string;
@@ -51,17 +49,17 @@ export type BitEvent = {
   description?: string;
   festival_start_date?: string;
   festival_end_date?: string;
-  venue: BitVenue;
+  venue: Venue;
   lineup?: string[];
-  offers?: BitOffer[];
-  artist?: BitArtist;
+  offers?: Offer[];
+  artist?: ArtistInfo;
 };
 
 // --- conversions --------------------------------------------------------------
 
 // Bandsintown gives wall-clock times at the venue with no offset. The venue's
 // coordinates give its zone, and the zone gives the instant.
-export function instant(local: string, venue: BitVenue): string {
+export function instant(local: string, venue: Venue): string {
   if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(local))
     return new Date(local).toISOString();
   const lat = Number(venue.latitude);
@@ -179,13 +177,20 @@ export type MusicInput = {
   imageUrl?: string;
 };
 export type Prepared = {
-  source: BitEvent;
+  source: Concert;
   calendar: CalendarRecord;
   music: MusicInput;
   day: string;
 };
 
+const sources = {
+  bandsintown: "Bandsintown",
+  ticketmaster: "Ticketmaster",
+  musicbrainz: "MusicBrainz",
+  website: "Event website",
+};
 export type PrepareOptions = {
+  provider: keyof typeof sources;
   artistName: string;
   genre?: string;
   poster?: boolean;
@@ -193,9 +198,9 @@ export type PrepareOptions = {
 };
 
 export async function prepare(
-  event: BitEvent,
-  artist: BitArtist | undefined,
-  { artistName, genre, poster, artistUri }: PrepareOptions,
+  event: Concert,
+  artist: ArtistInfo | undefined,
+  { provider, artistName, genre, poster, artistUri }: PrepareOptions,
 ): Promise<Prepared | undefined> {
   const venue = event.venue ?? {};
   const country = countryCode(venue.country);
@@ -232,7 +237,12 @@ export async function prepare(
   ];
   const lat = Number(venue.latitude);
   const lon = Number(venue.longitude);
-  if (Number.isFinite(lat) && Number.isFinite(lon) && venue.latitude != null) {
+  if (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    venue.latitude != null &&
+    venue.longitude != null
+  ) {
     locations.push({
       $type: "community.lexicon.location.geo",
       name: venueName,
@@ -242,7 +252,7 @@ export async function prepare(
   }
 
   const uris: CalendarEvent.Record["uris"] = [];
-  if (event.url) uris.push({ uri: event.url, name: "Bandsintown" });
+  if (event.url) uris.push({ uri: event.url, name: sources[provider] });
 
   const billed = (event.lineup?.length ? event.lineup : [artistName])
     .map((n) => n.trim())
@@ -294,7 +304,8 @@ export async function prepare(
       kind: festival ? "festival" : "concert",
       artists,
       genre: clean(genre),
-      externalIds: { bandsintown: String(event.id) },
+      externalIds:
+        provider === "website" ? {} : { [provider]: String(event.id) },
       ticketsUrl: clean(tickets?.url),
       imageUrl: poster
         ? clean(artist?.image_url ?? artist?.thumb_url)

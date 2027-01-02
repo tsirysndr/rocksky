@@ -115,6 +115,9 @@ defs = new Mapping<String, BaseType> {
       ["songkick"] = new StringType {
         type = "string"
       }
+      ["musicbrainz"] = new StringType {
+        type = "string"
+      }
       ["bandsintown"] = new StringType {
         type = "string"
       }

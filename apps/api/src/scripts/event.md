@@ -184,3 +184,61 @@ Bandsintown photo as the thumbnail of every event.
 The app id comes from https://artists.bandsintown.com/support/api-installation.
 bandsintown.com itself sits behind Cloudflare and rejects curl and headless
 browsers, so there is no page-scraping fallback.
+
+## Discover upcoming concerts across the catalog
+
+Run from `apps/api`. The default is a JSON preview of new shows in the next
+90 days. No Bandsintown account is involved.
+
+```sh
+# Search MusicBrainz and match against Rocksky's PostgreSQL catalog
+bun event:sync -- --dry-run --days 30 --limit 20
+
+# Preview against a supplied name without any database or OAuth connection
+bun event:sync -- --artist "Die Fantastischen Vier" --days 30
+
+# Include Ticketmaster country feeds before MusicBrainz
+bun event:sync -- --countries US,GB,FR --limit 50
+
+# Inspect a saved Ticketmaster Discovery Feed file offline
+bun event:sync -- --from events.json.gz --artist "Slipknot"
+
+# Read an authorized artist or venue page without querying MusicBrainz
+bun event:sync -- --page https://example.org/tour --no-musicbrainz
+```
+
+- [MusicBrainz](https://musicbrainz.org/doc/MusicBrainz_API) uses public
+  event and place searches with a gap of at least 1.1 seconds between calls.
+  Concerts need a time, performer, venue coordinates and identifiable country.
+  Check MusicBrainz usage terms before deploying commercially.
+- [Ticketmaster Discovery Feed](https://developer.ticketmaster.com/products-and-docs/apis/discovery-feed/)
+  needs `TICKETMASTER_API_KEY` for live downloads. Set it in the environment
+  or in `apps/api/.env`. Use comma-separated country codes. The importer
+  streams JSON or gzipped JSON with an `events` array. A local `--from`
+  replaces both API sources.
+- Repeat `--page` for trusted public HTTPS URLs you have permission to
+  import. Supply the final URL. The importer reads inline JSON-LD MusicEvent
+  entries with a performer, venue, country and explicit UTC offset. It skips
+  redirects, does not execute JavaScript and does not follow links.
+
+For catalog runs, configure `XATA_WRITE_POSTGRES_URL` or `XATA_POSTGRES_URL`.
+A show qualifies when at least one billed name matches a unique catalog name
+case-insensitively. The full lineup stays in billing order. Repeat `--artist`
+to preview selected names instead. That mode skips database duplicate checks
+and cannot publish.
+
+To enable writes, use the publisher prerequisites above and deploy the
+updated Jetstream indexer for MusicBrainz ID matching. Start with a small
+limit. The daily command runs immediately and then at 03:00 UTC while alive.
+
+```sh
+bun event:sync -- --publish "$PUBLISHER_DID" --limit 5
+bun event:daily -- --publish "$PUBLISHER_DID" --countries US,GB
+```
+
+The importer adds new events only. Existing provider IDs or matching artist,
+UTC day, venue and country are skipped. Two sets on the same day can collapse
+into one. Schedule changes and cancellations require separate review.
+Allow Jetstream to index writes before rerunning. If a source fails, the
+other sources continue and the command exits with a failure status. Earlier
+writes remain published.

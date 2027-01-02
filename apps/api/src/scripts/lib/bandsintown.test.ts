@@ -1,20 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import {
-  type BitArtist,
-  type BitEvent,
+  type ArtistInfo,
+  type Concert,
   countryCode,
   instant,
   prepare,
-} from "./bandsintown";
+} from "./concert";
 
-const slipknot: BitArtist = {
+const slipknot: ArtistInfo = {
   id: "16",
   name: "Slipknot",
   image_url: "https://photos.bandsintown.com/large/16.jpeg",
   mbid: "a466c2a2-6517-42fb-a160-1087c3bafd9f",
 };
 
-const wembley: BitEvent = {
+const wembley: Concert = {
   id: "1034567890",
   url: "https://www.bandsintown.com/e/1034567890",
   datetime: "2027-07-03T19:00:00",
@@ -39,7 +39,7 @@ const wembley: BitEvent = {
   ],
 };
 
-const hellfest: BitEvent = {
+const hellfest: Concert = {
   id: "1034567891",
   datetime: "2027-06-18T22:30:00",
   title: "Hellfest Open Air 2027",
@@ -57,6 +57,7 @@ const hellfest: BitEvent = {
 };
 
 const options = {
+  provider: "bandsintown" as const,
   artistName: "Slipknot",
   genre: "Metal",
   poster: true,

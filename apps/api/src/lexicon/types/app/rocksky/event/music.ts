@@ -88,6 +88,7 @@ export function validateArtist(v: unknown): ValidationResult {
 export interface ExternalIds {
   ticketmaster?: string;
   songkick?: string;
+  musicbrainz?: string;
   bandsintown?: string;
   residentAdvisor?: string;
   setlistfm?: string;

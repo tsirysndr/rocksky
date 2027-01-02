@@ -134,9 +134,10 @@ fn json_array(items: Option<&Vec<Value>>) -> Option<Value> {
 
 /// The external id providers the music lexicon names; only these take part in
 /// duplicate matching, and only they are ever interpolated into SQL.
-pub const EXTERNAL_ID_PROVIDERS: [&str; 7] = [
+pub const EXTERNAL_ID_PROVIDERS: [&str; 8] = [
     "ticketmaster",
     "songkick",
+    "musicbrainz",
     "bandsintown",
     "residentAdvisor",
     "setlistfm",
@@ -1002,10 +1003,13 @@ mod tests {
 
     #[test]
     fn only_known_external_id_providers_take_part() {
-        let raw = serde_json::json!({ "ticketmaster": " tm-1 ", "unknown": "x", "dice": "" });
+        let raw = serde_json::json!({ "ticketmaster": " tm-1 ", "musicbrainz": "mb-1", "unknown": "x", "dice": "" });
         assert_eq!(
             external_ids(&raw),
-            vec![("ticketmaster", "tm-1".to_string())]
+            vec![
+                ("ticketmaster", "tm-1".to_string()),
+                ("musicbrainz", "mb-1".to_string())
+            ]
         );
     }
 

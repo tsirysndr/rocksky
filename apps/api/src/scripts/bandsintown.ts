@@ -21,21 +21,19 @@ import chalk from "chalk";
 import { consola } from "consola";
 import { ctx } from "context";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import type * as EventMusic from "lexicon/types/app/rocksky/event/music";
+import { publish } from "./lib/publish-concert";
 import { createAgent } from "lib/agent";
 import prompts from "prompts";
 import tables from "schema";
 import sharp from "sharp";
 import {
-  type BitArtist,
-  type BitEvent,
-  CALENDAR_EVENT,
-  type CalendarRecord,
+  type ArtistInfo,
+  type Concert,
   EVENT_MUSIC,
   type EventMedia,
   type Prepared,
   prepare,
-} from "./lib/bandsintown";
+} from "./lib/concert";
 
 const API = "https://rest.bandsintown.com";
 
@@ -96,13 +94,13 @@ async function bandsintown<T>(path: string): Promise<T> {
 }
 
 async function loadEvents(): Promise<{
-  events: BitEvent[];
-  artist?: BitArtist;
+  events: Concert[];
+  artist?: ArtistInfo;
 }> {
   const slug = encodeURIComponent(artistName.replace(/\//g, "%252F"));
   if (from) {
     const parsed = JSON.parse(await readFile(from, "utf8"));
-    const events: BitEvent[] = Array.isArray(parsed)
+    const events: Concert[] = Array.isArray(parsed)
       ? parsed
       : (parsed.events ?? []);
     return {
@@ -111,8 +109,8 @@ async function loadEvents(): Promise<{
     };
   }
   const [artist, events] = await Promise.all([
-    bandsintown<BitArtist | { error?: string }>(`/artists/${slug}`),
-    bandsintown<BitEvent[] | { error?: string }>(
+    bandsintown<ArtistInfo | { error?: string }>(`/artists/${slug}`),
+    bandsintown<Concert[] | { error?: string }>(
       `/artists/${slug}/events?date=upcoming`,
     ),
   ]);
@@ -202,32 +200,6 @@ async function uploadPoster(
   };
 }
 
-async function publish(
-  agent: Awaited<ReturnType<typeof createAgent>>,
-  prepared: Prepared,
-  media?: EventMedia,
-) {
-  const createdAt = new Date().toISOString();
-  const calendarRecord: CalendarRecord = { ...prepared.calendar, createdAt };
-  if (media) calendarRecord.media = [media];
-  const calendar = await agent.com.atproto.repo.createRecord({
-    repo: agent.assertDid,
-    collection: CALENDAR_EVENT,
-    record: calendarRecord,
-  });
-  const musicRecord: EventMusic.Record = {
-    ...prepared.music,
-    subject: { uri: calendar.data.uri, cid: calendar.data.cid },
-    createdAt,
-  };
-  const music = await agent.com.atproto.repo.createRecord({
-    repo: agent.assertDid,
-    collection: EVENT_MUSIC,
-    record: musicRecord,
-  });
-  return music.data.uri;
-}
-
 // --- main ---------------------------------------------------------------------
 
 const { events, artist } = await loadEvents();
@@ -247,6 +219,7 @@ consola.info(
 const queue: Prepared[] = [];
 for (const event of upcoming) {
   const prepared = await prepare(event, artist, {
+    provider: "bandsintown",
     artistName,
     genre,
     poster,
