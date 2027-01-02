@@ -28,6 +28,9 @@ import type { ShareItem } from "./lib/shareLinks";
 import { useUnreadCountQuery } from "./hooks/useNotifications";
 import Account, { type AccountSection } from "./screens/Account/Account";
 import AlbumDetails from "./screens/AlbumDetails";
+import Events from "./screens/Events/Events";
+import EventDetails from "./screens/Events/EventDetails";
+import CreateEvent from "./screens/Events/CreateEvent";
 import Analytics from "./screens/Analytics/Analytics";
 import ArtistDetails from "./screens/ArtistDetails";
 import Charts from "./screens/Charts";
@@ -80,6 +83,9 @@ function makeTabStack(name: string, RootScreen: ComponentType<any>) {
         <TabStack.Screen name="ShoutEditor" component={ShoutEditor} />
         <TabStack.Screen name="Charts" component={Charts} />
         <TabStack.Screen name="Analytics" component={Analytics} />
+        <TabStack.Screen name="Events" component={Events} />
+        <TabStack.Screen name="EventDetails" component={EventDetails} />
+        <TabStack.Screen name="CreateEvent" component={CreateEvent} />
         <TabStack.Screen name="Wrapped" component={Wrapped} />
       </TabStack.Navigator>
     );
@@ -236,6 +242,9 @@ export function RootStack() {
       <Stack.Screen name="HomeTabs" component={HomeTabs} />
       <Stack.Screen name="RendererSettings" component={RendererSettings} />
       <Stack.Screen name="Analytics" component={Analytics} />
+      <Stack.Screen name="Events" component={Events} />
+      <Stack.Screen name="EventDetails" component={EventDetails} />
+      <Stack.Screen name="CreateEvent" component={CreateEvent} />
       <Stack.Screen name="AlbumDetails" component={AlbumDetails} />
       <Stack.Screen name="LocalAlbumDetails" component={LocalAlbumDetails} />
       <Stack.Screen
@@ -284,6 +293,9 @@ export type RootStackParamList = {
   ShareCard: { item: ShareItem };
   Wrapped: { did: string; name?: string; year?: number };
   Analytics: undefined;
+  Events: { city?: string; country?: string } | undefined;
+  EventDetails: { uri: string };
+  CreateEvent: undefined;
   Account: { section: AccountSection };
   RendererSettings: undefined;
   Upload: undefined;

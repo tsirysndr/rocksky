@@ -481,23 +481,53 @@ export default function Home() {
         columnWrapperStyle={{ paddingHorizontal: 16, gap: 16 }}
         ListHeaderComponent={
           <>
-            <TouchableOpacity
-              accessibilityLabel="Open listening analytics"
-              onPress={() => navigation.navigate("Analytics")}
+            <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "flex-end",
-                gap: 8,
-                paddingHorizontal: 20,
-                paddingVertical: 12,
+                justifyContent: "space-between",
               }}
             >
-              <Feather name="activity" color={colors.primary} size={18} />
-              <Text style={{ color: colors.primary, fontSize: 13 }}>
-                Listening analytics
-              </Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => navigation.navigate("Events")}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  paddingHorizontal: 20,
+                  paddingVertical: 12,
+                }}
+              >
+                <Feather name="calendar" color={colors.primary} size={18} />
+                <Text
+                  style={{
+                    color: colors.primary,
+                    fontSize: 14,
+                    fontWeight: "600",
+                  }}
+                >
+                  Events
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                accessibilityLabel="Open listening analytics"
+                onPress={() => navigation.navigate("Analytics")}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  gap: 8,
+                  paddingHorizontal: 20,
+                  paddingVertical: 12,
+                }}
+              >
+                <Feather name="activity" color={colors.primary} size={18} />
+                <Text style={{ color: colors.primary, fontSize: 13 }}>
+                  Listening analytics
+                </Text>
+              </TouchableOpacity>
+            </View>
             <Stories />
             <FeedGenerators />
           </>

@@ -1,16 +1,12 @@
+import { useNavigation, type NavigationProp } from "@react-navigation/native";
+import type { RootStackParamList } from "../Navigation";
 import Feather from "@expo/vector-icons/Feather";
 import EventRsvpButton from "./EventRsvpButton";
 import { useEffect, useState } from "react";
-import {
-  Alert,
-  Linking,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "./Text";
 import { useArtistEvents } from "../hooks/useArtistEvents";
-import { eventDetails, eventLink } from "../types/event";
+import { eventDetails } from "../types/event";
 import { colors } from "../theme";
 
 export default function OnTour({
@@ -20,6 +16,7 @@ export default function OnTour({
   artistUri?: string;
   artistName?: string;
 }) {
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const query = useArtistEvents(artistUri);
   const [expandedArtist, setExpandedArtist] = useState<string>();
   const expanded = expandedArtist === artistUri;
@@ -61,10 +58,6 @@ export default function OnTour({
       </View>
       {visibleEvents.map((event) => {
         const details = eventDetails(event);
-        const href =
-          details.status === "cancelled" || details.status === "postponed"
-            ? undefined
-            : eventLink(event);
         const content = (
           <>
             <View
@@ -94,33 +87,16 @@ export default function OnTour({
         const label = `${details.city}: ${event.name}, ${details.date}, ${details.location}. Times shown in your local timezone.`;
         return (
           <View key={event.uri} style={styles.row}>
-            {href ? (
-              <TouchableOpacity
-                key={event.uri}
-                accessibilityRole="link"
-                accessibilityLabel={label}
-                style={styles.event}
-                onPress={() =>
-                  Linking.openURL(href).catch(() =>
-                    Alert.alert(
-                      "Unable to open link",
-                      "Please try again later.",
-                    ),
-                  )
-                }
-              >
-                {content}
-              </TouchableOpacity>
-            ) : (
-              <View
-                key={event.uri}
-                accessible
-                accessibilityLabel={label}
-                style={styles.event}
-              >
-                {content}
-              </View>
-            )}
+            <TouchableOpacity
+              accessibilityRole="link"
+              accessibilityLabel={label}
+              style={styles.event}
+              onPress={() =>
+                navigation.navigate("EventDetails", { uri: event.uri })
+              }
+            >
+              {content}
+            </TouchableOpacity>
             {details.status !== "cancelled" && (
               <EventRsvpButton event={event} />
             )}

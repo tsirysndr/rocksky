@@ -42,6 +42,8 @@ module.exports = {
           category: ["BROWSABLE", "DEFAULT"],
           data: ["https", "http"].flatMap((scheme) => [
             { scheme, host, pathPrefix: "/profile/" },
+            { scheme, host, path: "/events" },
+            { scheme, host, pathPattern: "/p/.*/e/.*" },
             ...["song", "track", "album", "artist", "scrobble"].map(
               (type) => ({ scheme, host, pathPattern: `/.*/${type}/.*` }),
             ),

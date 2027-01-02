@@ -113,6 +113,24 @@ export function parseSharePath(path: string) {
       }
       return { name: "UserProfile" as const, params: { did: parts[1] } };
     }
+    if (parts.length === 1 && parts[0] === "events") {
+      const search = new URLSearchParams(query);
+      return {
+        name: "Events" as const,
+        params: {
+          city: search.get("city") || undefined,
+          country: search.get("country") || undefined,
+        },
+      };
+    }
+    if (parts.length === 4 && parts[0] === "p" && parts[2] === "e") {
+      return {
+        name: "EventDetails" as const,
+        params: {
+          uri: `at://${parts[1]}/community.lexicon.calendar.event/${parts[3]}`,
+        },
+      };
+    }
     if (parts.length !== 3) return undefined;
     const [actor, kind, key] = parts;
     if (!Object.hasOwn(collections, kind)) return undefined;

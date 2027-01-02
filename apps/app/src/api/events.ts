@@ -41,3 +41,43 @@ export function rsvpRequiresSignIn(error: unknown) {
       error.response?.data?.error === "AuthenticationRequired")
   );
 }
+
+function eventHeaders() {
+  const token = storage.getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+export async function listEvents(
+  params: Record<string, unknown>,
+  signal: AbortSignal,
+) {
+  const { data } = await client.get<{ events: ArtistEvent[] }>(
+    "/xrpc/app.rocksky.event.getEvents",
+    { params, headers: eventHeaders(), signal },
+  );
+  return data.events;
+}
+
+export async function getEvent(uri: string, signal: AbortSignal) {
+  const { data } = await client.get<ArtistEvent>(
+    "/xrpc/app.rocksky.event.getEvent",
+    { params: { uri }, headers: eventHeaders(), signal },
+  );
+  return data;
+}
+
+export async function createEvent(body: string) {
+  const token = storage.getToken();
+  if (!token) throw Error("Sign in to publish events.");
+  const { data } = await client.post<{ uri: string }>(
+    "/xrpc/app.rocksky.event.createEvent",
+    body,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+    },
+  );
+  return data.uri;
+}

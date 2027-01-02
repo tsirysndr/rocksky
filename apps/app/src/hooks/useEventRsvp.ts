@@ -34,6 +34,7 @@ export function useEventRsvp(uri: string) {
           },
       );
       void client.invalidateQueries(filter);
+      void client.invalidateQueries({ ...filter, queryKey: ["event"] });
     },
   });
 }

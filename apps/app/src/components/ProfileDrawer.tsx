@@ -65,6 +65,16 @@ export default function ProfileDrawer({ onClose }: { onClose: () => void }) {
               style={styles.item}
               onPress={() => {
                 onClose();
+                navigation.navigate("Events");
+              }}
+            >
+              <Feather name="calendar" size={22} color={colors.textMuted} />
+              <Text>Events</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.item}
+              onPress={() => {
+                onClose();
                 navigation.navigate("Analytics");
               }}
             >
