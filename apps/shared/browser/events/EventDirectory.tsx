@@ -8,7 +8,11 @@ import {
   IconSearch,
   IconX,
 } from "@tabler/icons-react";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   useEffect,
   useLayoutEffect,
@@ -27,6 +31,8 @@ import {
   canCreate,
   dateRange,
   eventPath,
+  estimatedDuration,
+  happeningNow,
   matches,
   placeOf,
   venueOf,
@@ -79,10 +85,12 @@ function Section({ title, children }: { title: string; children?: ReactNode }) {
   );
 }
 
-function Highlights({
+function EventCarousel({
+  title,
   featured,
   Link,
 }: {
+  title: "Highlights" | "Happening Now";
   featured: ArtistEvent[];
   Link: ComponentType<DirectoryLinkProps>;
 }) {
@@ -121,12 +129,12 @@ function Highlights({
   }
   return (
     <>
-      <Section title="Highlights">
+      <Section title={title}>
         {!(edges.start && edges.end) && (
           <div className="ev-arrows">
             <button
               className="ev-icon"
-              aria-label="Previous highlights"
+              aria-label={`Previous ${title.toLowerCase()}`}
               disabled={edges.start}
               onClick={() => step(-1)}
             >
@@ -134,7 +142,7 @@ function Highlights({
             </button>
             <button
               className="ev-icon"
-              aria-label="Next highlights"
+              aria-label={`Next ${title.toLowerCase()}`}
               disabled={edges.end}
               onClick={() => step(1)}
             >
@@ -143,7 +151,13 @@ function Highlights({
           </div>
         )}
       </Section>
-      <div className="ev-grid" ref={rail} aria-label="Highlights" role="region">
+      <div
+        className="ev-grid"
+        ref={rail}
+        aria-label={title}
+        data-rail={title}
+        role="region"
+      >
         {featured.map((e) => (
           <Link key={e.uri} to={eventPath(e)} className="ev-card">
             <Poster event={e} />
@@ -151,6 +165,7 @@ function Highlights({
               {e.startsAt
                 ? formatDate.format(new Date(e.startsAt))
                 : "Date to be announced"}
+              {title === "Happening Now" && !e.endsAt && " · Estimated"}
             </time>
             <strong>{e.name}</strong>
             <span className="ev-muted">{venueOf(e)}</span>
@@ -164,7 +179,8 @@ function Highlights({
 const scrollContainer = "#app-container, .mobile-shell > main";
 type Position = {
   top: number;
-  left: number;
+  rails: Record<string, number>;
+  expanded: boolean;
   limit: number;
   showFilters: boolean;
   from: number;
@@ -244,6 +260,38 @@ export default function EventDirectory({
     rsvpBy: mine ? viewer?.did : undefined,
   };
   const active = !!(when || genre || kind || country || city || q || mine);
+  const [expanded, setExpanded] = useState(saved?.expanded ?? false);
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (active) return;
+    const tick = () => setClock(Date.now());
+    tick();
+    const interval = window.setInterval(tick, 60000);
+    return () => window.clearInterval(interval);
+  }, [active]);
+
+  // The directory starts at "now", which excludes shows with no end time.
+  const live = useQuery({
+    queryKey: ["events-live", personalized, viewer?.did ?? null],
+    enabled: !active,
+    queryFn: async ({ signal }) => {
+      const time = Date.now();
+      const data = (await get(
+        "app.rocksky.event.getEvents",
+        {
+          personalized: personalized || undefined,
+          from: new Date(time - estimatedDuration).toISOString(),
+          to: new Date(time).toISOString(),
+          limit: pageSize,
+        },
+        { signal },
+      )) as { events: ArtistEvent[] };
+      return data.events;
+    },
+    refetchInterval: 60000,
+    staleTime: 30000,
+    retry: 1,
+  });
   const query = useInfiniteQuery({
     queryKey: [
       "artistEvents",
@@ -311,9 +359,19 @@ export default function EventDirectory({
     draft,
     q,
   ]);
+  const ongoing = useMemo(() => {
+    const shows = new Map<string, ArtistEvent>();
+    for (const e of [...all, ...(live.data ?? [])]) {
+      if (happeningNow(e, clock)) shows.set(e.uri, e);
+    }
+    return [...shows.values()].sort(
+      (a, b) => Date.parse(b.startsAt!) - Date.parse(a.startsAt!),
+    );
+  }, [all, live.data, clock]);
   const featured = useMemo(() => {
     const seen = new Set<string>();
-    return [...all]
+    return all
+      .filter((e) => !e.startsAt || Date.parse(e.startsAt) > clock)
       .sort((a, b) => (b.rsvpCounts?.going ?? 0) - (a.rsvpCounts?.going ?? 0))
       .filter((e) => {
         const key = e.imageUrl || e.name;
@@ -322,7 +380,7 @@ export default function EventDirectory({
         return true;
       })
       .slice(0, 12);
-  }, [all]);
+  }, [all, clock]);
   const cities = useMemo(() => {
     const counts = new Map<
       string,
@@ -355,8 +413,11 @@ export default function EventDirectory({
     )
       return;
     container.scrollTop = pos.top;
-    const rail = root.current?.querySelector(".ev-grid");
-    if (rail) rail.scrollLeft = pos.left;
+    root.current
+      ?.querySelectorAll<HTMLElement>("[data-rail]")
+      .forEach((rail) => {
+        rail.scrollLeft = pos.rails[rail.dataset.rail!] ?? 0;
+      });
     restore.current = undefined;
   }, [query.isPending, hasNextPage, results.length]);
 
@@ -393,7 +454,13 @@ export default function EventDirectory({
           return;
         client.setQueryData<Position>(positionKey(), {
           top: e.currentTarget.closest(scrollContainer)?.scrollTop ?? 0,
-          left: e.currentTarget.querySelector(".ev-grid")?.scrollLeft ?? 0,
+          rails: Object.fromEntries(
+            Array.from(
+              e.currentTarget.querySelectorAll<HTMLElement>("[data-rail]"),
+              (el) => [el.dataset.rail!, el.scrollLeft],
+            ),
+          ),
+          expanded,
           from: now.getTime(),
           limit,
           showFilters,
@@ -628,14 +695,42 @@ export default function EventDirectory({
         </div>
       ) : (
         <>
-          {!active && featured.length > 0 && (
+          {!active && (
             <>
-              <Highlights featured={featured} Link={Link} />
+              {ongoing.length > 0 && (
+                <EventCarousel
+                  title="Happening Now"
+                  featured={ongoing}
+                  Link={Link}
+                />
+              )}
+              {featured.length > 0 && (
+                <EventCarousel
+                  title="Highlights"
+                  featured={featured}
+                  Link={Link}
+                />
+              )}
               {cities.length > 0 && (
                 <>
-                  <Section title="Explore cities" />
-                  <div className="ev-cities">
-                    {cities.slice(0, 6).map((c) => (
+                  <Section title="Explore cities">
+                    <button
+                      className="ev-see-all"
+                      aria-controls="ev-cities"
+                      aria-expanded={expanded}
+                      onClick={() => setExpanded(!expanded)}
+                    >
+                      {expanded ? "Show less" : "See All"}
+                    </button>
+                  </Section>
+                  <div
+                    id="ev-cities"
+                    data-rail="cities"
+                    className={
+                      expanded ? "ev-cities" : "ev-cities ev-city-rail"
+                    }
+                  >
+                    {cities.map((c) => (
                       <button
                         key={c.city + c.country}
                         onClick={() =>
@@ -658,6 +753,15 @@ export default function EventDirectory({
                       </button>
                     ))}
                   </div>
+                  {expanded && hasNextPage && (
+                    <button
+                      className="ev-see-all"
+                      disabled={isFetching}
+                      onClick={() => void fetchNextPage()}
+                    >
+                      {isFetching ? "Loading…" : "Load more cities"}
+                    </button>
+                  )}
                 </>
               )}
             </>

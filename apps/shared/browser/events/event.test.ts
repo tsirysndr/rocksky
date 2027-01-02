@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   canCreate,
+  happeningNow,
   posters,
   matches,
   eventPath,
@@ -109,5 +110,31 @@ describe("event directory", () => {
     );
     expect(file).toContain("DTSTART:20270103T200000Z");
     expect(file).toContain("SUMMARY:Live\\, tonight\\nEND:VEVENT");
+  });
+});
+
+describe("Happening Now", () => {
+  const start = Date.parse(show.startsAt!);
+  const hour = 3600000;
+  it("includes the start, respects long shows and excludes the exact end", () => {
+    const event = { ...show, endsAt: new Date(start + 5 * hour).toISOString() };
+    expect(happeningNow(event, start - 1)).toBe(false);
+    expect(happeningNow(event, start)).toBe(true);
+    expect(happeningNow(event, start + 4 * hour)).toBe(true);
+    expect(happeningNow(event, start + 5 * hour)).toBe(false);
+  });
+  it("limits estimates to three hours when the end is unknown", () => {
+    expect(happeningNow(show, start + hour)).toBe(true);
+    expect(happeningNow(show, start + 3 * hour)).toBe(false);
+  });
+  it("skips cancelled, postponed, undated and invalid shows", () => {
+    for (const patch of [
+      { status: "community.lexicon.calendar.event#cancelled" },
+      { status: "postponed" },
+      { startsAt: undefined },
+      { endsAt: "invalid" },
+    ]) {
+      expect(happeningNow({ ...show, ...patch }, start)).toBe(false);
+    }
   });
 });

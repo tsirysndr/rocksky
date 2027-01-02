@@ -19,6 +19,7 @@ import { Route as MirrorsRouteImport } from './routes/mirrors'
 import { Route as LoadingRouteImport } from './routes/loading'
 import { Route as ImportRouteImport } from './routes/import'
 import { Route as ExploreRouteImport } from './routes/explore'
+import { Route as EventsRouteImport } from './routes/events'
 import { Route as ChartsRouteImport } from './routes/charts'
 import { Route as ApikeysRouteImport } from './routes/apikeys'
 import { Route as AnalyticsRouteImport } from './routes/analytics'
@@ -52,6 +53,7 @@ import { Route as DidScrobbleRkeyRouteImport } from './routes/$did.scrobble.$rke
 import { Route as DidPlaylistRkeyRouteImport } from './routes/$did.playlist.$rkey'
 import { Route as DidArtistRkeyRouteImport } from './routes/$did.artist.$rkey'
 import { Route as DidAlbumRkeyRouteImport } from './routes/$did.album.$rkey'
+import { Route as PHandleERkeyRouteImport } from './routes/p.$handle.e.$rkey'
 
 const WrappedRoute = WrappedRouteImport.update({
   id: '/wrapped',
@@ -101,6 +103,11 @@ const ImportRoute = ImportRouteImport.update({
 const ExploreRoute = ExploreRouteImport.update({
   id: '/explore',
   path: '/explore',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsRoute = EventsRouteImport.update({
+  id: '/events',
+  path: '/events',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChartsRoute = ChartsRouteImport.update({
@@ -269,6 +276,11 @@ const DidAlbumRkeyRoute = DidAlbumRkeyRouteImport.update({
   path: '/$did/album/$rkey',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PHandleERkeyRoute = PHandleERkeyRouteImport.update({
+  id: '/p/$handle/e/$rkey',
+  path: '/p/$handle/e/$rkey',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -276,6 +288,7 @@ export interface FileRoutesByFullPath {
   '/analytics': typeof AnalyticsRoute
   '/apikeys': typeof ApikeysRoute
   '/charts': typeof ChartsRoute
+  '/events': typeof EventsRoute
   '/explore': typeof ExploreRoute
   '/import': typeof ImportRoute
   '/loading': typeof LoadingRoute
@@ -314,6 +327,7 @@ export interface FileRoutesByFullPath {
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
   '/settings/appearance/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did': typeof ProfileDidIndexRoute
+  '/p/$handle/e/$rkey': typeof PHandleERkeyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -321,6 +335,7 @@ export interface FileRoutesByTo {
   '/analytics': typeof AnalyticsRoute
   '/apikeys': typeof ApikeysRoute
   '/charts': typeof ChartsRoute
+  '/events': typeof EventsRoute
   '/explore': typeof ExploreRoute
   '/import': typeof ImportRoute
   '/loading': typeof LoadingRoute
@@ -359,6 +374,7 @@ export interface FileRoutesByTo {
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
   '/settings/appearance/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did': typeof ProfileDidIndexRoute
+  '/p/$handle/e/$rkey': typeof PHandleERkeyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -367,6 +383,7 @@ export interface FileRoutesById {
   '/analytics': typeof AnalyticsRoute
   '/apikeys': typeof ApikeysRoute
   '/charts': typeof ChartsRoute
+  '/events': typeof EventsRoute
   '/explore': typeof ExploreRoute
   '/import': typeof ImportRoute
   '/loading': typeof LoadingRoute
@@ -405,6 +422,7 @@ export interface FileRoutesById {
   '/profile/$did/tracks': typeof ProfileDidTracksRoute
   '/settings/appearance_/editor': typeof SettingsAppearanceEditorRoute
   '/profile/$did/': typeof ProfileDidIndexRoute
+  '/p/$handle/e/$rkey': typeof PHandleERkeyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -414,6 +432,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/apikeys'
     | '/charts'
+    | '/events'
     | '/explore'
     | '/import'
     | '/loading'
@@ -452,6 +471,7 @@ export interface FileRouteTypes {
     | '/profile/$did/tracks'
     | '/settings/appearance/editor'
     | '/profile/$did'
+    | '/p/$handle/e/$rkey'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -459,6 +479,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/apikeys'
     | '/charts'
+    | '/events'
     | '/explore'
     | '/import'
     | '/loading'
@@ -497,6 +518,7 @@ export interface FileRouteTypes {
     | '/profile/$did/tracks'
     | '/settings/appearance/editor'
     | '/profile/$did'
+    | '/p/$handle/e/$rkey'
   id:
     | '__root__'
     | '/'
@@ -504,6 +526,7 @@ export interface FileRouteTypes {
     | '/analytics'
     | '/apikeys'
     | '/charts'
+    | '/events'
     | '/explore'
     | '/import'
     | '/loading'
@@ -542,6 +565,7 @@ export interface FileRouteTypes {
     | '/profile/$did/tracks'
     | '/settings/appearance_/editor'
     | '/profile/$did/'
+    | '/p/$handle/e/$rkey'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -550,6 +574,7 @@ export interface RootRouteChildren {
   AnalyticsRoute: typeof AnalyticsRoute
   ApikeysRoute: typeof ApikeysRoute
   ChartsRoute: typeof ChartsRoute
+  EventsRoute: typeof EventsRoute
   ExploreRoute: typeof ExploreRoute
   ImportRoute: typeof ImportRoute
   LoadingRoute: typeof LoadingRoute
@@ -588,6 +613,7 @@ export interface RootRouteChildren {
   ProfileDidTracksRoute: typeof ProfileDidTracksRoute
   SettingsAppearanceEditorRoute: typeof SettingsAppearanceEditorRoute
   ProfileDidIndexRoute: typeof ProfileDidIndexRoute
+  PHandleERkeyRoute: typeof PHandleERkeyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -660,6 +686,13 @@ declare module '@tanstack/react-router' {
       path: '/explore'
       fullPath: '/explore'
       preLoaderRoute: typeof ExploreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events': {
+      id: '/events'
+      path: '/events'
+      fullPath: '/events'
+      preLoaderRoute: typeof EventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/charts': {
@@ -893,6 +926,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DidAlbumRkeyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/p/$handle/e/$rkey': {
+      id: '/p/$handle/e/$rkey'
+      path: '/p/$handle/e/$rkey'
+      fullPath: '/p/$handle/e/$rkey'
+      preLoaderRoute: typeof PHandleERkeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -902,6 +942,7 @@ const rootRouteChildren: RootRouteChildren = {
   AnalyticsRoute: AnalyticsRoute,
   ApikeysRoute: ApikeysRoute,
   ChartsRoute: ChartsRoute,
+  EventsRoute: EventsRoute,
   ExploreRoute: ExploreRoute,
   ImportRoute: ImportRoute,
   LoadingRoute: LoadingRoute,
@@ -940,6 +981,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileDidTracksRoute: ProfileDidTracksRoute,
   SettingsAppearanceEditorRoute: SettingsAppearanceEditorRoute,
   ProfileDidIndexRoute: ProfileDidIndexRoute,
+  PHandleERkeyRoute: PHandleERkeyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

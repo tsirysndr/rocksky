@@ -1,3 +1,4 @@
+import type { ArtistEvent } from "../../events";
 import type { ReactNode } from "react";
 export type DirectoryLinkProps = {
   to: string;
@@ -44,3 +45,19 @@ export type ReadEvents = (
   params: Record<string, unknown>,
   opts: { signal: AbortSignal },
 ) => Promise<unknown>;
+
+// Ticketmaster often provides only a start. Keep estimates local to discovery.
+export const estimatedDuration = 3 * 60 * 60 * 1000;
+
+export function happeningNow(event: ArtistEvent, now: number) {
+  if (
+    !event.startsAt ||
+    /(?:^|#)(cancelled|canceled|postponed)$/.test(event.status ?? "")
+  )
+    return false;
+  const start = Date.parse(event.startsAt);
+  const end = event.endsAt
+    ? Date.parse(event.endsAt)
+    : start + estimatedDuration;
+  return start <= now && now < end;
+}

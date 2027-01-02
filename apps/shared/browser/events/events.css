@@ -934,3 +934,31 @@ html.dark .ev-location iframe {
     transform: translateX(-50%);
   }
 }
+
+.ev-cities.ev-city-rail {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+.ev-city-rail button {
+  flex: 0 0 calc((100% - 20px) / 3);
+  min-width: 0;
+  scroll-snap-align: start;
+}
+.rs-events .ev-see-all {
+  color: var(--ev-accent);
+  padding-block: 8px;
+  font:
+    14px RockfordSansMedium,
+    sans-serif;
+}
+.ev-see-all:hover {
+  text-decoration: underline;
+}
+@container (max-width: 600px) {
+  .ev-city-rail button {
+    flex-basis: 58%;
+  }
+}
