@@ -940,7 +940,10 @@ html.dark .ev-location iframe {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.ev-city-rail::-webkit-scrollbar {
+  display: none;
 }
 .ev-city-rail button {
   flex: 0 0 calc((100% - 20px) / 3);
