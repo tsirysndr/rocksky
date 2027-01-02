@@ -1,7 +1,7 @@
 import { AtpAgent } from "@atproto/api";
 import { isValidHandle } from "@atproto/syntax";
 import { spaceScopes } from "../personal-spaces/spaces";
-import { SCOPES } from "auth/client";
+import { SCOPES, EVENT_SCOPES } from "auth/client";
 import { consola } from "consola";
 import { ctx } from "context";
 import { and, desc, eq } from "drizzle-orm";
@@ -32,10 +32,12 @@ app.get("/login", async (c) => {
     const url = await ctx.oauthClient.authorize(
       prompt ? env.ROCKSKY_SIGNUP_PDS : handle,
       {
-        scope: (c.req.query("spaces") === "1"
-          ? [...SCOPES, ...spaceScopes]
-          : SCOPES
-        ).join(" "),
+        scope: [
+          ...SCOPES,
+          ...(c.req.query("spaces") === "1" ? spaceScopes : []),
+          ...(!prompt && ["rocksky.app", "tsiry-sandratraina.com"].includes(handle.toLowerCase())
+            ? EVENT_SCOPES : []),
+        ].join(" "),
         // @ts-expect-error: allow custom prompt param
         prompt,
       },

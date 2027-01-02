@@ -15,6 +15,14 @@ test('Bluesky login, callback and one-time tokens preserve web and CLI lifetimes
  assert.equal((await server.request('/login?handle='+handle+'&spaces=1')).status,302);
  assert.match(calls.at(-1).options.scope,/space:app.rocksky.listeningHistory/);
  assert.match(calls.at(-1).options.scope,/space:app.rocksky.privatePlaylist/);
+ assert.doesNotMatch(calls[0].options.scope,/repo:community.lexicon.calendar.event|repo:app.rocksky.event.music|blob:image/);
+ for (const organizer of ['rocksky.app','tsiry-sandratraina.com']) {
+   assert.equal((await server.request('/login?handle='+organizer)).status,302);
+   const scope=calls.at(-1).options.scope;
+   assert.ok(scope.includes('repo:community.lexicon.calendar.event?action=create'));
+   assert.ok(scope.includes('repo:app.rocksky.event.music?action=create'));
+   assert.ok(scope.includes('blob:image/jpeg'));
+ }
  const callback=await server.request('/oauth/callback?code=test');assert.equal(callback.status,302);assert.equal(callback.headers.get('location'),'https://front.test?did='+did+'&cli=1');
  let response=await server.request('/token',{headers:{'session-did':did}});assert.equal(response.status,200);const token=(await response.json()).token;const claims=jwt.verify(token,'test-secret');assert.equal(claims.exp-claims.iat,86400*365*1000);
  assert.equal((await server.request('/token',{headers:{'session-did':did}})).status,401);

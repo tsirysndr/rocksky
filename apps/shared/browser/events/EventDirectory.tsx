@@ -5,7 +5,6 @@ import {
   IconChevronLeft,
   IconChevronRight,
   IconMapPin,
-  IconPlus,
   IconSearch,
   IconX,
 } from "@tabler/icons-react";
@@ -32,6 +31,8 @@ import {
   placeOf,
   venueOf,
 } from "./event";
+import Creator from "./EventCreator";
+import { eventKinds as kinds } from "./eventForm";
 import EventBackButton from "./EventBackButton";
 import { Poster } from "./Poster";
 import "./events.css";
@@ -53,15 +54,6 @@ const dates = [
   ["weekend", "This weekend"],
   ["week", "Next 7 days"],
 ];
-const kinds = [
-  "concert",
-  "festival",
-  "club-night",
-  "dj-set",
-  "livestream",
-  "release-party",
-  "listening-party",
-];
 const genres = [
   "Alternative",
   "Classical",
@@ -77,49 +69,6 @@ const genres = [
   "Rock",
   "World",
 ];
-
-function Creator({ viewer }: { viewer: Viewer }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [copied, setCopied] = useState(false);
-  const command = "bun event -- " + viewer.handle;
-  return (
-    <>
-      <button
-        className="ev-primary"
-        onClick={() => dialog.current?.showModal()}
-      >
-        <IconPlus size={17} />
-        Create event
-      </button>
-      <dialog ref={dialog} className="ev-create" aria-label="Create event">
-        <form method="dialog">
-          <button aria-label="Close" className="ev-icon">
-            <IconX />
-          </button>
-        </form>
-        <h2>Create event</h2>
-        <p>
-          Publish as @{viewer.handle} using the Rocksky event publisher. Run
-          this command from <code>apps/api</code> in your configured checkout.
-        </p>
-        <pre>{command}</pre>
-        <button
-          className="ev-primary"
-          onClick={async () => {
-            await navigator.clipboard.writeText(command);
-            setCopied(true);
-          }}
-        >
-          {copied ? "Copied" : "Copy command"}
-        </button>
-        <p>
-          Enter the venue, dates, lineup and poster, then review the records
-          before publishing.
-        </p>
-      </dialog>
-    </>
-  );
-}
 
 function Section({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -233,6 +182,7 @@ function positionKey() {
 
 export default function EventDirectory({
   get,
+  apiUrl,
   Link,
   canGoBack,
   signedIn,
@@ -241,6 +191,7 @@ export default function EventDirectory({
   change,
 }: {
   get: ReadEvents;
+  apiUrl: string;
   Link: ComponentType<DirectoryLinkProps>;
   canGoBack: boolean;
   signedIn: boolean;
@@ -458,7 +409,15 @@ export default function EventDirectory({
           />
           <h1>{city ? "Events in " + city : "Events"}</h1>
         </div>
-        {viewer && canCreate(viewer) && <Creator viewer={viewer} />}
+        {viewer && canCreate(viewer) && (
+          <Creator
+            key={viewer.did}
+            viewer={viewer}
+            get={get}
+            apiUrl={apiUrl}
+            Link={Link}
+          />
+        )}
       </header>
       <div className="ev-search">
         <IconSearch size={22} aria-hidden />

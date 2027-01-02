@@ -83,6 +83,7 @@ import rocksky_api/xrpc/app/rocksky/charts/get_decades
 import rocksky_api/xrpc/app/rocksky/charts/get_scrobbles_chart
 import rocksky_api/xrpc/app/rocksky/charts/get_top_artists
 import rocksky_api/xrpc/app/rocksky/charts/get_top_tracks
+import rocksky_api/xrpc/app/rocksky/event/create_event
 import rocksky_api/xrpc/app/rocksky/event/get_event
 import rocksky_api/xrpc/app/rocksky/event/get_event_rsvps
 import rocksky_api/xrpc/app/rocksky/event/get_events
@@ -203,6 +204,7 @@ pub fn register(server: Server, ctx: Context) -> Server {
   get_events.register(server, ctx)
   get_event_rsvps.register(server, ctx)
   get_artist_events.register(server, ctx)
+  create_event.register(server, ctx)
   put_rsvp.register(server, ctx)
   get_stats.register(server, ctx)
   get_wrapped.register(server, ctx)

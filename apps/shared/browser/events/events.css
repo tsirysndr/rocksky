@@ -434,20 +434,173 @@
   background: var(--color-background);
   color: var(--color-text);
   border: 1px solid var(--ev-line);
-  border-radius: 18px;
-  max-width: min(440px, 90vw);
-  padding: 25px;
+  border-radius: 20px;
+  width: min(660px, 96vw);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 0;
+  margin: auto;
+  overscroll-behavior: contain;
+  overflow: auto;
+  font:
+    15px/1.4 RockfordSansRegular,
+    sans-serif;
 }
 .ev-create::backdrop {
-  background: #0009;
+  background: #070410a8;
+  backdrop-filter: blur(4px);
 }
-.ev-create form {
-  float: right;
+.ev-create .ev-top {
+  margin: 0;
 }
-.ev-create pre {
-  white-space: pre-wrap;
+.ev-create > header,
+.ev-create footer {
+  position: sticky;
+  background: var(--color-background);
+  padding: 16px 24px;
+  z-index: 1;
+}
+.ev-create > header {
+  top: 0;
+  border-bottom: 1px solid var(--ev-line);
+}
+.ev-create footer {
+  bottom: 0;
+  border-top: 1px solid var(--ev-line);
+}
+.ev-create :is(form, .ev-review, .ev-published) {
+  padding: 22px 24px;
+}
+.ev-create fieldset {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0 0 28px;
+}
+.ev-create fieldset:last-child {
+  margin-bottom: 0;
+}
+.ev-create legend,
+.ev-create h3 {
+  padding: 0;
+  margin: 0 0 12px;
+  font:
+    18px RockfordSansBold,
+    sans-serif;
+}
+.ev-create fieldset p {
+  margin: -6px 0 12px;
+}
+.ev-create .ev-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.ev-wide {
+  grid-column: 1/-1;
+}
+.ev-create label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font:
+    14px RockfordSansMedium,
+    sans-serif;
+}
+.ev-create :is(input, select, textarea) {
   background: var(--ev-fill);
-  padding: 12px;
+  color: var(--color-text);
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font:
+    16px RockfordSansRegular,
+    sans-serif;
+  scroll-margin-block: 110px;
+}
+.ev-create textarea {
+  resize: vertical;
+}
+.ev-create :is(input, textarea)::placeholder {
+  color: var(--color-placeholder);
+}
+.ev-create [role="alert"] {
+  color: var(--color-danger);
+  font-size: 14px;
+}
+.ev-create footer [role="alert"] {
+  margin-bottom: 10px;
+}
+.ev-billing {
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--ev-line);
+  border-radius: 14px;
+}
+.ev-billing .ev-top {
+  margin-bottom: 10px;
+}
+.ev-order,
+.ev-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ev-preview img,
+.ev-review img {
+  max-width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.ev-preview img {
+  max-width: 45%;
+  max-height: 130px;
+}
+.ev-review img {
+  margin-bottom: 14px;
+}
+.ev-review p {
+  white-space: pre-wrap;
+  margin: 8px 0 16px;
+}
+.ev-published {
+  text-align: center;
+}
+.ev-published .ev-primary {
+  margin: 20px auto 0;
+  width: fit-content;
+}
+.ev-published svg {
+  color: var(--ev-accent);
+  margin-bottom: 12px;
+}
+@media (max-width: 600px) {
+  .ev-create {
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: none;
+    border-radius: 0;
+  }
+  .ev-create :is(form, .ev-review, .ev-published),
+  .ev-create > header,
+  .ev-create footer {
+    padding: 16px;
+  }
+  .ev-create > header {
+    padding-top: max(16px, env(safe-area-inset-top));
+  }
+  .ev-create footer {
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+  .ev-create .ev-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .ev-detail-head {
   display: grid;
@@ -675,4 +828,49 @@ html.dark .ev-location iframe {
     transition: none;
     transform: none;
   }
+}
+.ev-artist-input {
+  min-width: 0;
+  position: relative;
+}
+.ev-artist-input input {
+  margin-top: 6px;
+}
+.ev-artist-input [role="listbox"] {
+  position: absolute;
+  z-index: 1;
+  width: 100%;
+  max-height: 190px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--color-background);
+  border: 1px solid var(--ev-line);
+  border-radius: 12px;
+  margin-top: 4px;
+  box-shadow: 0 6px 20px #0002;
+}
+.ev-artist-input [role="option"],
+.ev-linked {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.ev-artist-input [role="option"] {
+  cursor: pointer;
+  padding: 8px 12px;
+  min-height: 46px;
+}
+.ev-artist-input [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--ev-fill);
+  color: var(--ev-accent);
+}
+.ev-artist-input img {
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  object-fit: cover;
+}
+.ev-linked {
+  margin-top: 6px;
+  color: var(--ev-dim);
 }

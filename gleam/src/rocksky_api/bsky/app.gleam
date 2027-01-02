@@ -73,6 +73,15 @@ fn authorize(
   cli: Bool,
   spaces: Bool,
 ) {
+  let base = case spaces {
+    True -> oauth_client.spaces_scope_string()
+    False -> context.scope_string()
+  }
+  let scope = case string.lowercase(handle), helpers.non_empty(prompt) {
+    "rocksky.app", None | "tsiry-sandratraina.com", None ->
+      base <> " " <> oauth_client.event_scopes
+    _, _ -> base
+  }
   use url <- task.map(
     oauth.authorize(
       ctx.oauth_client,
@@ -80,10 +89,7 @@ fn authorize(
         Some(_) -> ctx.env.rocksky_signup_pds
         None -> handle
       },
-      case spaces {
-        True -> oauth_client.spaces_scope_string()
-        False -> context.scope_string()
-      },
+      scope,
       prompt,
     )
     |> task.attempt_result,

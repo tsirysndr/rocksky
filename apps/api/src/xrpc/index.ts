@@ -28,6 +28,7 @@ import getScrobblesChart from "./app/rocksky/charts/getScrobblesChart";
 import getTopArtists from "./app/rocksky/charts/getTopArtists";
 import getTopScrobblers from "./app/rocksky/charts/getTopScrobblers";
 import getTopTracks from "./app/rocksky/charts/getTopTracks";
+import createEvent from "./app/rocksky/event/createEvent";
 import getEvent from "./app/rocksky/event/getEvent";
 import getEventRsvps from "./app/rocksky/event/getEventRsvps";
 import putRsvp from "./app/rocksky/event/putRsvp";
@@ -134,6 +135,7 @@ export default function (server: Server, ctx: Context) {
   getArtistTracks(server, ctx);
   getDecades(server, ctx);
   getScrobblesChart(server, ctx);
+  createEvent(server, ctx);
   getEvent(server, ctx);
   getEventRsvps(server, ctx);
   putRsvp(server, ctx);

@@ -1,3 +1,4 @@
+import { API_URL } from "../consts";
 import EventLink from "../components/EventLink";
 import { createFileRoute, useCanGoBack } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
@@ -19,6 +20,7 @@ function Events() {
   return (
     <Main>
       <EventDirectory
+        apiUrl={API_URL}
         signedIn={signedIn}
         viewer={signedIn ? profile : null}
         canGoBack={canGoBack}

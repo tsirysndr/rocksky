@@ -143,6 +143,9 @@ export default function EventDetail({
   const p = placeOf(event);
   const location = eventLocation(event);
   const virtual = event.mode?.endsWith("#virtual");
+  const stream = event.locations.find(
+    (location) => location.uri && /^https?:\/\//i.test(location.uri),
+  )?.uri;
   const ticket = eventLink(event);
   const live =
     event.startsAt &&
@@ -211,6 +214,16 @@ export default function EventDetail({
                 <IconTicket size={18} />
                 {event.ticketsUrl && !ended ? "Get tickets" : "Event website"}
                 <IconArrowUpRight size={15} />
+              </a>
+            )}
+            {stream && stream !== ticket && !cancelled && (
+              <a
+                className={ticket ? "ev-action" : "ev-primary"}
+                href={stream}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open stream <IconArrowUpRight size={15} />
               </a>
             )}
             {event.startsAt && !cancelled && (

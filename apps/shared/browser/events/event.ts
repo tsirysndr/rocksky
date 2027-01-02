@@ -36,6 +36,7 @@ export interface ArtistEvent {
     street?: string;
     latitude?: string;
     longitude?: string;
+    uri?: string;
     postalCode?: string;
     region?: string;
     country?: string;

@@ -1,3 +1,4 @@
+import { API_URL } from "../consts";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useAtomValue } from "jotai";
 import Main from "../layouts/Main";
@@ -20,6 +21,7 @@ export function Events() {
   return (
     <Main>
       <EventDirectory
+        apiUrl={API_URL}
         signedIn={signedIn}
         viewer={signedIn ? profile : null}
         canGoBack={window.history.state?.idx > 0}

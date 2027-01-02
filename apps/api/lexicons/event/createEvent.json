@@ -1,0 +1,148 @@
+{
+  "lexicon": 1,
+  "id": "app.rocksky.event.createEvent",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Publish a calendar event and its music lineup together as the authenticated organizer.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "name",
+            "kind",
+            "mode",
+            "status",
+            "startsAt",
+            "artists"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "description": {
+              "type": "string",
+              "maxLength": 5000
+            },
+            "kind": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "mode": {
+              "type": "string",
+              "maxLength": 16
+            },
+            "status": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "genre": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "startsAt": {
+              "type": "string",
+              "format": "datetime"
+            },
+            "endsAt": {
+              "type": "string",
+              "format": "datetime"
+            },
+            "venue": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "street": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "locality": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "region": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "country": {
+              "type": "string",
+              "maxLength": 2
+            },
+            "postalCode": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "latitude": {
+              "type": "string",
+              "maxLength": 24
+            },
+            "longitude": {
+              "type": "string",
+              "maxLength": 24
+            },
+            "streamUrl": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "website": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "ticketsUrl": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "imageUrl": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "poster": {
+              "type": "string",
+              "maxLength": 76000,
+              "description": "Base64 JPEG for the calendar poster. Mutually exclusive with imageUrl."
+            },
+            "posterAlt": {
+              "type": "string",
+              "maxLength": 256
+            },
+            "ticketmaster": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "artists": {
+              "type": "array",
+              "minLength": 1,
+              "maxLength": 50,
+              "items": {
+                "type": "ref",
+                "ref": "app.rocksky.event.music#artist"
+              }
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "uri",
+            "musicUri"
+          ],
+          "properties": {
+            "uri": {
+              "type": "string",
+              "format": "at-uri"
+            },
+            "musicUri": {
+              "type": "string",
+              "format": "at-uri"
+            }
+          }
+        }
+      }
+    }
+  }
+}

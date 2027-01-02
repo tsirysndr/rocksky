@@ -1,0 +1,138 @@
+amends "../../schema/lexicon.pkl"
+
+lexicon = 1
+id = "app.rocksky.event.createEvent"
+defs = new Mapping<String, Procedure> {
+  ["main"] {
+    type = "procedure"
+    description = "Publish a calendar event and its music lineup together as the authenticated organizer."
+    input {
+      encoding = "application/json"
+      schema = new ObjectType {
+        type = "object"
+        required = List("name", "kind", "mode", "status", "startsAt", "artists")
+        properties {
+          ["name"] = new StringType {
+            type = "string"
+            maxLength = 256
+          }
+          ["description"] = new StringType {
+            type = "string"
+            maxLength = 5000
+          }
+          ["kind"] = new StringType {
+            type = "string"
+            maxLength = 64
+          }
+          ["mode"] = new StringType {
+            type = "string"
+            maxLength = 16
+          }
+          ["status"] = new StringType {
+            type = "string"
+            maxLength = 32
+          }
+          ["genre"] = new StringType {
+            type = "string"
+            maxLength = 128
+          }
+          ["startsAt"] = new StringType {
+            type = "string"
+            format = "datetime"
+          }
+          ["endsAt"] = new StringType {
+            type = "string"
+            format = "datetime"
+          }
+          ["venue"] = new StringType {
+            type = "string"
+            maxLength = 256
+          }
+          ["street"] = new StringType {
+            type = "string"
+            maxLength = 256
+          }
+          ["locality"] = new StringType {
+            type = "string"
+            maxLength = 128
+          }
+          ["region"] = new StringType {
+            type = "string"
+            maxLength = 128
+          }
+          ["country"] = new StringType {
+            type = "string"
+            maxLength = 2
+          }
+          ["postalCode"] = new StringType {
+            type = "string"
+            maxLength = 32
+          }
+          ["latitude"] = new StringType {
+            type = "string"
+            maxLength = 24
+          }
+          ["longitude"] = new StringType {
+            type = "string"
+            maxLength = 24
+          }
+          ["streamUrl"] = new StringType {
+            type = "string"
+            maxLength = 2048
+          }
+          ["website"] = new StringType {
+            type = "string"
+            maxLength = 2048
+          }
+          ["ticketsUrl"] = new StringType {
+            type = "string"
+            maxLength = 2048
+          }
+          ["imageUrl"] = new StringType {
+            type = "string"
+            maxLength = 2048
+          }
+          ["poster"] = new StringType {
+            type = "string"
+            maxLength = 76000
+            description = "Base64 JPEG for the calendar poster. Mutually exclusive with imageUrl."
+          }
+          ["posterAlt"] = new StringType {
+            type = "string"
+            maxLength = 256
+          }
+          ["ticketmaster"] = new StringType {
+            type = "string"
+            maxLength = 128
+          }
+          ["artists"] = new Array {
+            type = "array"
+            minLength = 1
+            maxLength = 50
+            items = new Ref {
+              type = "ref"
+              ref = "app.rocksky.event.music#artist"
+            }
+          }
+        }
+      }
+    }
+    output {
+      encoding = "application/json"
+      schema = new ObjectType {
+        type = "object"
+        required = List("uri", "musicUri")
+        properties {
+          ["uri"] = new StringType {
+            type = "string"
+            format = "at-uri"
+          }
+          ["musicUri"] = new StringType {
+            type = "string"
+            format = "at-uri"
+          }
+        }
+      }
+    }
+  }
+}

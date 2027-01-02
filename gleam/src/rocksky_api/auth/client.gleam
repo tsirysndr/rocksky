@@ -15,10 +15,12 @@ pub const scopes = [
   "repo:app.rocksky.feed.generator", "repo:fm.teal.feed.play",
   "repo:fm.teal.actor.status", "repo:fm.teal.alpha.feed.play",
   "repo:fm.teal.alpha.actor.status", "repo:app.rocksky.actor.status",
-  "repo:app.rocksky.actor.profile",
-  "repo:app.rocksky.rockbox.audio.settings", "repo:app.rocksky.equalizer",
-  "repo:community.lexicon.calendar.rsvp",
+  "repo:app.rocksky.actor.profile", "repo:app.rocksky.rockbox.audio.settings",
+  "repo:app.rocksky.equalizer", "repo:community.lexicon.calendar.rsvp",
 ]
+
+pub const event_scopes =
+  "repo:community.lexicon.calendar.event?action=create repo:app.rocksky.event.music?action=create blob:image/jpeg"
 
 pub fn scope_string() -> String {
   string.join(scopes, " ")
@@ -44,7 +46,7 @@ pub fn create(
     False -> public_url
   }
   let https = string.starts_with(url, "https")
-  let scope = spaces_scope_string()
+  let scope = spaces_scope_string() <> " " <> event_scopes
   let client_id = case local {
     False -> url <> "/oauth-client-metadata.json"
     True ->

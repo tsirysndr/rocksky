@@ -13,6 +13,8 @@ import { CustomOAuthClient } from "./oauth-client";
 import { SessionStore, StateStore } from "./storage";
 import { spaceScopes } from "../personal-spaces/spaces";
 
+export const EVENT_SCOPES = "repo:community.lexicon.calendar.event?action=create repo:app.rocksky.event.music?action=create blob:image/jpeg".split(" ");
+
 export const SCOPES = [
   "atproto",
   "repo:app.rocksky.album",
@@ -95,10 +97,10 @@ export const createClient = async (db: Database) => {
         ? `${url}/oauth-client-metadata.json`
         : `http://localhost?redirect_uri=${enc(
             `${url}/oauth/callback`,
-          )}&scope=${enc([...SCOPES, ...spaceScopes].join(" "))}`,
+          )}&scope=${enc([...SCOPES, ...spaceScopes, ...EVENT_SCOPES].join(" "))}`,
       client_uri: url,
       redirect_uris: [`${url}/oauth/callback`],
-      scope: [...SCOPES, ...spaceScopes].join(" "),
+      scope: [...SCOPES, ...spaceScopes, ...EVENT_SCOPES].join(" "),
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       application_type: "web",
