@@ -1,5 +1,4 @@
 import { clearSessionToken } from "../../../../shared/browser-session";
-import { Compass } from "@styled-icons/ionicons-outline";
 import { IconUser } from "@tabler/icons-react";
 import { Avatar } from "baseui/avatar";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -44,17 +43,10 @@ function Navbar() {
         <Link to="/events" className="mr-3 no-underline font-bold" style={{ color: "var(--color-text)" }}>
           Events
         </Link>
-        <Link
-          to="/explore"
-          aria-label="Explore"
-          className="flex items-center justify-center p-1 mr-1 no-underline"
-          style={{ color: "var(--color-text-muted)" }}
-        >
-          <Compass size={22} aria-hidden="true" />
-        </Link>
 
         {profile && jwt ? (
           <button
+            aria-label="Open profile menu"
             onClick={() => setMenuOpen(true)}
             className="border-none bg-transparent cursor-pointer p-1"
           >
@@ -91,7 +83,7 @@ function Navbar() {
         >
           <div className="absolute inset-0 bg-black/60" />
           <div
-            className="relative rounded-t-2xl p-6 pb-10"
+            className="relative max-h-[90dvh] overflow-y-auto rounded-t-2xl p-6 pb-10"
             style={{ backgroundColor: "var(--color-surface)" }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -148,6 +140,14 @@ function Navbar() {
                   My Profile
                 </Link>
               )}
+              <Link
+                to="/explore"
+                className="py-3.5 px-2 no-underline font-medium text-base block"
+                style={{ color: "var(--color-text)" }}
+                onClick={() => setMenuOpen(false)}
+              >
+                Explore
+              </Link>
               {/* Recommendations is temporarily hidden from the menu. */}
               {false && (
                 <Link
