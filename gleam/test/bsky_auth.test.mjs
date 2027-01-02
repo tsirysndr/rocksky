@@ -19,8 +19,8 @@ test('Bluesky login, callback and one-time tokens preserve web and CLI lifetimes
  for (const organizer of ['rocksky.app','tsiry-sandratraina.com']) {
    assert.equal((await server.request('/login?handle='+organizer)).status,302);
    const scope=calls.at(-1).options.scope;
-   assert.ok(scope.includes('repo:community.lexicon.calendar.event?action=create'));
-   assert.ok(scope.includes('repo:app.rocksky.event.music?action=create'));
+   assert.ok(scope.includes('repo:community.lexicon.calendar.event?action=create&action=delete'));
+   assert.ok(scope.includes('repo:app.rocksky.event.music?action=create&action=delete'));
    assert.ok(scope.includes('blob:image/jpeg'));
  }
  const callback=await server.request('/oauth/callback?code=test');assert.equal(callback.status,302);assert.equal(callback.headers.get('location'),'https://front.test?did='+did+'&cli=1');

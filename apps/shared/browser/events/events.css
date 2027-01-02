@@ -965,3 +965,14 @@ html.dark .ev-location iframe {
     flex-basis: 58%;
   }
 }
+
+.rs-events .ev-remove {
+  color: var(--ev-accent);
+}
+.ev-confirm-remove {
+  width: min(440px, 94vw);
+}
+.ev-confirm-remove .ev-actions {
+  justify-content: flex-end;
+  margin: 0;
+}

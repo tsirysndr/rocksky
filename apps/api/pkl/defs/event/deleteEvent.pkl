@@ -1,0 +1,36 @@
+amends "../../schema/lexicon.pkl"
+
+lexicon = 1
+id = "app.rocksky.event.deleteEvent"
+defs = new Mapping<String, Procedure> {
+  ["main"] {
+    type = "procedure"
+    description = "Remove the authenticated organizer's calendar event and music lineup from their repository and Rocksky."
+    input {
+      encoding = "application/json"
+      schema = new ObjectType {
+        type = "object"
+        required = List("uri")
+        properties {
+          ["uri"] = new StringType {
+            type = "string"
+            format = "at-uri"
+          }
+        }
+      }
+    }
+    output {
+      encoding = "application/json"
+      schema = new ObjectType {
+        type = "object"
+        required = List("uri")
+        properties {
+          ["uri"] = new StringType {
+            type = "string"
+            format = "at-uri"
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "lexicon": 1,
+  "id": "app.rocksky.event.deleteEvent",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Remove the authenticated organizer's calendar event and music lineup from their repository and Rocksky.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "uri"
+          ],
+          "properties": {
+            "uri": {
+              "type": "string",
+              "format": "at-uri"
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "uri"
+          ],
+          "properties": {
+            "uri": {
+              "type": "string",
+              "format": "at-uri"
+            }
+          }
+        }
+      }
+    }
+  }
+}

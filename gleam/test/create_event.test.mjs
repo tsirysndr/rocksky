@@ -46,24 +46,26 @@ const ctx = {
   db: { pool: { query: async () => ({ rows: [[handle]], rowCount: 1 }) } },
 };
 test("the XRPC handler requires authentication and a matching organizer profile", async () => {
-  let endpoint;
+  const endpoints = new Map();
   register(
     {
       method: (name, config) => {
-        assert.equal(name, "app.rocksky.event.createEvent");
-        endpoint = config;
+        endpoints.set(name, config);
       },
     },
     ctx,
   );
-  const invoke = (credentials) =>
-    endpoint.handler({ auth: { credentials }, input: { body: input } });
-  assert.equal((await invoke(undefined)).status, 401);
-  for (const id of ["did:plc:other", other]) {
-    const res = await invoke(
-      new Credentials(new Some(id), new None(), new None()),
-    );
-    assert.equal(res.status, 403, JSON.stringify(res));
+  for (const method of ["createEvent", "deleteEvent"]) {
+    const endpoint = endpoints.get("app.rocksky.event." + method);
+    const invoke = (credentials) =>
+      endpoint.handler({ auth: { credentials }, input: { body: input } });
+    assert.equal((await invoke(undefined)).status, 401);
+    for (const id of ["did:plc:other", other]) {
+      const res = await invoke(
+        new Credentials(new Some(id), new None(), new None()),
+      );
+      assert.equal(res.status, 403, JSON.stringify(res));
+    }
   }
   assert.equal(canPublish(did, "tsiry-sandratraina.com"), false);
   assert.equal(canPublish(other, "tsiry-sandratraina.com"), true);

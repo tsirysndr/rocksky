@@ -88,6 +88,11 @@ async function indexed() {
       ...(e.uris ?? []).map((u) => u.uri),
     ]);
   }
+  // Read exclusions last so a concurrent delete cannot fall between snapshots.
+  const removed = await db.query(
+    "select ticketmaster_id from removed_ticketmaster_events",
+  );
+  for (const row of removed.rows) ids.add(row.ticketmaster_id);
   return new Set(rows.map((e) => e.music_uri));
 }
 

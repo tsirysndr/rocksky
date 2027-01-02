@@ -298,6 +298,22 @@ day, so a repeat run uses the same snapshot.
   State lives in `~/.local/state/rocksky-concerts`. Preserve that
   directory across deployments and restarts.
 
+### Removing an event
+
+The event detail screen offers **Remove event** to the signed-in owner
+when the account is `rocksky.app` or `tsiry-sandratraina.com`. The
+`app.rocksky.event.deleteEvent` procedure accepts the calendar AT-URI as
+`{"uri":"at://…/community.lexicon.calendar.event/…"}`. It deletes both
+records in one PDS commit. Database cleanup cascades to the lineup and
+indexed RSVPs. Artist records and other users’ PDS records are untouched.
+
+Apply migration `0058_removed_ticketmaster_events` before updating the
+publisher. When a rocksky.app event with a Ticketmaster ID is deleted,
+the database retains that ID to prevent reimport even if Jetstream handles
+the deletion first. Rebuild the importer to pick up the exclusion list.
+Deploy the updated OAuth metadata and API together. Organizers with older
+sessions may need to sign in again to grant delete access.
+
 ### Operations on the Pi
 
 The installed Gleam version runs from `~/.local/share/rocksky-concerts/current`.

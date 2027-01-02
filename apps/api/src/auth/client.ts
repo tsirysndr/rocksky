@@ -14,7 +14,7 @@ import { CustomOAuthClient } from "./oauth-client";
 import { SessionStore, StateStore } from "./storage";
 import { spaceScopes } from "../personal-spaces/spaces";
 
-export const EVENT_SCOPES = "repo:community.lexicon.calendar.event?action=create repo:app.rocksky.event.music?action=create blob:image/jpeg".split(" ");
+export const EVENT_SCOPES = "repo:community.lexicon.calendar.event?action=create&action=delete repo:app.rocksky.event.music?action=create&action=delete blob:image/jpeg".split(" ");
 
 export const SCOPES = [
   "atproto",

@@ -1,5 +1,10 @@
 import { API_URL } from "../consts";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useAtomValue } from "jotai";
 import Main from "../layouts/Main";
 import { profileAtom } from "../atoms/profile";
@@ -36,10 +41,13 @@ export function Events() {
   );
 }
 export function Detail() {
+  const navigate = useNavigate();
   const { handle, rkey } = useParams();
   return (
     <Main>
       <EventDetail
+        apiUrl={API_URL}
+        onRemoved={() => navigate("/events", { replace: true })}
         handle={handle!}
         rkey={rkey!}
         canGoBack={window.history.state?.idx > 0}

@@ -435,6 +435,13 @@
       "tag": "0057_similar_tracks",
       "transaction": false,
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798905600000,
+      "tag": "0058_removed_ticketmaster_events",
+      "breakpoints": true
     }
   ]
 }

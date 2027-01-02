@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   canCreate,
+  canRemoveEvent,
   happeningNow,
   posters,
   matches,
@@ -137,4 +138,21 @@ describe("Happening Now", () => {
       expect(happeningNow({ ...show, ...patch }, start)).toBe(false);
     }
   });
+});
+
+it("only offers removal to the approved owner of the displayed record", () => {
+  const did = "did:plc:vegqomyce4ssoqs7zwqvgqty";
+  const other = "did:plc:7vdlgi2bflelz7mmuxoqjfcr";
+  const event = {
+    ...show,
+    organizerDid: did,
+    uri: `at://${did}/community.lexicon.calendar.event/test`,
+  };
+  expect(canRemoveEvent(event, did)).toBe(true);
+  expect(canRemoveEvent(event, other)).toBe(false);
+  expect(canRemoveEvent(event, null)).toBe(false);
+  expect(
+    canRemoveEvent({ ...event, organizerHandle: "elsewhere.test" }, did),
+  ).toBe(false);
+  expect(canRemoveEvent({ ...event, uri: show.uri }, did)).toBe(false);
 });

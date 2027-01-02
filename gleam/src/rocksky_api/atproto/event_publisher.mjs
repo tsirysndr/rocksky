@@ -230,3 +230,94 @@ function select(obj, keys) {
     keys.filter((k) => obj[k] !== undefined).map((k) => [k, obj[k]]),
   );
 }
+
+// Imported shows can have different record keys for the two halves. Only
+// accept an exact calendar URI and derive the music URI from the primary DB.
+function recordKey(uri, did, collection) {
+  const prefix = `at://${did}/${collection}/`;
+  if (typeof uri !== "string" || !uri.startsWith(prefix)) return null;
+  const key = uri.slice(prefix.length);
+  return /^[A-Za-z0-9._~:-]{1,512}$/.test(key) && key !== "." && key !== ".."
+    ? key
+    : null;
+}
+
+export async function deleteEvent(db, agent, did, handle, input) {
+  const denied = {
+    status: 403,
+    message: "Only the approved organizer can remove this event.",
+  };
+  if (!canPublish(did, handle)) return denied;
+  const uri = input?.uri;
+  const calendarKey = recordKey(uri, did, calendar);
+  if (!calendarKey) return denied;
+  const login = {
+    status: 401,
+    message: "Sign in again to grant event removal permissions.",
+  };
+  if (!agent || agent.did !== did) return login;
+
+  let row;
+  try {
+    [row] = (
+      await db.query(
+        `SELECT e.xata_id, e.music_uri FROM events e
+     JOIN users u ON u.xata_id = e.created_by
+     WHERE e.uri = $1 AND u.did = $2 AND u.handle = $3`,
+        [uri, did, handle],
+      )
+    ).rows;
+  } catch {
+    return {
+      status: 502,
+      message: "Could not verify event ownership. No records were removed.",
+    };
+  }
+  if (!row) return invalid("Event not found.");
+  const musicKey = recordKey(row.music_uri, did, music);
+  if (!musicKey) return denied;
+  try {
+    await agent.com.atproto.repo.applyWrites({
+      repo: did,
+      writes: [
+        {
+          $type: "com.atproto.repo.applyWrites#delete",
+          collection: music,
+          rkey: musicKey,
+        },
+        {
+          $type: "com.atproto.repo.applyWrites#delete",
+          collection: calendar,
+          rkey: calendarKey,
+        },
+      ],
+    });
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) return login;
+    if (e.status === 429)
+      return {
+        status: 429,
+        message: "Your PDS is rate limited. Please try again later.",
+      };
+    return {
+      status: 502,
+      message:
+        "Could not confirm removal from your PDS. Refresh before retrying.",
+    };
+  }
+  // Jetstream may have already applied the same deletion. Foreign keys
+  // cascade to the lineup and RSVPs without deleting any artists.
+  try {
+    await db.query(
+      "DELETE FROM events WHERE xata_id = $1 AND uri = $2 AND music_uri = $3",
+      [row.xata_id, uri, row.music_uri],
+    );
+  } catch {
+    return {
+      status: 502,
+      message:
+        "Removed from your PDS. Rocksky could not confirm database cleanup. Refresh before retrying.",
+    };
+  }
+  return { uri };
+}

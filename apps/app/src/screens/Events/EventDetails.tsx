@@ -1,10 +1,11 @@
 import Feather from "@expo/vector-icons/Feather";
 import { type RouteProp, useRoute } from "@react-navigation/native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import dayjs from "dayjs";
 import { Image } from "expo-image";
 import {
   ActivityIndicator,
+  Alert,
   RefreshControl,
   ScrollView,
   Share,
@@ -13,12 +14,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { WebView } from "react-native-webview";
-import { getEvent } from "../../api/events";
+import { deleteEvent, getEvent } from "../../api/events";
 import EventRsvpButton from "../../components/EventRsvpButton";
 import { Text } from "../../components/Text";
 import type { RootStackParamList } from "../../Navigation";
 import { colors as c } from "../../theme";
 import {
+  canRemoveEvent,
+  removalWarning,
   eventDetails,
   eventLocation,
   eventPath,
@@ -42,7 +45,29 @@ export default function EventDetails() {
   const {
     params: { uri },
   } = useRoute<RouteProp<RootStackParamList, "EventDetails">>();
-  const { did } = useViewer();
+  const { did, organizer } = useViewer();
+  const client = useQueryClient();
+  const removal = useMutation({
+    retry: false,
+    mutationFn: deleteEvent,
+    onSuccess: (_, deletedUri) => {
+      void client.invalidateQueries({ queryKey: ["artistEvents"] });
+      client.removeQueries({
+        queryKey: ["event"],
+        predicate: (q) =>
+          (q.state.data as { uri?: string } | undefined)?.uri === deletedUri,
+      });
+      if (nav.canGoBack()) nav.goBack();
+      else nav.replace("Events");
+    },
+    onError: (error) =>
+      Alert.alert(
+        "Removal failed",
+        (error as { response?: { data?: { message?: string } } }).response?.data
+          ?.message ||
+          "Could not confirm event removal. Refresh before retrying.",
+      ),
+  });
   const query = useQuery({
     queryKey: ["event", uri, did],
     queryFn: ({ signal }) => getEvent(uri, signal),
@@ -96,6 +121,30 @@ export default function EventDetails() {
   return (
     <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
       <Header title="Event">
+        {organizer && canRemoveEvent(e, did) && (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Remove event"
+            disabled={removal.isPending}
+            style={{ padding: 10 }}
+            onPress={() =>
+              Alert.alert("Remove event?", removalWarning(e), [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Remove event",
+                  style: "destructive",
+                  onPress: () => removal.mutate(e.uri),
+                },
+              ])
+            }
+          >
+            {removal.isPending ? (
+              <ActivityIndicator color={c.primary} />
+            ) : (
+              <Feather name="trash-2" color={c.primary} size={21} />
+            )}
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           accessibilityLabel="Share event"
           hitSlop={10}

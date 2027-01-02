@@ -8,6 +8,7 @@ import rocksky_api/drizzle/orm.{eq, field, one, select, where}
 import rocksky_api/drizzle/schema/users as u
 import rocksky_api/error
 import rocksky_api/lib/agent as sessions
+import rocksky_api/node/pg.{type Pool}
 import rocksky_api/node/xrpc_server.{type Server}
 import rocksky_api/task.{type Task}
 import rocksky_api/xrpc/auth
@@ -24,34 +25,60 @@ fn publish(
   input: Dynamic,
 ) -> Task(Json)
 
+@external(javascript, "../../../../atproto/event_publisher_ffi.mjs", "remove")
+fn remove(
+  pool: Pool,
+  agent: Agent,
+  did: String,
+  handle: String,
+  input: Dynamic,
+) -> Task(Json)
+
 pub fn register(server: Server, ctx: Context) {
+  register_procedure(server, ctx, "createEvent", create)
+  register_procedure(server, ctx, "deleteEvent", delete)
+}
+
+fn register_procedure(server: Server, ctx: Context, name: String, run) {
   xrpc_server.method(
     server,
-    "app.rocksky.event.createEvent",
+    "app.rocksky.event." <> name,
     Some(auth.verifier(ctx)),
     fn(req) {
       use input <- handler.procedure_body(
         req,
-        handler.options("createEvent")
+        handler.options(name)
           |> handler.no_retry
           |> handler.timeout(45_000)
           |> handler.on_error(handler.Propagate),
         decode.dynamic,
       )
       use did <- task.then(handler.authenticated(req) |> task.from_result)
-      create(ctx, did, input, sessions.create)
+      run(ctx, did, input, sessions.create)
     },
   )
 }
 
 pub fn create(ctx: Context, did: String, input: Dynamic, factory) {
+  with_organizer(ctx, did, factory, fn(agent, handle) {
+    publish(agent, did, handle, input)
+  })
+}
+
+pub fn delete(ctx: Context, did: String, input: Dynamic, factory) {
+  with_organizer(ctx, did, factory, fn(agent, handle) {
+    remove(ctx.db.pool, agent, did, handle, input)
+  })
+}
+
+fn with_organizer(ctx: Context, did: String, factory, run) {
   let users = u.table()
   use handle <- task.then(
     select(users, field("handle", u.handle(users)))
     |> where(eq(u.did(users), did))
     |> one(ctx.db),
   )
-  let denied = error.Forbidden("Event publishing is restricted.")
+  let denied = error.Forbidden("Event management is restricted.")
   case handle {
     None -> task.fail(denied)
     Some(handle) ->
@@ -61,8 +88,8 @@ pub fn create(ctx: Context, did: String, input: Dynamic, factory) {
           use session <- task.then(factory(ctx, did))
           case session {
             None ->
-              task.fail(error.Unauthorized("Sign in again to publish events."))
-            Some(agent) -> publish(agent, did, handle, input)
+              task.fail(error.Unauthorized("Sign in again to manage events."))
+            Some(agent) -> run(agent, handle)
           }
         }
       }

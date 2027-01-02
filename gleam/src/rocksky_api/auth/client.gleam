@@ -20,7 +20,7 @@ pub const scopes = [
 ]
 
 pub const event_scopes =
-  "repo:community.lexicon.calendar.event?action=create repo:app.rocksky.event.music?action=create blob:image/jpeg"
+  "repo:community.lexicon.calendar.event?action=create&action=delete repo:app.rocksky.event.music?action=create&action=delete blob:image/jpeg"
 
 pub fn scope_string() -> String {
   string.join(scopes, " ")

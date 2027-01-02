@@ -4264,6 +4264,46 @@ export const schemaDict = {
       }
     }
   },
+  AppRockskyEventDeleteEvent: {
+    "lexicon": 1,
+    "id": "app.rocksky.event.deleteEvent",
+    "defs": {
+      "main": {
+        "type": "procedure",
+        "description": "Remove the authenticated organizer's calendar event and music lineup from their repository and Rocksky.",
+        "input": {
+          "encoding": "application/json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "uri"
+            ],
+            "properties": {
+              "uri": {
+                "type": "string",
+                "format": "at-uri"
+              }
+            }
+          }
+        },
+        "output": {
+          "encoding": "application/json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "uri"
+            ],
+            "properties": {
+              "uri": {
+                "type": "string",
+                "format": "at-uri"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   AppRockskyEventPutRsvp: {
     lexicon: 1,
     id: "app.rocksky.event.putRsvp",
@@ -13613,6 +13653,7 @@ export const ids = {
   AppRockskyEventGetEvents: "app.rocksky.event.getEvents",
   AppRockskyEventMusic: "app.rocksky.event.music",
   AppRockskyEventCreateEvent: "app.rocksky.event.createEvent",
+  AppRockskyEventDeleteEvent: "app.rocksky.event.deleteEvent",
   AppRockskyEventPutRsvp: "app.rocksky.event.putRsvp",
   AppRockskyFeedDefs: "app.rocksky.feed.defs",
   AppRockskyFeedDescribeFeedGenerator: "app.rocksky.feed.describeFeedGenerator",

@@ -4,11 +4,14 @@ import {
   IconMapPin,
   IconShare,
   IconTicket,
+  IconTrash,
 } from "@tabler/icons-react";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ComponentType } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import {
   calendarFile,
+  canRemoveEvent,
+  removalWarning,
   eventLink,
   eventLocation,
   placeOf,
@@ -21,6 +24,8 @@ import { Poster } from "./Poster";
 import "./events.css";
 
 type Props = {
+  apiUrl: string;
+  onRemoved: () => void;
   get: ReadEvents;
   canGoBack: boolean;
   Link: ComponentType<DirectoryLinkProps>;
@@ -78,6 +83,8 @@ function saveCalendar(event: ArtistEvent) {
 }
 export default function EventDetail({
   get,
+  apiUrl,
+  onRemoved,
   handle,
   rkey,
   Rsvp,
@@ -102,6 +109,43 @@ export default function EventDetail({
         { signal },
       )) as ArtistEvent,
     retry: 1,
+  });
+  const client = useQueryClient();
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const removal = useMutation({
+    retry: false,
+    mutationFn: async (target: ArtistEvent) => {
+      const token = localStorage.getItem("token");
+      if (!token || !canRemoveEvent(target, viewer))
+        throw Error("Sign in as the event organizer.");
+      const response = await fetch(
+        apiUrl + "/xrpc/app.rocksky.event.deleteEvent",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ uri: target.uri }),
+        },
+      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok || data?.uri !== target.uri)
+        throw Error(
+          data?.message ||
+            "Could not confirm event removal. Refresh before retrying.",
+        );
+    },
+    onSuccess: (_, target) => {
+      void client.invalidateQueries({ queryKey: ["artistEvents"] });
+      void client.invalidateQueries({ queryKey: ["events-live"] });
+      client.removeQueries({
+        queryKey: ["event"],
+        predicate: (q) =>
+          (q.state.data as ArtistEvent | undefined)?.uri === target.uri,
+      });
+      onRemoved();
+    },
   });
   const [share, setShare] = useState("Share");
   const [now, setNow] = useState(Date.now);
@@ -170,11 +214,62 @@ export default function EventDetail({
     <section className="rs-events ev-details">
       <header className="ev-top">
         {back}
-        <button className="ev-action" onClick={copy}>
-          <IconShare size={17} />
-          {share}
-        </button>
+        <div className="ev-arrows">
+          {canRemoveEvent(event, viewer) && (
+            <button
+              className="ev-action ev-remove"
+              disabled={removal.isPending}
+              aria-haspopup="dialog"
+              onClick={() => confirmation.current?.showModal()}
+            >
+              <IconTrash size={17} />
+              {removal.isPending ? "Removing…" : "Remove event"}
+            </button>
+          )}
+          <button className="ev-action" onClick={copy}>
+            <IconShare size={17} />
+            {share}
+          </button>
+        </div>
       </header>
+      {canRemoveEvent(event, viewer) && (
+        <dialog
+          className="ev-create ev-confirm-remove"
+          ref={confirmation}
+          aria-labelledby="ev-confirm-title"
+          aria-describedby="ev-confirm-description"
+        >
+          <header>
+            <h2 id="ev-confirm-title">Remove event?</h2>
+          </header>
+          <div className="ev-review" id="ev-confirm-description">
+            {removalWarning(event)}
+          </div>
+          <footer className="ev-actions">
+            <button
+              className="ev-action"
+              onClick={() => confirmation.current?.close()}
+            >
+              Cancel
+            </button>
+            <button
+              className="ev-primary"
+              disabled={removal.isPending}
+              onClick={() => {
+                confirmation.current?.close();
+                removal.mutate(event);
+              }}
+            >
+              Remove event
+            </button>
+          </footer>
+        </dialog>
+      )}
+      {removal.isError && (
+        <p className="ev-remove" role="alert">
+          {removal.error.message}
+        </p>
+      )}
       <div className="ev-detail-head">
         <Poster event={event} full />
         <div>

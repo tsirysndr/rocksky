@@ -117,6 +117,19 @@ export function canCreate(viewer?: Viewer | null) {
   );
 }
 
+export function canRemoveEvent(event: ArtistEvent, did?: string | null) {
+  return (
+    !!did &&
+    did === event.organizerDid &&
+    canCreate({ did, handle: event.organizerHandle ?? "" }) &&
+    event.uri.startsWith(`at://${did}/community.lexicon.calendar.event/`)
+  );
+}
+
+export function removalWarning(event: ArtistEvent) {
+  return `Remove “${event.name}” from Rocksky and your PDS? This permanently deletes the calendar event and its music lineup. This cannot be undone.`;
+}
+
 export function posters(event: ArtistEvent, full = false) {
   const media = event.media ?? [];
   const sources = [

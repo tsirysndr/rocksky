@@ -73,3 +73,14 @@ export async function createEvent(body: string) {
   );
   return data.uri;
 }
+
+export async function deleteEvent(uri: string) {
+  const token = storage.getToken();
+  if (!token) throw Error("Sign in as the event organizer.");
+  const { data } = await client.post<{ uri: string }>(
+    "/xrpc/app.rocksky.event.deleteEvent",
+    { uri },
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (data?.uri !== uri) throw Error("Could not confirm event removal.");
+}

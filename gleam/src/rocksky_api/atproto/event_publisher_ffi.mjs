@@ -6,11 +6,18 @@ import {
   RateLimited,
   Upstream,
 } from "../error.mjs";
-import { publishEvent } from "./event_publisher.mjs";
+import { deleteEvent, publishEvent } from "./event_publisher.mjs";
 export { canPublish } from "./event_publisher.mjs";
 
 export async function publish(agent, did, handle, input) {
-  const result = await publishEvent(agent, did, handle, input);
+  return response(await publishEvent(agent, did, handle, input));
+}
+
+export async function remove(pool, agent, did, handle, input) {
+  return response(await deleteEvent(pool, agent, did, handle, input));
+}
+
+function response(result) {
   const { status, message } = result;
   switch (status) {
     case 400:
