@@ -148,29 +148,13 @@ function Highlights({
         prev.start === start && prev.end === end ? prev : { start, end },
       );
     };
-    const wheel = (e: WheelEvent) => {
-      if (e.ctrlKey || e.shiftKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY))
-        return;
-      const max = el.scrollWidth - el.clientWidth;
-      if (
-        (e.deltaY < 0 && el.scrollLeft <= 1) ||
-        (e.deltaY > 0 && el.scrollLeft >= max - 1)
-      )
-        return;
-      e.preventDefault();
-      const unit =
-        e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? el.clientWidth : 1;
-      el.scrollLeft += e.deltaY * unit;
-    };
     const resize = new ResizeObserver(measure);
     resize.observe(el);
     measure();
     el.addEventListener("scroll", measure);
-    el.addEventListener("wheel", wheel, { passive: false });
     return () => {
       resize.disconnect();
       el.removeEventListener("scroll", measure);
-      el.removeEventListener("wheel", wheel);
     };
   }, [featured.length]);
   function step(direction: number) {
