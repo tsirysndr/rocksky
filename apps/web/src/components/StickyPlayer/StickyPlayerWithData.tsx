@@ -463,6 +463,7 @@ function StickyPlayerWithData() {
   // ── Spotify polling ───────────────────────────────────────────────────────
 
   const fetchCurrentlyPlaying = useCallback(async () => {
+    if (!localStorage.getItem("token")) return;
     const currentPlayer = playerRef.current;
     if (
       currentPlayer === "rockbox" ||

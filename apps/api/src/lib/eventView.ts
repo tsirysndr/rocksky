@@ -344,6 +344,7 @@ export function eventGroupIds(eventId: string) {
 export type EventFilters = {
   artist?: string;
   did?: string;
+  personalized?: boolean;
   rsvpBy?: string;
   kind?: string;
   genre?: string;
@@ -374,7 +375,7 @@ export function startOfToday(now = new Date()): Date {
 // Without a window the list is "what has not expired": events that end (or,
 // lacking an end, start) today or later, plus undated ones, which are
 // presumably announced for later. `includePast` flips it into a history.
-function eventConditions(filters: EventFilters) {
+function eventConditions(filters: EventFilters, viewer?: string) {
   const from = parseDate(filters.from, "from");
   const to = parseDate(filters.to, "to");
   const upcomingOnly = !from && !to && !filters.includePast;
@@ -398,6 +399,13 @@ function eventConditions(filters: EventFilters) {
                OR ${tables.artists.sha256} = ${artist}))`,
     );
 
+  const matchesHistory = (eventId: ReturnType<typeof sql>) =>
+    sql`EXISTS (SELECT 1 FROM ${tables.eventArtists}
+      JOIN ${tables.userArtists} ON ${tables.eventArtists.artistId} = ${tables.userArtists.artistId}
+      JOIN ${tables.users} listener ON listener.xata_id = ${tables.userArtists.userId}
+      WHERE listener.did = ${viewer} AND ${tables.userArtists.scrobbles} > 0
+        AND ${tables.eventArtists.eventId} = ${eventId})`;
+
   // An RSVP against a duplicate record counts for the canonical event.
   const rsvpBy = (did: string) =>
     exists(
@@ -413,6 +421,13 @@ function eventConditions(filters: EventFilters) {
     where: and(
       // Duplicates are reachable through getEvent but never listed.
       isNull(tables.events.duplicateOf),
+      filters.personalized && viewer
+        ? sql`(NOT EXISTS (SELECT 1 FROM ${tables.events} upcoming
+            WHERE upcoming.duplicate_of IS NULL AND upcoming.starts_at >= now()
+              AND upcoming.status IS DISTINCT FROM 'community.lexicon.calendar.event#cancelled'
+              AND ${matchesHistory(sql`upcoming.xata_id`)}
+            LIMIT 1 OFFSET 4) OR ${matchesHistory(sql`${tables.events.id}`)})`
+        : undefined,
       filters.artist ? artistMatches(filters.artist) : undefined,
       filters.did ? eq(tables.users.did, filters.did) : undefined,
       filters.rsvpBy ? rsvpBy(filters.rsvpBy) : undefined,
@@ -437,7 +452,7 @@ export async function listEvents(
   filters: EventFilters,
   viewer?: string,
 ): Promise<EventView[]> {
-  const { where, order } = eventConditions(filters);
+  const { where, order } = eventConditions(filters, viewer);
   const rows = await ctx.db
     .select({ events: tables.events, users: tables.users })
     .from(tables.events)

@@ -3889,6 +3889,10 @@ export const schemaDict = {
               description: "Only events published by this repo.",
               format: "did",
             },
+            personalized: {
+              type: "boolean",
+              description: "Only show artists the viewer has listened to when at least five upcoming events match. Otherwise show all events.",
+            },
             rsvpBy: {
               type: "string",
               description:

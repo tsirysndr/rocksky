@@ -8,14 +8,15 @@ import rocksky_api/db/row
 import rocksky_api/drizzle/orm.{
   alias, all, all_columns, and, asc, coalesce, coalesce_optional, count, eq,
   eq_columns, equals_case_insensitive, exists, field, group_by, gte, in_array,
-  inner_join, is_null, left_join, limit, lte, nested, offset, one,
-  optional_selection, or, order_by, order_nulls_last, pair, reference, select,
-  where,
+  inner_join, is_null, left_join, limit, lte, ne, nested, not_exists, offset,
+  one, optional_selection, or, order_by, order_nulls_last, pair, reference,
+  select, where,
 }
 import rocksky_api/drizzle/schema/artists as a
 import rocksky_api/drizzle/schema/event_artists as ea
 import rocksky_api/drizzle/schema/event_rsvps as er
 import rocksky_api/drizzle/schema/events as e
+import rocksky_api/drizzle/schema/user_artists as ua
 import rocksky_api/drizzle/schema/users as u
 import rocksky_api/error
 import rocksky_api/lexicon/models
@@ -179,6 +180,8 @@ fn parse_date(value, name) {
   }
 }
 
+const minimum_upcoming = 5
+
 pub fn list_events(ctx: Context, filters: models.GetEventsParams, viewer) {
   use from <- task.then(parse_date(filters.from, "from"))
   use to <- task.then(parse_date(filters.to, "to"))
@@ -195,8 +198,55 @@ pub fn list_events(ctx: Context, filters: models.GetEventsParams, viewer) {
   let rsvps = er.table()
   let attended = alias(events, "attended")
   let attendee = alias(users, "attendee")
+  let personalization = case filters.personalized, viewer {
+    Some(True), Some(did) -> {
+      let history = ua.table()
+      let listener = alias(users, "listener")
+      let matches = fn(show) {
+        select(history, field("id", ua.id(history)))
+        |> inner_join(listener, eq_columns(ua.user_id(history), u.id(listener)))
+        |> inner_join(
+          entries,
+          eq_columns(ua.artist_id(history), ea.artist_id(entries)),
+        )
+        |> where(
+          and([
+            eq(u.did(listener), did),
+            gte(ua.scrobbles(history), Some(1)),
+            eq_columns(ea.event_id(entries), e.id(show)),
+          ]),
+        )
+        |> exists
+      }
+      // Probe the fifth distinct show before applying filters and pagination.
+      let upcoming = alias(events, "upcoming")
+      let now = timestamp.from_unix_seconds(js.now_ms() / 1000)
+      let too_few =
+        select(upcoming, field("id", e.id(upcoming)))
+        |> where(
+          and([
+            is_null(e.duplicate_of(upcoming)),
+            gte(e.starts_at(upcoming), Some(now)),
+            or([
+              is_null(e.status(upcoming)),
+              ne(
+                e.status(upcoming),
+                Some("community.lexicon.calendar.event#cancelled"),
+              ),
+            ]),
+            matches(upcoming),
+          ]),
+        )
+        |> offset(minimum_upcoming - 1)
+        |> limit(1)
+        |> not_exists
+      Some(or([too_few, matches(events)]))
+    }
+    _, _ -> None
+  }
   let conditions =
     [
+      personalization,
       Some(is_null(e.duplicate_of(events))),
       option.map(lower, fn(bound) {
         or([

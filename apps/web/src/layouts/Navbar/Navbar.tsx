@@ -97,7 +97,8 @@ function Navbar() {
   );
 
   const { data } = useQuery({
-    queryKey: ["webscrobbler"],
+    queryKey: ["webscrobbler", profile?.did],
+    enabled: !!jwt && !!profile?.did,
     queryFn: async () => {
       const response = await fetch(`${API_URL}/webscrobbler`, {
         method: "GET",
@@ -192,12 +193,13 @@ function Navbar() {
       </div>
       <div>
         <Link
-          to="/explore"
+          to="/events"
+          onClick={() => setDisplayDrawer(false)}
           className="text-[var(--color-text)] text-[16px] opacity-90 hover:opacity-100"
           style={{ textDecoration: "none" }}
         >
           <AnimatedLink>
-            <b>Explore</b>
+            <b>Events</b>
           </AnimatedLink>
         </Link>
       </div>

@@ -7,6 +7,9 @@ import scrobbles from "schema/scrobbles";
 import tracks, { type SelectTrack } from "schema/tracks";
 import users from "schema/users";
 
+import { findEvent, hydrateEvents } from "lib/eventView";
+import { eventMetadata, eventUri } from "./event";
+
 const app = new Hono();
 
 app.get("/", async (c) => {
@@ -14,6 +17,14 @@ app.get("/", async (c) => {
 
   if (!path) {
     return c.text("OG Service: please provide a path query parameter.", 400);
+  }
+
+  const uri = eventUri(path);
+  if (uri) {
+    const row = await findEvent(ctx, uri);
+    if (!row) return c.text("OG Service: event not found.", 404);
+    const [event] = await hydrateEvents(ctx, [row]);
+    return c.json(eventMetadata(event));
   }
 
   let m = path.match(/^\/profile\/([^/]+)$/);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import pg from 'pg';
+import { retrieve as preview } from '../build/dev/javascript/rocksky_api/rocksky_api/opengraph/app.mjs';
 import { createTables } from './helpers/postgres.mjs';
 import { Credentials } from '../build/dev/javascript/rocksky_api/rocksky_api/node/xrpc_server.mjs';
 import { Some, None } from '../build/dev/javascript/gleam_stdlib/gleam/option.mjs';
@@ -15,7 +16,7 @@ test('Events resolve duplicates, aggregate RSVP groups, filter dates and artists
   const client=new pg.Client({host:process.env.GLEAM_TEST_PGHOST,port:Number(process.env.GLEAM_TEST_PGPORT),database:'postgres'});
   await client.connect();
   try {
-    await createTables(client,['users','events','event_artists','event_rsvps','artists','feeds']);
+    await createTables(client,['users','user_artists','events','event_artists','event_rsvps','artists','feeds']);
     await client.query(`
       INSERT INTO users (xata_id,did,handle,display_name,avatar) VALUES ('u','did:test:u','u.test','User','avatar'),('v','did:test:v','v.test','Visitor','');
       INSERT INTO artists (xata_id,name,sha256,uri) VALUES ('a','Artist','artist-sha','at://artist');
@@ -53,6 +54,30 @@ test('Events resolve duplicates, aggregate RSVP groups, filter dates and artists
     assert.deepEqual((await call('event.getEvents',{rsvpBy:'did:test:v',includePast:true})).body.events.map(e=>e.id),['e']);
     for(const uri of ['at://artist','a','artist-sha']) assert.deepEqual((await call('artist.getArtistEvents',{uri,includePast:true})).body.events.map(e=>e.id),['e']);
     assert.equal((await call('event.getEvents',{from:'invalid'})).status,400);
+    const card=(await preview(ctx,'/p/u.test/e/dup'))[0];
+    assert.equal(card.url,'https://rocksky.app/p/u.test/e/e');
+    assert.equal(card.image,view.imageUrl);
+    assert.match(card.description,/UTC/);
+    const personalized=async(did,extra={})=>(await call('event.getEvents',{includePast:true,personalized:true,...extra},did)).body.events.map(e=>e.id);
+    assert.deepEqual(await personalized('did:test:v'),['e','old','undated']);
+    await client.query("INSERT INTO user_artists (user_id,artist_id,scrobbles) VALUES ('v','a',1)");
+    await client.query(`
+      INSERT INTO events (xata_id,uri,music_uri,name,created_by,starts_at,status)
+        SELECT 'show'||i,'at://show'||i,'at://music'||i,'Show','u',now()+i*interval '1 day',
+          CASE WHEN i=5 THEN 'community.lexicon.calendar.event#cancelled' END FROM generate_series(1,5) i;
+      INSERT INTO event_artists (event_id,artist_id,name,position)
+        SELECT 'show'||i,'a','Artist',1 FROM generate_series(1,5) i;
+      INSERT INTO user_artists (user_id,artist_id,scrobbles) VALUES ('v','unknown',1);
+      INSERT INTO event_artists (event_id,artist_id,name,position) VALUES ('show1','unknown','Guest',0);
+    `);
+    // Four shows, even with multiple matches in one lineup, fall back to all.
+    assert.ok((await personalized('did:test:v')).includes('old'));
+    await client.query("UPDATE events SET status=NULL WHERE xata_id='show5'");
+    assert.deepEqual(await personalized('did:test:v',{includePast:false}),['show1','show2','show3','show4','show5']);
+    assert.deepEqual(await personalized('did:test:v',{includePast:false,offset:5}),[]);
+    assert.deepEqual(await personalized('did:test:v',{genre:'Rock'}),['e']);
+    for (const [did,params] of [['did:test:v',{personalized:false}],['did:test:u',{}],[undefined,{}]])
+      assert.ok((await personalized(did,params)).includes('old'));
     const members=(await call('event.getEventRsvps',{uri})).body.rsvps;
     assert.deepEqual(members.map(r=>r.uri),['at://r2','at://r1']); assert.equal(members[0].avatar,undefined);
     assert.equal((await call('event.getEventRsvps',{uri,status:'community.lexicon.calendar.rsvp#going'})).body.rsvps.length,1);

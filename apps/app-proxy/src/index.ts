@@ -215,6 +215,8 @@ const proxy = {
 			headers.set('cache-control', 'public, max-age=300');
 
 			const rewritten = new HTMLRewriter()
+				.on('head title', new StripMeta())
+				.on('meta[name="description"]', new StripMeta())
 				.on('meta[property^="og:"]', new StripMeta())
 				.on('meta[name^="twitter:"]', new StripMeta())
 				.on('head', new HeadMeta(og))
@@ -238,6 +240,8 @@ const proxy = {
 		headers.set('cache-control', 'public, max-age=300');
 
 		const rewritten = new HTMLRewriter()
+			.on('head title', new StripMeta())
+			.on('meta[name="description"]', new StripMeta())
 			.on('meta[property^="og:"]', new StripMeta())
 			.on('meta[name^="twitter:"]', new StripMeta())
 			.on('head', new HeadMeta(og))

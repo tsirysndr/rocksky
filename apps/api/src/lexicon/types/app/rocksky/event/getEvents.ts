@@ -14,6 +14,8 @@ export interface QueryParams {
   artist?: string;
   /** Only events published by this repo. */
   did?: string;
+  /** Only show artists the viewer has listened to when at least five upcoming events match. Otherwise show all events. */
+  personalized?: boolean;
   /** Only events this DID has RSVP'd to (going or interested). */
   rsvpBy?: string;
   /** Only events of this kind (concert, festival...). */

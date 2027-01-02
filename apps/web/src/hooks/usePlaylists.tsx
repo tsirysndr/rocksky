@@ -15,6 +15,7 @@ import { API_URL } from "../consts";
 export const usePlaylistsQuery = (did: string, filter?: string) =>
   useQuery({
     queryKey: ["playlists", did, filter ?? null],
+    enabled: !!did,
     queryFn: () => getPlaylists(did, filter),
   });
 

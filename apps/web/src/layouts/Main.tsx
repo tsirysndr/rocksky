@@ -3,12 +3,13 @@ import { handleError, normalizeHandle } from "../../../shared/handle-lookup";
 import { storeSessionToken } from "../../../shared/browser-session";
 import styled from "@emotion/styled";
 import ScrollToTop from "../../../shared/browser/ScrollToTop";
+import { Compass } from "@styled-icons/ionicons-outline";
 import { IconSparkles } from "@tabler/icons-react";
 import { Link, useSearch } from "@tanstack/react-router";
 import { DURATION, useSnackbar } from "baseui/snackbar";
 import { PLACEMENT, ToasterContainer } from "baseui/toast";
 import { consola } from "consola";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { displayDrawerAtom } from "../atoms/drawer";
 import { rightPaneHiddenAtom } from "../atoms/rightPane";
@@ -73,7 +74,17 @@ import LoginForm from "./LoginForm";
 
 function Main(props: MainProps) {
   const { children } = props;
-  const displayDrawer = useAtomValue(displayDrawerAtom);
+  const [displayDrawer, setDisplayDrawer] = useAtom(displayDrawerAtom);
+  const exploreLink = (
+    <Link
+      to="/explore"
+      onClick={() => setDisplayDrawer(false)}
+      className="flex items-center gap-[6px] mb-[20px] text-[var(--color-text)] text-[15px] font-bold no-underline opacity-80 hover:opacity-100"
+    >
+      <Compass size={20} aria-hidden="true" />
+      Explore
+    </Link>
+  );
   const paneHidden = useAtomValue(rightPaneHiddenAtom);
   const withRightPane = (props.withRightPane ?? true) && !paneHidden;
   const [handleInput, setHandle] = useState("");
@@ -235,6 +246,7 @@ function Main(props: MainProps) {
                   <Search />
                 </div>
               )}
+              {exploreLink}
               {jwt && profile && !profile.spotifyConnected && <SpotifyLogin />}
               {!jwt && (
                 <div className="mt-[40px] max-w-[770px]">
@@ -261,6 +273,7 @@ function Main(props: MainProps) {
             <div className="mb-[30px]">
               <Search />
             </div>
+            {exploreLink}
             {jwt && profile && hasScrobbles && (
               <div className="mb-[20px]">
                 <Link

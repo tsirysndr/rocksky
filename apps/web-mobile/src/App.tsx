@@ -10,6 +10,7 @@ import StoragePage from "./pages/storage";
 import ArtistPage from "./pages/artist";
 import Charts from "./pages/charts";
 import Analytics from "./pages/analytics";
+import { Events, Detail } from "./pages/Events";
 import ExplorerPage from "./pages/explorer";
 import HomePage from "./pages/home";
 import SignIn from "./pages/SignIn";
@@ -45,6 +46,8 @@ function App() {
         <Route path="/" element={<HomeRoute />} />
         <Route path="/charts" element={<Charts />} />
         <Route path="/analytics" element={<Analytics />} />
+        <Route path="/events" element={<Events />} />
+        <Route path="/p/:handle/e/:rkey" element={<Detail />} />
         <Route path="/explore" element={<ExplorerPage />} />
         {/* Recommendations is temporarily hidden. */}
         {false && (

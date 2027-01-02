@@ -33,6 +33,15 @@ export function useEventRsvp(uri: string) {
             ),
           },
       );
+      client.setQueriesData<ArtistEvent>(
+        { queryKey: ["event"], predicate: filter.predicate },
+        (event) =>
+          event?.uri === uri ? { ...event, viewerRsvp: result.status } : event,
+      );
+      void client.invalidateQueries({
+        queryKey: ["event"],
+        predicate: filter.predicate,
+      });
       void client.invalidateQueries(filter);
     },
   });

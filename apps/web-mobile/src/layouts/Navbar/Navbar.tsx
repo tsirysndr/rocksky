@@ -1,5 +1,6 @@
 import { clearSessionToken } from "../../../../shared/browser-session";
-import { IconTelescope, IconUser } from "@tabler/icons-react";
+import { Compass } from "@styled-icons/ionicons-outline";
+import { IconUser } from "@tabler/icons-react";
 import { Avatar } from "baseui/avatar";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState } from "react";
@@ -40,13 +41,16 @@ function Navbar() {
 
         <div className="flex-1" />
 
+        <Link to="/events" className="mr-3 no-underline font-bold" style={{ color: "var(--color-text)" }}>
+          Events
+        </Link>
         <Link
           to="/explore"
           aria-label="Explore"
           className="flex items-center justify-center p-1 mr-1 no-underline"
           style={{ color: "var(--color-text-muted)" }}
         >
-          <IconTelescope size={22} stroke={1.8} />
+          <Compass size={22} aria-hidden="true" />
         </Link>
 
         {profile && jwt ? (

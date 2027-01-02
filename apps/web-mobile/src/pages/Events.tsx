@@ -1,0 +1,50 @@
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useAtomValue } from "jotai";
+import Main from "../layouts/Main";
+import { profileAtom } from "../atoms/profile";
+import { rocksky } from "../lib/rocksky";
+import EventRsvpButton from "../components/EventRsvpButton";
+import EventDetail from "../../../shared/browser/events/EventDetail";
+import EventDirectory from "../../../shared/browser/events/EventDirectory";
+import {
+  parseFilters,
+  type DirectoryLinkProps,
+} from "../../../shared/browser/events/event";
+function EventLink(props: DirectoryLinkProps) {
+  return <Link {...props} />;
+}
+export function Events() {
+  const profile = useAtomValue(profileAtom);
+  const signedIn = !!localStorage.getItem("token");
+  const [params, setParams] = useSearchParams();
+  return (
+    <Main>
+      <EventDirectory
+        signedIn={signedIn}
+        viewer={signedIn ? profile : null}
+        canGoBack={window.history.state?.idx > 0}
+        Link={EventLink}
+        get={(...args) => rocksky().get(...args)}
+        filters={parseFilters(Object.fromEntries(params))}
+        change={(search, replace) =>
+          setParams(parseFilters(search), { replace })
+        }
+      />
+    </Main>
+  );
+}
+export function Detail() {
+  const { handle, rkey } = useParams();
+  return (
+    <Main>
+      <EventDetail
+        handle={handle!}
+        rkey={rkey!}
+        canGoBack={window.history.state?.idx > 0}
+        Link={EventLink}
+        get={(...args) => rocksky().get(...args)}
+        Rsvp={EventRsvpButton}
+      />
+    </Main>
+  );
+}

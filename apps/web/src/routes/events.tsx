@@ -1,0 +1,34 @@
+import EventLink from "../components/EventLink";
+import { createFileRoute, useCanGoBack } from "@tanstack/react-router";
+import { useAtomValue } from "jotai";
+import Main from "../layouts/Main";
+import { profileAtom } from "../atoms/profile";
+import { rocksky } from "../lib/rocksky";
+import EventDirectory from "../../../shared/browser/events/EventDirectory";
+import { parseFilters } from "../../../shared/browser/events/event";
+export const Route = createFileRoute("/events")({
+  component: Events,
+  validateSearch: parseFilters,
+});
+function Events() {
+  const profile = useAtomValue(profileAtom);
+  const signedIn = !!localStorage.getItem("token");
+  const filters = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const canGoBack = useCanGoBack();
+  return (
+    <Main>
+      <EventDirectory
+        signedIn={signedIn}
+        viewer={signedIn ? profile : null}
+        canGoBack={canGoBack}
+        Link={EventLink}
+        get={(...args) => rocksky().get(...args)}
+        filters={filters}
+        change={(search, replace) =>
+          void navigate({ search, replace, resetScroll: false })
+        }
+      />
+    </Main>
+  );
+}

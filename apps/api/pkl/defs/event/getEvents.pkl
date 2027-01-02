@@ -18,6 +18,10 @@ defs = new Mapping<String, Query> {
           description = "Only events published by this repo."
           format = "did"
         }
+        ["personalized"] = new BooleanType {
+          type = "boolean"
+          description = "Only show artists the viewer has listened to when at least five upcoming events match. Otherwise show all events."
+        }
         ["rsvpBy"] = new StringType {
           type = "string"
           description = "Only events this DID has RSVP'd to (going or interested)."

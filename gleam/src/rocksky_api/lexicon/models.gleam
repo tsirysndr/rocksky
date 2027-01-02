@@ -10893,6 +10893,7 @@ pub type GetEventsParams {
   GetEventsParams(
     artist: Option(String),
     did: Option(String),
+    personalized: Option(Bool),
     rsvp_by: Option(String),
     kind: Option(String),
     genre: Option(String),
@@ -10909,6 +10910,7 @@ pub fn new_get_events_params() -> GetEventsParams {
   GetEventsParams(
     artist: None,
     did: None,
+    personalized: None,
     rsvp_by: None,
     kind: None,
     genre: None,
@@ -10929,6 +10931,11 @@ pub fn get_events_params_decoder() -> decode.Decoder(GetEventsParams) {
     decode.optional(decode.string),
   )
   use did <- decode.optional_field("did", None, decode.optional(decode.string))
+  use personalized <- decode.optional_field(
+    "personalized",
+    None,
+    decode.optional(decode.bool),
+  )
   use rsvp_by <- decode.optional_field(
     "rsvpBy",
     None,
@@ -10964,6 +10971,7 @@ pub fn get_events_params_decoder() -> decode.Decoder(GetEventsParams) {
   decode.success(GetEventsParams(
     artist: artist,
     did: did,
+    personalized: personalized,
     rsvp_by: rsvp_by,
     kind: kind,
     genre: genre,

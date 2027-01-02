@@ -15,6 +15,7 @@ import rocksky_api/drizzle/schema/users as us
 import rocksky_api/error
 import rocksky_api/lib/respond
 import rocksky_api/node/hono
+import rocksky_api/opengraph/event
 import rocksky_api/task
 
 fn metadata(
@@ -169,6 +170,11 @@ fn record(ctx: Context, did: String, kind: String, rkey: String) {
 
 pub fn retrieve(ctx: Context, path: String) {
   case string.split(path, "/") {
+    ["", "p", authority, "e", key] | ["", "p", authority, "e", key, ""] -> {
+      use authority <- task.then(decode(authority))
+      use key <- task.then(decode(key))
+      event.retrieve(ctx, authority, key)
+    }
     ["", "profile", handle] if handle != "" -> {
       use handle <- task.then(decode(handle))
       let users = us.table()

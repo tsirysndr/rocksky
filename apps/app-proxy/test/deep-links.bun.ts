@@ -58,3 +58,37 @@ test('forwards personal library writes to the API without caching them', async (
 	expect(forwarded?.headers.get('authorization')).toBe('Bearer user');
 	expect(result.headers.get('cache-control')).toContain('no-store');
 });
+
+test('renders event cards in the initial desktop and mobile HTML', async () => {
+	const path = '/p/rocksky.app/e/3n63zcjyxqi2l';
+	const card = {
+		title: 'Rock & Roll on Rocksky',
+		description: 'Jan 2, 2027 · The "Beach" Hotel',
+		url: 'https://rocksky.app' + path,
+		image: 'https://cdn.example.com/poster.jpg',
+	};
+	globalThis.fetch = mock(async (input: URL | RequestInfo) => {
+		const url = new URL(String(input));
+		if (url.pathname === '/public/og' && url.searchParams.get('path') === path) return Response.json(card);
+		if (url.pathname !== path) throw new Error('Unexpected upstream ' + url);
+		return new Response('<html><head><title>Rocksky</title><meta name="description" content="generic"></head></html>', {
+			headers: { 'Content-Type': 'text/html' },
+		});
+	}) as typeof fetch;
+	for (const agent of ['Twitterbot/1.0', 'Android Chrome']) {
+		const response = await worker.fetch(
+			new Request(card.url + '?ref=social', { headers: { 'User-Agent': agent } }),
+			{} as Env,
+			{} as ExecutionContext,
+		);
+		const html = await response.text();
+		expect(html).not.toContain('generic');
+		expect(html.match(/<title>/g)).toHaveLength(1);
+		expect(html).toContain('property="og:title" content="Rock &amp; Roll on Rocksky"');
+		expect(html).toContain('property="og:description" content="Jan 2, 2027 · The &quot;Beach&quot; Hotel"');
+		expect(html).toContain(`property="og:url" content="${card.url}"`);
+		expect(html).toContain(`property="og:image" content="${card.image}"`);
+		expect(html).toContain('name="twitter:card" content="summary_large_image"');
+		expect(html).toContain(`name="twitter:image" content="${card.image}"`);
+	}
+});
