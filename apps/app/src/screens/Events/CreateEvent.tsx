@@ -331,7 +331,7 @@ export default function CreateEvent() {
                   .filter(Boolean)
                   .join(" · ")}
               </Text>
-              <Text>
+              <Text mono>
                 {dayjs(review.startsAt).format("ddd, MMM D YYYY · HH:mm")}
                 {review.endsAt &&
                   " – " + dayjs(review.endsAt).format("MMM D, HH:mm")}
@@ -353,14 +353,10 @@ export default function CreateEvent() {
               <Text style={s.heading}>Lineup</Text>
               {review.artists.map((a, i) => (
                 <Text key={i}>
-                  {[
-                    a.name,
-                    a.role,
-                    a.stage,
-                    a.startsAt && dayjs(a.startsAt).format("HH:mm"),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
+                  {[a.name, a.role, a.stage].filter(Boolean).join(" · ")}
+                  {a.startsAt && (
+                    <Text mono> · {dayjs(a.startsAt).format("HH:mm")}</Text>
+                  )}
                 </Text>
               ))}
               <Text>

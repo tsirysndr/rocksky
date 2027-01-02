@@ -45,6 +45,9 @@ mock.module("react-native", () => ({
 }));
 mock.module("@expo/vector-icons/Feather", () => ({ default: "Feather" }));
 mock.module("../../components/ShareIcon", () => ({ default: "ShareIcon" }));
+mock.module("../../components/AlbumArtPlaceholder", () => ({
+  default: "AlbumArtPlaceholder",
+}));
 mock.module("expo-linear-gradient", () => ({
   LinearGradient: "LinearGradient",
 }));

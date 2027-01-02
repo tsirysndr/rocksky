@@ -157,7 +157,9 @@ const Story: FC<StoryProps> = ({
         />
       )}
       <SafeAreaView style={{ flex: 1 }}>
-        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6 }}>
+        <View
+          style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6 }}
+        >
           <View
             style={{
               height: 2,
@@ -210,7 +212,7 @@ const Story: FC<StoryProps> = ({
             >
               @{current.handle}
             </Text>
-            <Text style={{ color: "rgba(255,255,255,0.6)", fontSize: 11 }}>
+            <Text mono style={{ color: "rgba(255,255,255,0.6)", fontSize: 11 }}>
               {dayjs.utc(current.createdAt).local().fromNow()}
             </Text>
           </TouchableOpacity>
@@ -329,7 +331,11 @@ const Story: FC<StoryProps> = ({
               centered
               enabled={active && foreground}
               containerStyle={{ width: "100%" }}
-              onPress={current.trackUri ? () => onPressTrack(current.trackUri!) : undefined}
+              onPress={
+                current.trackUri
+                  ? () => onPressTrack(current.trackUri!)
+                  : undefined
+              }
               style={{
                 color: "#fff",
                 fontSize: 20,

@@ -10,7 +10,7 @@ import Svg, {
   Stop,
   Text as SvgText,
 } from "react-native-svg";
-import { Text } from "../../components/Text";
+import { monoFont, Text } from "../../components/Text";
 import { colors } from "../../theme";
 import type { Point } from "./data";
 import {
@@ -110,7 +110,9 @@ export function Trend({ points, unit }: { points: Point[]; unit: string }) {
           {active?.count.toLocaleString() ?? 0}{" "}
           <Text style={styles.small}>scrobbles</Text>
         </Text>
-        <Text style={styles.small}>{active?.label ?? "No listens"}</Text>
+        <Text mono={!!active} style={styles.small}>
+          {active?.label ?? "No listens"}
+        </Text>
       </View>
       <View
         accessible
@@ -220,6 +222,7 @@ export function Trend({ points, unit }: { points: Point[]; unit: string }) {
                 key={i}
                 x={x(i)}
                 y={195}
+                fontFamily={monoFont}
                 fill={muted}
                 fontSize={10}
                 textAnchor={
@@ -250,7 +253,7 @@ export function Bars({
   const active = points.find((p) => p.key === selected);
   return (
     <View>
-      <Text style={styles.hint}>
+      <Text mono={!!active} style={styles.hint}>
         {active
           ? `${active.label} · ${active.count.toLocaleString()} scrobbles`
           : "Tap a bar for its play count"}
@@ -294,7 +297,7 @@ export function Bars({
                 }}
               />
             </View>
-            <Text style={{ color: muted, fontSize: 10, marginTop: 9 }}>
+            <Text mono style={{ color: muted, fontSize: 10, marginTop: 9 }}>
               {p.label}
             </Text>
           </Pressable>
@@ -319,7 +322,7 @@ export function ListeningCalendar({ points }: { points: Point[] }) {
   const shades = ["#2a1a40", "#702046", "#ab285d", "#dd3273", "#ff5c98"];
   return (
     <View>
-      <Text style={styles.hint}>
+      <Text mono={!!selected} style={styles.hint}>
         {selected
           ? `${selected.label} · ${selected.count} scrobbles`
           : `Your last ${shown.length} days in this range · tap a day`}

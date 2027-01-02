@@ -74,8 +74,12 @@ export default function OnTour({
               accessible={false}
               importantForAccessibility="no-hide-descendants"
             >
-              <Text style={styles.month}>{details.month}</Text>
-              <Text style={styles.day}>{details.day}</Text>
+              <Text mono style={styles.month}>
+                {details.month}
+              </Text>
+              <Text mono style={styles.day}>
+                {details.day}
+              </Text>
             </View>
             <View style={styles.info}>
               <Text numberOfLines={1} style={styles.city}>
@@ -85,7 +89,10 @@ export default function OnTour({
                 {details.lineup}
               </Text>
               <Text numberOfLines={1} style={styles.meta}>
-                {details.schedule}
+                <Text mono style={styles.meta}>
+                  {details.when}
+                </Text>{" "}
+                • {details.venue}
               </Text>
               {details.status && (
                 <Text style={styles.status}>{details.status}</Text>

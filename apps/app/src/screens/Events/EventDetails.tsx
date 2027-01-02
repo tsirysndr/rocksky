@@ -123,9 +123,11 @@ export default function EventDetails() {
         <View style={s.row}>
           <Feather name="calendar" size={21} color={c.primary} />
           <View style={{ flex: 1 }}>
-            <Text style={s.strong}>{details.date}</Text>
+            <Text mono style={s.strong}>
+              {details.date}
+            </Text>
             {e.startsAt && (
-              <Text style={s.muted}>
+              <Text mono style={s.muted}>
                 {dayjs(e.startsAt).format("HH:mm")}
                 {e.endsAt
                   ? " – " +
@@ -201,13 +203,13 @@ export default function EventDetails() {
             <View style={{ flex: 1 }}>
               <Text style={s.strong}>{artist.name}</Text>
               <Text style={s.muted}>
-                {[
-                  artist.role,
-                  artist.stage,
-                  artist.startsAt && dayjs(artist.startsAt).format("HH:mm"),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
+                {[artist.role, artist.stage].filter(Boolean).join(" · ")}
+                {artist.startsAt && (
+                  <Text mono style={s.muted}>
+                    {artist.role || artist.stage ? " · " : ""}
+                    {dayjs(artist.startsAt).format("HH:mm")}
+                  </Text>
+                )}
               </Text>
             </View>
             {artist.uri && (

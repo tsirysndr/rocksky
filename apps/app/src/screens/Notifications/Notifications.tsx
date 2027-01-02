@@ -233,7 +233,10 @@ function NotificationRow({
           </View>
         )}
       </View>
-      <Text style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}>
+      <Text
+        mono
+        style={{ fontSize: 11, color: colors.textMuted, marginTop: 2 }}
+      >
         {timeAgo(group.latest.createdAt)}
       </Text>
     </TouchableOpacity>

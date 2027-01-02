@@ -120,7 +120,9 @@ export default function Wrapped({
               color={year <= 2000 ? colors.textMuted : colors.text}
             />
           </TouchableOpacity>
-          <Text style={{ fontSize: 28, color: colors.text }}>{year}</Text>
+          <Text mono style={{ fontSize: 28, color: colors.text }}>
+            {year}
+          </Text>
           <TouchableOpacity
             accessibilityLabel="Next year"
             disabled={year >= currentYear}
@@ -145,7 +147,10 @@ export default function Wrapped({
             <Text>Couldn't load your Wrapped. Tap to retry.</Text>
           </TouchableOpacity>
         ) : !hasData ? (
-          <Text>No listening history for {year} yet. Try another year.</Text>
+          <Text>
+            No listening history for <Text mono>{year}</Text> yet. Try another
+            year.
+          </Text>
         ) : (
           <>
             {query.data.stats?.map((stat) => (

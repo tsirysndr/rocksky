@@ -302,7 +302,7 @@ function SongCard({
         >
           {item.userDisplayName || item.user}
         </Text>
-        <Text style={{ fontSize: 10, color: colors.textMuted }}>
+        <Text mono style={{ fontSize: 10, color: colors.textMuted }}>
           · {dayjs(item.date).fromNow()}
         </Text>
       </TouchableOpacity>

@@ -72,16 +72,17 @@ export function eventDetails(event: ArtistEvent) {
     minute: "2-digit",
     hour12: false,
   });
+  const when = validDate ? `${weekday} ${time}` : "Date to be announced";
+  const venueName = venue || "Venue to be announced";
   return {
     city:
       city ||
       (event.mode?.endsWith("#virtual") ? "Online" : venue || event.name),
     lineup:
       event.artists?.map((artist) => artist.name).join(", ") || event.name,
-    schedule: [
-      validDate ? `${weekday} ${time}` : "Date to be announced",
-      venue || "Venue to be announced",
-    ].join(" • "),
+    when,
+    venue: venueName,
+    schedule: [when, venueName].join(" • "),
     month:
       validDate?.toLocaleDateString(undefined, { month: "short" }) ?? "TBA",
     day: validDate?.getDate().toString() ?? "—",

@@ -175,7 +175,7 @@ function ShoutItem({
           <Text style={{ fontSize: 13, fontWeight: "600", color: colors.text }}>
             {shout.user.displayName}
           </Text>
-          <Text style={{ fontSize: 11, color: colors.textMuted }}>
+          <Text mono style={{ fontSize: 11, color: colors.textMuted }}>
             {dayjs(shout.date).fromNow()}
           </Text>
         </View>

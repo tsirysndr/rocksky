@@ -202,7 +202,13 @@ export default function DiscogsDetails({
                     {row.label}
                   </Text>
                   {!!row.value && (
-                    <Text selectable style={styles.value}>
+                    <Text
+                      mono={["Release date", "Year", "Original year"].includes(
+                        row.label,
+                      )}
+                      selectable
+                      style={styles.value}
+                    >
                       {row.value}
                     </Text>
                   )}

@@ -207,9 +207,16 @@ function Credentials({ kind }: { kind: "keys" | "tokens" }) {
             <>
               <Text style={styles.muted}>Ends in {item.lastFour}</Text>
               <Text style={styles.muted}>
-                {item.lastUsedAt
-                  ? `Last used ${new Date(item.lastUsedAt).toLocaleDateString()}`
-                  : "Not used yet"}
+                {item.lastUsedAt ? (
+                  <>
+                    Last used{" "}
+                    <Text mono style={styles.muted}>
+                      {new Date(item.lastUsedAt).toLocaleDateString()}
+                    </Text>
+                  </>
+                ) : (
+                  "Not used yet"
+                )}
               </Text>
             </>
           )}
@@ -577,7 +584,7 @@ function Wrapped() {
             <Feather name="chevron-left" size={20} color={colors.text} />
             <Text>Previous</Text>
           </TouchableOpacity>
-          <Text>{year}</Text>
+          <Text mono>{year}</Text>
           <TouchableOpacity
             accessibilityRole="button"
             accessibilityLabel="Next year"

@@ -307,6 +307,7 @@ export default function ShareCard({
                   <Feather name="headphones" size={18} color="#fff" />
                   <Text style={styles.wordmark}>rocksky</Text>
                   <Text
+                    mono={wrapped}
                     style={[
                       styles.label,
                       { marginLeft: "auto", color: palette.accent },
@@ -464,11 +465,7 @@ export default function ShareCard({
                           }}
                         />
                       ) : item.kind === "profile" ? (
-                        <Feather
-                          name="user"
-                          color="#fff"
-                          size={72}
-                        />
+                        <Feather name="user" color="#fff" size={72} />
                       ) : (
                         <AlbumArtPlaceholder />
                       )}
@@ -658,7 +655,10 @@ export default function ShareCard({
         <View style={styles.row}>
           <TouchableOpacity
             disabled={busy}
-            style={[styles.pill, { flexDirection: "row", alignItems: "center", gap: 8 }]}
+            style={[
+              styles.pill,
+              { flexDirection: "row", alignItems: "center", gap: 8 },
+            ]}
             onPress={shareLink}
           >
             <ShareIcon color={colors.text} size={18} />

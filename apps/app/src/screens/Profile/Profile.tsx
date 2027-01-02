@@ -544,7 +544,7 @@ function OverviewTab({
                 {track.artist || track.album_artist}
               </Text>
             </View>
-            <Text style={{ fontSize: 10, color: colors.textMuted }}>
+            <Text mono style={{ fontSize: 10, color: colors.textMuted }}>
               {dayjs(
                 track.created_at || track.date || track.createdAt,
               ).fromNow()}
@@ -968,7 +968,7 @@ function LibraryTab({
                   {t.artist || t.album_artist}
                 </Text>
               </View>
-              <Text style={{ fontSize: 10, color: colors.textMuted }}>
+              <Text mono style={{ fontSize: 10, color: colors.textMuted }}>
                 {dayjs(t.created_at || t.date || t.createdAt).fromNow()}
               </Text>
               <TrackLikeButton track={t} />
@@ -1545,7 +1545,7 @@ function LovedTracksTab({
                 {t.artist || t.albumArtist || t.album_artist}
               </Text>
             </View>
-            <Text style={{ fontSize: 10, color: colors.textMuted }}>
+            <Text mono style={{ fontSize: 10, color: colors.textMuted }}>
               {dayjs(t.createdAt || t.created_at || t.date).fromNow()}
             </Text>
           </TouchableOpacity>
@@ -2060,7 +2060,9 @@ export default function Profile({ route }: { route?: ProfileRoute }) {
                     }}
                   >
                     scrobbling since{" "}
-                    {dayjs(displayProfile?.createdAt).format("MMM YYYY")}
+                    <Text mono style={{ color: colors.textMuted }}>
+                      {dayjs(displayProfile?.createdAt).format("MMM YYYY")}
+                    </Text>
                   </Text>
                 </View>
               </View>

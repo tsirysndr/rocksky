@@ -21,9 +21,17 @@ function getFontFamily(fontWeight?: TextStyle["fontWeight"]): string {
   return "RockfordSansRegular";
 }
 
-export function Text({ style, ...props }: TextProps) {
+export const monoFont = "JetBrainsMonoRegular";
+
+export function Text({
+  style,
+  mono,
+  ...props
+}: TextProps & { mono?: boolean }) {
   const flat = StyleSheet.flatten(style) ?? {};
-  const fontFamily = flat.fontFamily || getFontFamily(flat.fontWeight);
+  const fontFamily = mono
+    ? monoFont
+    : flat.fontFamily || getFontFamily(flat.fontWeight);
   return (
     <RNText
       style={[

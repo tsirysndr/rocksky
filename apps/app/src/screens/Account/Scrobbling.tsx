@@ -397,7 +397,10 @@ export default function Scrobbling() {
         </Text>
         {!!status.lastUpload && (
           <Text style={styles.note}>
-            Last upload: {new Date(status.lastUpload).toLocaleString()}
+            Last upload:{" "}
+            <Text mono style={styles.note}>
+              {new Date(status.lastUpload).toLocaleString()}
+            </Text>
           </Text>
         )}
         {!!(error || status.error) && (

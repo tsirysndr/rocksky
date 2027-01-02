@@ -239,7 +239,10 @@ export default function SongDetails({ route }: Props) {
                     }}
                   >
                     First scrobbled{" "}
-                    {dayjs(song.firstScrobble.timestamp).fromNow()} by{" "}
+                    <Text mono style={{ color: colors.textMuted }}>
+                      {dayjs(song.firstScrobble.timestamp).fromNow()}
+                    </Text>{" "}
+                    by{" "}
                     <Text style={{ color: colors.primary }}>
                       @{song.firstScrobble.handle}
                     </Text>
@@ -366,6 +369,7 @@ export default function SongDetails({ route }: Props) {
                               }
                             >
                               <Text
+                                mono
                                 style={{
                                   fontSize: 12,
                                   color: colors.textMuted,
@@ -432,10 +436,7 @@ export default function SongDetails({ route }: Props) {
                     paddingVertical: 14,
                   }}
                 >
-                  <ShareIcon
-                    size={18}
-                    color={colors.text}
-                  />
+                  <ShareIcon size={18} color={colors.text} />
                   <Text
                     style={{
                       color: colors.text,

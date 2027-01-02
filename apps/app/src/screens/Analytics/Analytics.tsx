@@ -32,7 +32,7 @@ import {
 } from "../../api/analytics";
 import { authTokenAtom } from "../../atoms/auth";
 import { profileAtom } from "../../atoms/profile";
-import { Text } from "../../components/Text";
+import { monoFont, Text } from "../../components/Text";
 import UserAvatar from "../../components/UserAvatar";
 import type { RootStackParamList } from "../../Navigation";
 import { storage } from "../../storage";
@@ -409,7 +409,7 @@ export default function Analytics() {
           </Text>
           <View style={styles.heroDate}>
             <Feather name="calendar" color="#e6bfd8" size={14} />
-            <Text style={{ color: "#e6bfd8", fontSize: 12 }}>
+            <Text mono style={{ color: "#e6bfd8", fontSize: 12 }}>
               {dayjs(range.from).format("D MMM YYYY")} —{" "}
               {dayjs(range.to).format("D MMM YYYY")}
             </Text>
@@ -498,6 +498,7 @@ export default function Analytics() {
             },
             {
               label: "BUSIEST DAY",
+              dateNote: !!totals.busiest,
               value: (totals.busiest?.count ?? 0).toLocaleString(),
               note: totals.busiest
                 ? dayjs(totals.busiest.key).format("ddd, D MMM")
@@ -520,7 +521,10 @@ export default function Analytics() {
               >
                 {daily.isPending ? "…" : daily.isError ? "—" : stat.value}
               </Text>
-              <Text style={styles.statNote}>
+              <Text
+                mono={stat.dateNote && !daily.isError}
+                style={styles.statNote}
+              >
                 {daily.isError ? "Could not load" : stat.note}
               </Text>
             </View>
@@ -854,6 +858,7 @@ const styles = StyleSheet.create({
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   inputLabel: { marginTop: 18, fontSize: 13, marginBottom: 8 },
   input: {
+    fontFamily: monoFont,
     padding: 14,
     borderRadius: 12,
     backgroundColor: colors.surface2,

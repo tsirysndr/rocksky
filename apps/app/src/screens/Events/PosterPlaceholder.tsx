@@ -32,6 +32,7 @@ export default function PosterPlaceholder() {
         fill="none"
       />
       <Path
+        transform="translate(7.5 7.5) scale(0.85)"
         fill="url(#note)"
         d="M37 63V35Q37 31 41 30L71 23Q76 22 76 27V60C76 71 56 74 56 64C56 59 62 56 70 55V39L43 45V68C43 79 23 82 23 72C23 67 29 64 37 63Z"
       />

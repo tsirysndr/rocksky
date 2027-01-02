@@ -277,6 +277,7 @@ export default function AlbumDetails({ route }: Props) {
 
                 {album.releaseDate && (
                   <Text
+                    mono
                     style={{
                       fontSize: 13,
                       color: colors.textMuted,
@@ -511,7 +512,10 @@ export default function AlbumDetails({ route }: Props) {
                 {(album.releaseDate || album.label) && (
                   <View style={{ marginTop: 20 }}>
                     {album.releaseDate && (
-                      <Text style={{ fontSize: 12, color: colors.textMuted }}>
+                      <Text
+                        mono
+                        style={{ fontSize: 12, color: colors.textMuted }}
+                      >
                         {dayjs(album.releaseDate).format("MMMM D, YYYY")}
                       </Text>
                     )}

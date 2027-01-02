@@ -84,10 +84,12 @@ export function Button({
   );
 }
 export function Chips({
+  mono,
   items,
   value,
   onChange,
 }: {
+  mono?: boolean;
   items: readonly string[];
   value: string;
   onChange: (item: string) => void;
@@ -107,7 +109,9 @@ export function Chips({
           onPress={() => onChange(item)}
           style={[s.chip, value === item && s.active]}
         >
-          <Text style={s.buttonText}>{item.replace(/-/g, " ")}</Text>
+          <Text mono={mono} style={s.buttonText}>
+            {item.replace(/-/g, " ")}
+          </Text>
         </TouchableOpacity>
       ))}
     </ScrollView>

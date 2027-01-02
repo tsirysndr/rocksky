@@ -41,7 +41,7 @@ export default function DateField({
         onPress={show}
       >
         <Feather name="calendar" color={c.textMuted} size={18} />
-        <Text>
+        <Text mono={!!value} style={{ flexShrink: 1 }}>
           {value
             ? dayjs(value).format("ddd, MMM D YYYY · HH:mm")
             : "Select date and time"}
@@ -80,7 +80,9 @@ export default function DateField({
                 title="‹"
                 onPress={() => setMonth(month.subtract(1, "month"))}
               />
-              <Text style={s.strong}>{month.format("MMMM YYYY")}</Text>
+              <Text mono style={s.strong}>
+                {month.format("MMMM YYYY")}
+              </Text>
               <Button
                 title="›"
                 onPress={() => setMonth(month.add(1, "month"))}
@@ -89,6 +91,7 @@ export default function DateField({
             <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
               {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
                 <Text
+                  mono
                   style={[s.muted, { textAlign: "center", width: "14.28%" }]}
                   key={d}
                 >
@@ -117,6 +120,7 @@ export default function DateField({
                     }
                   >
                     <Text
+                      mono
                       style={{
                         color:
                           picked || date.isSame(month, "month")
@@ -130,7 +134,9 @@ export default function DateField({
                 );
               })}
             </View>
-            <Text style={s.strong}>{draft.format("MMM D · HH:mm")}</Text>
+            <Text mono style={s.strong}>
+              {draft.format("MMM D · HH:mm")}
+            </Text>
             {(["hour", "minute"] as const).map((unit) => (
               <View key={unit} style={s.row}>
                 <Text style={[s.muted, { width: 52 }]}>
@@ -155,7 +161,7 @@ export default function DateField({
                       ]}
                       onPress={() => setDraft(draft.set(unit, n))}
                     >
-                      <Text>{String(n).padStart(2, "0")}</Text>
+                      <Text mono>{String(n).padStart(2, "0")}</Text>
                     </Pressable>
                   ))}
                 </ScrollView>

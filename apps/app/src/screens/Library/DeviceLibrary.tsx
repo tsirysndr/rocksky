@@ -32,7 +32,7 @@ import {
   View,
 } from "react-native";
 import { localMusicNative } from "../../../modules/rocksky-engine";
-import { Text } from "../../components/Text";
+import { monoFont, Text } from "../../components/Text";
 import {
   deviceQueueTrack,
   readDeviceLibrary,
@@ -315,7 +315,12 @@ function MetadataEditor({
             </Text>
             <Text style={styles.muted}>
               {candidate.source}
-              {candidate.year ? ` · ${candidate.year}` : ""}
+              {candidate.year ? (
+                <Text mono style={styles.muted}>
+                  {" "}
+                  · {candidate.year}
+                </Text>
+              ) : null}
             </Text>
           </Pressable>
         ))}
@@ -324,7 +329,10 @@ function MetadataEditor({
             <Text>{labels[field]}</Text>
             <TextInput
               accessibilityLabel={labels[field]}
-              style={styles.input}
+              style={[
+                styles.input,
+                field === "year" && { fontFamily: monoFont },
+              ]}
               value={draft[field]}
               editable={!busy}
               onChangeText={(value) =>

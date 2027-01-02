@@ -238,7 +238,12 @@ export default function Events() {
                 />
               </TouchableOpacity>
             </View>
-            <Chips items={Object.keys(dates)} value={when} onChange={setWhen} />
+            <Chips
+              mono
+              items={Object.keys(dates)}
+              value={when}
+              onChange={setWhen}
+            />
             {filters && (
               <View style={s.card}>
                 {did && (
@@ -312,7 +317,9 @@ export default function Events() {
                         event={e}
                         style={{ width: tile, aspectRatio: 1.7 }}
                       />
-                      <Text style={s.link}>{time(e)}</Text>
+                      <Text mono style={s.link}>
+                        {time(e)}
+                      </Text>
                       <Text numberOfLines={2} style={s.strong}>
                         {e.name}
                       </Text>
@@ -357,7 +364,9 @@ export default function Events() {
           <TouchableOpacity onPress={() => details(e)} style={s.row}>
             <Poster event={e} style={{ width: 78, height: 84 }} />
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={[s.link, { fontSize: 13 }]}>{time(e)}</Text>
+              <Text mono style={[s.link, { fontSize: 13 }]}>
+                {time(e)}
+              </Text>
               <Text numberOfLines={2} style={s.strong}>
                 {e.name}
               </Text>
