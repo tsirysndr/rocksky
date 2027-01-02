@@ -42,7 +42,7 @@ export default function OnTour({
     query.fetchNextPage,
   ]);
   const previewLimit = 3;
-  if (!events.length) return null;
+  if (!events.length && !query.isError) return null;
   const visibleEvents = expanded ? events : events.slice(0, previewLimit);
 
   return (
@@ -56,6 +56,15 @@ export default function OnTour({
           On Tour
         </Text>
       </View>
+      {!events.length && query.isError && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          style={styles.more}
+          onPress={() => void query.refetch()}
+        >
+          <Text style={styles.moreText}>Couldn’t load concerts. Try again</Text>
+        </TouchableOpacity>
+      )}
       {visibleEvents.map((event) => {
         const details = eventDetails(event);
         const content = (

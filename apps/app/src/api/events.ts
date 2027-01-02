@@ -9,17 +9,9 @@ export async function getArtistEvents(
   uri: string,
   limit: number,
   offset: number,
+  signal: AbortSignal,
 ): Promise<ArtistEvent[]> {
-  const { data } = await client.get<{ events: ArtistEvent[] }>(
-    "/xrpc/app.rocksky.artist.getArtistEvents",
-    {
-      params: { uri, limit, offset, includePast: false },
-      headers: storage.getToken()
-        ? { Authorization: `Bearer ${storage.getToken()}` }
-        : {},
-    },
-  );
-  return data.events;
+  return listEvents({ artist: uri, limit, offset, includePast: false }, signal);
 }
 
 export async function putEventRsvp(uri: string, status: RsvpStatus) {

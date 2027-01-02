@@ -13,7 +13,8 @@ export function useArtistEvents(uri?: string) {
     queryKey: ["artistEvents", uri, viewer],
     enabled: !!uri,
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => getArtistEvents(uri!, PAGE_SIZE, pageParam),
+    queryFn: ({ pageParam, signal }) =>
+      getArtistEvents(uri!, PAGE_SIZE, pageParam, signal),
     getNextPageParam: (lastPage, _pages, offset) =>
       lastPage.length === PAGE_SIZE ? offset + PAGE_SIZE : undefined,
     staleTime: 60_000,
