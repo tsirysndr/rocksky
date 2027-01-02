@@ -33,7 +33,7 @@ module.exports = {
       backgroundColor: "#130825",
     },
     package: isTestBuild ? "app.rocksky.test" : "app.rocksky",
-    versionCode: 38,
+    versionCode: 62,
     intentFilters: isTestBuild
       ? []
       : ["rocksky.app", "m.rocksky.app"].map((host) => ({
