@@ -242,3 +242,101 @@ into one. Schedule changes and cancellations require separate review.
 Allow Jetstream to index writes before rerunning. If a source fails, the
 other sources continue and the command exits with a failure status. Earlier
 writes remain published.
+
+## Orange Pi daily Ticketmaster publisher
+
+The `rocksky-concerts.timer` user unit starts a one-shot job at 03:00 UTC.
+The job runs under the `orangepi` user, whose user manager has lingering enabled.
+It publishes as `rocksky.app` and checks that the signed-in DID is
+`did:plc:vegqomyce4ssoqs7zwqvgqty` before making writes.
+
+Doppler project `rocksky`, config `prd`, supplies `TICKETMASTER_API_KEY`,
+`ROCKSKY_CONCERTS_APP_PASSWORD` and the existing PostgreSQL connection.
+The dedicated app password is used because the current Rocksky OAuth scope
+includes RSVP access but lacks calendar event and music event writes.
+The worker never reads or changes the shared OAuth session.
+
+The daily import gets a [Discovery Feed manifest](https://developer.ticketmaster.com/products-and-docs/apis/discovery-feed/)
+and validates gzip sizes and event counts for US, GB, FR, CA, DE, ES, AU,
+NL, IE, IT, MX, SE and BR. For Japan (JP), when no bulk feed is listed,
+it caches a daily Discovery API music search (up to five pages of 200,
+soonest first). It reads the next 90 days in date order, alternating countries. A
+failed market is logged and the other markets can still run. The process
+returns a failure status on partial runs. One manifest is cached per UTC
+day, so a repeat run uses the same snapshot.
+
+- The importer checks indexed events, publisher records awaiting indexing,
+  current and legacy ticket IDs, Ticketmaster links, and artist/venue dates.
+  Two sets on the same UTC day can collapse into one. It also treats start
+  times less than six hours apart at the same venue as one show.
+- New artists need a picture URL and usable genre information. The worker
+  skips ambiguous or incomplete lineups. It reuses existing artists and
+  fills missing metadata on newly published profiles after the PDS commit.
+- Each show uses one create-only ATProto commit with stable record keys.
+  The calendar, music annotation and any new artists are committed together.
+  The event's Discovery ID goes in `externalIds.ticketmaster`. Artist and
+  lineup entries use that property for the attraction ID when available.
+- The job caps one invocation at 1,200 concerts. It reserves three points
+  per record before sending, including any artists. It uses rolling budgets
+  of 3,600 points per hour and 12,000 per day to leave capacity for other
+  clients. HTTP 429 stops requests to the affected service and persists the
+  cooldown. State lives in `~/.local/state/rocksky-concerts`. Preserve that
+  directory across deployments and restarts.
+
+### Operations on the Pi
+
+The installed Gleam version runs from `~/.local/share/rocksky-concerts/current`.
+Keep the working directory set to the API checkout so Doppler finds the
+project's service token. To preview one market when the worker is idle:
+
+```sh
+cd ~/github/rocksky/apps/api
+doppler run --silent -p rocksky -c prd -- env -u NODE_OPTIONS CONCERT_MARKET=GB \
+  node ~/.local/share/rocksky-concerts/current/ticketmaster.mjs --limit 5
+systemctl --user list-timers rocksky-concerts.timer
+systemctl --user status rocksky-concerts.service
+```
+
+To suspend future jobs, run `systemctl --user disable --now rocksky-concerts.timer`.
+To stop a current job, use `systemctl --user stop rocksky-concerts.service`.
+Previously committed events remain published.
+
+### Gleam and PureScript entry points
+
+Both programs control market selection, interleaving, filtering, counts, partial
+failures, and termination in their own language. They use the same Node
+bindings for feed parsing, database and repository access, write budgets,
+and building ATProto commits. Both bundles run under Node without tsx.
+From either `gleam/` or `purescript/` run `bun run build:ticketmaster`.
+The Gleam output is `build/ticketmaster.mjs` and the PureScript output is
+`api/dist/ticketmaster.mjs`. Both accept `--limit N` and preview by default.
+After building both, run `node --test tools/concerts/ports.test.mjs` from the repository root.
+Use only one live publisher. On the Pi the timer starts the Gleam bundle.
+
+### Updating the installed version
+
+Build the Gleam bundle from the repository root. The deployed Pi has the
+workspace Node dependencies, Node 24 and the API's Doppler configuration.
+
+```sh
+(cd gleam && bun run build:ticketmaster)
+```
+
+Copy `gleam/build/ticketmaster.mjs` and both `systemd/rocksky-concerts.*`
+units to the same relative paths on the host if building elsewhere. From the
+checkout on the Pi, install with the following commands:
+
+```sh
+set -eu
+base="$HOME/.local/share/rocksky-concerts"
+units="$HOME/.config/systemd/user"
+mkdir -p "$base" "$units"
+release=$(mktemp -d "$base/gleam-XXXXXXXX")
+install -m644 gleam/build/ticketmaster.mjs "$release/"
+ln -s "$PWD/node_modules" "$release/node_modules"
+ln -sfn "$release" "$base/current.new"
+mv -Tf "$base/current.new" "$base/current"
+install -m644 systemd/rocksky-concerts.{service,timer} "$units/"
+systemctl --user daemon-reload
+systemctl --user enable --now rocksky-concerts.timer
+```

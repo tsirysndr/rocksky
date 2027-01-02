@@ -11,6 +11,12 @@ export type Listing = Concert & {
   provider: "ticketmaster" | "musicbrainz" | "website";
   lineup: string[];
   genre?: string;
+  legacyId?: string;
+  profiles?: Map<
+    string,
+    { ticketmasterId?: string; pictureUrl?: string; tags: string[] }
+  >;
+  imageUrl?: string;
   mbids?: Map<string, string>;
 };
 
@@ -19,12 +25,25 @@ type Ticket = {
   eventName: string;
   eventStartDateTime: string;
   eventStatus: string;
+  eventEndDateTime?: string;
+  legacyEventId?: string;
+  eventImageUrl?: string;
+  eventStartLocalTime?: string;
+  classificationType?: string;
+  classificationSubType?: string;
   primaryEventUrl?: string;
   classificationSegment: string;
   classificationGenre?: string;
   attractions?: {
     attraction: {
       attractionName: string;
+      attractionId?: string;
+      attractionImageUrl?: string;
+      classificationSegment?: string;
+      classificationGenre?: string;
+      classificationSubGenre?: string;
+      classificationType?: string;
+      images?: { image: { url: string; fallback: boolean; width: number } }[];
       externalLinks?: { musicbrainz_id?: string };
     };
   }[];
@@ -40,6 +59,14 @@ type Ticket = {
   };
 };
 
+function imageUrl(url?: string) {
+  return typeof url === "string" &&
+    /^https:\/\/([a-z0-9-]+\.)*(ticketm\.net|ticketmaster\.com)\//i.test(url) &&
+    !/fallback|default_image|\/dam\/c\//i.test(url)
+    ? url
+    : undefined;
+}
+
 export function ticket(row: Ticket): Listing | undefined {
   const v = row.venue;
   if (
@@ -47,16 +74,55 @@ export function ticket(row: Ticket): Listing | undefined {
     !v?.venueName ||
     !v.venueCountryCode ||
     row.classificationSegment !== "Music" ||
+    /^(parking|upsell|upgrade|merchandise|package|special entry)$/i.test(
+      row.classificationType ?? "",
+    ) ||
+    /\b(parking|vip (premium |experience )?(package|upgrade)|packages?|share a suite|hospitality|golden ticket|suite rental|fast lane|premium seating|soundcheck upgrade|vip access|meet (and|&) greet|early entry upgrade|not (an? )?(event |concert )?ticket|add[- ]on|club access|ticket insurance)\b/i.test(
+      row.eventName,
+    ) ||
     !/^(onsale|offsale|rescheduled)$/i.test(row.eventStatus) ||
     !/(Z|[+-]\d\d:?\d\d)$/.test(row.eventStartDateTime) ||
     !Number.isFinite(Date.parse(row.eventStartDateTime))
   )
     return;
   const mbids = new Map<string, string>();
+  const profiles: Listing["profiles"] = new Map();
   const names = new Set<string>();
+  const uniqueNames = new Set<string>();
   for (const entry of row.attractions ?? []) {
     const name = entry.attraction?.attractionName?.trim();
-    if (!name) continue;
+    const a = entry.attraction;
+    if (
+      !name ||
+      name.length > 256 ||
+      (a.classificationSegment && a.classificationSegment !== "Music") ||
+      /^(Festival|Venue|Event|Tour)$/i.test(a.classificationType ?? "")
+    )
+      continue;
+    const pictureUrl =
+      a.images
+        ?.map((i) => i.image)
+        .filter((i) => i && !i.fallback && imageUrl(i.url))
+        .sort((a, b) => b.width - a.width)[0]?.url ??
+      imageUrl(a.attractionImageUrl);
+    const tags = [
+      ...new Set(
+        [a.classificationGenre, a.classificationSubGenre].filter(
+          (t) => t && !/^(undefined|other|miscellaneous)$/i.test(t),
+        ),
+      ),
+    ];
+    profiles.set(name, {
+      ticketmasterId: a.attractionId,
+      pictureUrl,
+      tags: tags.length
+        ? tags
+        : [row.classificationGenre].filter(
+            (t) => t && !/^(undefined|other|miscellaneous)$/i.test(t),
+          ),
+    });
+    if (uniqueNames.has(name.toLowerCase())) continue;
+    uniqueNames.add(name.toLowerCase());
     names.add(name);
     const id = entry.attraction.externalLinks?.musicbrainz_id;
     if (typeof id === "string" && id) mbids.set(name, id);
@@ -69,8 +135,22 @@ export function ticket(row: Ticket): Listing | undefined {
     provider: "ticketmaster",
     id: row.eventId,
     title: row.eventName,
+    legacyId: row.legacyEventId ? String(row.legacyEventId) : undefined,
+    ends_at:
+      row.eventEndDateTime &&
+      /(?:Z|[+-]\d\d:?\d\d)$/.test(row.eventEndDateTime) &&
+      Date.parse(row.eventEndDateTime) > Date.parse(row.eventStartDateTime)
+        ? row.eventEndDateTime
+        : undefined,
     datetime: row.eventStartDateTime,
-    genre: row.classificationGenre,
+    profiles,
+    imageUrl:
+      imageUrl(row.eventImageUrl) ?? profiles.get([...names][0])?.pictureUrl,
+    genre:
+      row.classificationGenre &&
+      !/^(undefined|other|miscellaneous)$/i.test(row.classificationGenre)
+        ? row.classificationGenre
+        : profiles.get([...names][0])?.tags[0],
     lineup: [...names],
     mbids,
     url,
@@ -286,5 +366,55 @@ export async function* musicbrainz(days: number) {
       if (item) yield item;
     }
     if (!page.events.length || offset + 100 >= page.count) break;
+  }
+}
+
+// Discovery's multi-GB exports put eventId first on each event. Decode one
+// object at a time with native JSON.parse on small boards. The caller discards
+// the entire market on a malformed boundary or a manifest count mismatch.
+export async function* discoveryFeed(input: Readable, expected: number) {
+  const stream = createGunzip({ chunkSize: 256 * 1024 }).setEncoding("utf8");
+  const done = pipeline(input, stream).catch((error) => {
+    stream.destroy(error);
+    return error;
+  });
+  let pending = "",
+    count = 0;
+  function decode(value: string) {
+    if (count === 0) {
+      const prefix = /^\s*\{\s*"events"\s*:\s*\[/;
+      if (!prefix.test(value)) throw Error("Invalid events array");
+      value = value.replace(prefix, "");
+    }
+    const row = JSON.parse(value);
+    if (!row.eventId) throw Error("Invalid event");
+    count++;
+    return ticket(row);
+  }
+  try {
+    for await (const chunk of stream) {
+      pending += chunk;
+      const boundary = /}\s*,\s*(?=\{\s*"eventId"\s*:)/g;
+      let start = 0;
+      for (let m = boundary.exec(pending); m; m = boundary.exec(pending)) {
+        const show = decode(pending.slice(start, m.index + 1));
+        if (show) yield show;
+        start = boundary.lastIndex;
+      }
+      pending = pending.slice(start);
+      if (pending.length > 8 * 1024 * 1024)
+        throw Error("Unsupported Discovery feed structure");
+    }
+    const error = await done;
+    if (error) throw error;
+    const last = decode(pending.replace(/\]\s*\}\s*$/, ""));
+    if (last) yield last;
+    if (count !== expected)
+      throw Error(
+        "Discovery feed count mismatch: " + count + " of " + expected,
+      );
+  } finally {
+    stream.destroy();
+    input.destroy();
   }
 }

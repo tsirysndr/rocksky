@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Rocksky concert import across Ticketmaster markets
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+Unit=rocksky-concerts.service
+
+[Install]
+WantedBy=timers.target

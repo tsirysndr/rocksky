@@ -7,6 +7,8 @@
     "node": ">=22.15.0"
   },
   "scripts": {
+    "build:ticketmaster": "spago build -p rocksky-api && esbuild bin/ticketmaster.mjs --bundle --platform=node --packages=external --format=esm --outfile=api/dist/ticketmaster.mjs",
+    "event:ticketmaster": "bun run build:ticketmaster && node api/dist/ticketmaster.mjs",
     "build": "spago build",
     "bundle": "spago bundle -p rocksky-api --module Rocksky.Index --outfile dist/index.js --platform node --bundler-args \"--packages=external\" && spago bundle -p rocksky-api --module Rocksky.Server --outfile dist/server.js --platform node --bundler-args \"--packages=external\" && spago bundle -p rocksky-api --module Rocksky.Views --outfile dist/views.js --platform node --bundler-args \"--packages=external\" && spago bundle -p rocksky-api --module Rocksky.Callbacks --outfile dist/callbacks.js --platform node --bundler-args \"--packages=external\"",
     "dev": "bun run db:seed && concurrently 'node bin/run.js Rocksky.Index' 'node bin/run.js Rocksky.Server'",

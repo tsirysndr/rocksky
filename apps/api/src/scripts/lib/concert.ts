@@ -172,6 +172,7 @@ export type MusicInput = {
   kind: "concert" | "festival";
   artists: EventMusic.Artist[];
   genre?: string;
+  tags?: string[];
   externalIds: EventMusic.ExternalIds;
   ticketsUrl?: string;
   imageUrl?: string;

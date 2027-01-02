@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:ticketmaster": "gleam build --target javascript && esbuild entry/ticketmaster.mjs --bundle --platform=node --packages=external --format=esm --outfile=build/ticketmaster.mjs",
+    "event:ticketmaster": "bun run build:ticketmaster && node build/ticketmaster.mjs",
     "build": "gleam build",
     "db:generate-bindings": "bun scripts/generate_drizzle.ts",
     "dev": "concurrently 'bun run api' 'bun run xrpc'",
